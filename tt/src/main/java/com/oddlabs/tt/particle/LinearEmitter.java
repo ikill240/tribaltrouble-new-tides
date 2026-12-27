@@ -36,6 +36,7 @@ public abstract class LinearEmitter extends Emitter<LinearParticle> {
     private int num_particles;
     private float particle_counter = 0;
     private boolean started = true;
+    private boolean resting;
 
     protected LinearEmitter(@NonNull World world, @NonNull Vector3f position, float offset_z,
             float emitter_radius, float emitter_height,
@@ -88,6 +89,9 @@ public abstract class LinearEmitter extends Emitter<LinearParticle> {
 
     @Override
     public final void animate(float t) {
+        // Every building has two emitters for smoke it mostly does not make: those that are off and empty rest.
+        if (resting && !started && num_particles != 0)
+            return;
         if (started)
             particle_counter += particles_per_second * t;
 
@@ -143,6 +147,7 @@ public abstract class LinearEmitter extends Emitter<LinearParticle> {
         }
         setBounds(x_min, x_max, y_min, y_max, z_min, z_max);
         reregister();
+        resting = size == 0 && !started;
         if (size == 0 && num_particles == 0)
             remove();
     }
