@@ -40,6 +40,11 @@ public final class GameNetwork {
         return client;
     }
 
+    /** The game's server when this computer hosts it, else null. */
+    public @Nullable Server getServer() {
+        return server;
+    }
+
     public void close() {
         client.close();
         closeServer();

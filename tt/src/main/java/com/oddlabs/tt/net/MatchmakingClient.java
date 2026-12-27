@@ -128,7 +128,7 @@ public final class MatchmakingClient implements MatchmakingClientInterface, Conn
         return active_profile;
     }
 
-    /*	public final String getNick() {
+    /*    public final String getNick() {
             if (active_profile == null)
                 return username;
             else
@@ -555,7 +555,7 @@ public final class MatchmakingClient implements MatchmakingClientInterface, Conn
 
     public void close() {
         //if (state == STATE_NOT_CONNECTED)
-        //	return;
+        //    return;
         if (tunnelled_listener != null) {
             tunnelled_listener.connectionClosed();
             tunnelled_listener = null;
