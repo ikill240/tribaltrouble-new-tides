@@ -40,17 +40,38 @@ public final class Main {
         logger.log(Level.SEVERE, "Critical Failure", t);
 
         if (!Boolean.getBoolean("com.oddlabs.tt.developer")) {
-            Throwable root = t;
-            while (root.getCause() != null) {
-                root = root.getCause();
+            // A custom map that couldn't be loaded (usually: a multiplayer client doesn't have the host's map,
+            // or has a different copy) - CustomMapGenerator's message already says exactly what to do, so show
+            // that instead of a raw exception. Looked up before the cause chain is unwrapped below.
+            String custom_map_problem = null;
+            for (Throwable c = t; c != null && custom_map_problem == null; c = c.getCause()) {
+                if (c instanceof java.io.UncheckedIOException && c.getMessage() != null
+                        && c.getMessage().startsWith(com.oddlabs.tt.resource.CustomMapGenerator.LOAD_FAILURE_PREFIX))
+                    custom_map_problem = c.getMessage().substring(
+                            com.oddlabs.tt.resource.CustomMapGenerator.LOAD_FAILURE_PREFIX.length());
+            }
+            while (t.getCause() != null) {
+                t = t.getCause();
             }
             String error = i18n("error");
             String error_msg;
-            try {
-                error_msg = i18n("error_message", root.toString());
-            } catch (IllegalArgumentException e) {
-                // Fallback if message formatting fails (e.g. quotes in exception message)
-                error_msg = "Error: " + root;
+            // OutOfMemoryError's own toString() is just "java.lang.OutOfMemoryError: Java heap
+            // space" - meaningless to a player, and unlike every other failure here it isn't really
+            // "a bug in this specific action", it's a hard resource ceiling that different actions
+            // can hit under different conditions (bigger maps, longer sessions). Give it a message
+            // that actually suggests something the player can do about it, same spirit as the
+            // "error_message" bundle string.
+            if (custom_map_problem != null) {
+                error_msg = i18n("error_custom_map", custom_map_problem);
+            } else if (t instanceof OutOfMemoryError) {
+                error_msg = i18n("error_out_of_memory");
+            } else {
+                try {
+                    error_msg = i18n("error_message", t.toString());
+                } catch (IllegalArgumentException e) {
+                    // Fallback if message formatting fails (e.g. quotes in exception message)
+                    error_msg = "Error: " + t;
+                }
             }
             logger.log(Level.SEVERE, error + ": " + error_msg);
             // Replays are reproductions of an already reported run; don't report them again.

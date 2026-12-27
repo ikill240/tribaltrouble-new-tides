@@ -84,3 +84,13 @@ val generateBuildInfo by tasks.registering {
 sourceSets.main {
     java.srcDir(generateBuildInfo)
 }
+
+// Launches the standalone map editor (com.oddlabs.mapeditor.MapEditor) directly - this was
+// previously only reachable by manually building and running the classpath yourself, since the
+// java-library plugin doesn't provide a run task the way the application plugin would.
+tasks.register<JavaExec>("runMapEditor") {
+    group = "application"
+    description = "Launches the standalone Tribal Trouble map editor"
+    mainClass.set("com.oddlabs.mapeditor.MapEditor")
+    classpath = sourceSets.main.get().runtimeClasspath
+}

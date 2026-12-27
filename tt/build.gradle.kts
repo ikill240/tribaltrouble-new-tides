@@ -24,11 +24,21 @@ application {
         "--enable-native-access=ALL-UNNAMED",
         "-Dcom.oddlabs.tt.developer=true",
         "-Djdk.crypto.KeyAgreement.legacyKDF=true",
-        "-Xms80m", "-Xmx512m"
+        // Was 4g - a Channel's pixel storage is a float[][], meaning a full-map-size Channel at
+        // SIZE_UNREAL (8192x8192) is ~268MB, and Landscape's generation pipeline creates many such
+        // Channels in relatively quick succession (156+ copy/construction sites in Landscape.java
+        // alone, plus more inside Channel's own methods like largestConnected()). At 4g, that was
+        // enough simultaneous live memory to push the JVM into GC thrashing - the collector running
+        // near-continuously trying to reclaim space, which presents as the whole app going
+        // unresponsive (Windows "Not Responding") rather than a clean crash, since technically the
+        // process is still "running", just making near-zero forward progress. Raised to 12g as a
+        // generous default; lower it if this exceeds what's reasonable to reserve on a given
+        // machine, or raise it further on a system with more RAM to spare.
+        "-Xms80m", "-Xmx12g"
     )
     if (System.getProperty("os.name").lowercase().contains("mac")) {
         args.add("-XstartOnFirstThread")
-        args.add("-Xdock:name=TribalTrouble")
+        args.add("-Xdock:name=TribalTrouble2")
         args.add("-Xdock:icon=" + project.projectDir.resolve("icons/DesktopIconImage.png").absolutePath)
     }
     applicationDefaultJvmArgs = args
@@ -64,6 +74,11 @@ val revision = tasks.register("revision") {
 tasks.processResources {
     inputs.files(revision)
     from(rootProject.file("CHANGELOG.md")) { into("com/oddlabs/tt/form") }
+}
+
+// Tribal Trouble 2: New Tides ships as its own jar (tribaltrouble2-<version>.jar)
+tasks.jar {
+    archiveBaseName.set("tribaltrouble2")
 }
 
 tasks.run.configure {
@@ -116,21 +131,24 @@ val packageWindows by tasks.registering(Exec::class) {
     val appContentDir = dist.map { it.dir("app-content") }
 
     doFirst {
-        destDir.get().asFile.resolve("TribalTrouble").deleteRecursively()
+        destDir.get().asFile.resolve("TribalTrouble2").deleteRecursively()
     }
 
     workingDir(project.projectDir)
     executable("jpackage")
     args(
-        "--name", "TribalTrouble",
-        "--icon", project.projectDir.resolve("icons/TribalTrouble.ico").absolutePath,
+        "--name", "TribalTrouble2",
+        "--icon", project.projectDir.resolve("icons/TribalTrouble2.ico").absolutePath,
         "--dest", destDir.get().asFile.absolutePath,
         "--input", distCommon.get().asFile.absolutePath,
         "--app-content", appContentDir.get().asFile.resolve("icons").absolutePath,
         "--main-jar", mainJarFile.get(),
         "--main-class", "com.oddlabs.tt.Main",
         "--java-options",
-        "-ea -Djdk.crypto.KeyAgreement.legacyKDF=true -Xmx512m -cp \$APPDIR\\;\$APPDIR\\*",
+        // Was -Xmx4g - see the applicationDefaultJvmArgs comment above for why this needed
+        // raising (SIZE_UNREAL's ~268MB-per-Channel generation cost). A packaged/distributed build
+        // hitting this same ceiling would hang identically to the dev `run` task did.
+        "-ea -Djdk.crypto.KeyAgreement.legacyKDF=true -Xmx12g -cp \$APPDIR\\;\$APPDIR\\*",
         "--type", "app-image",
     )
 }
@@ -151,8 +169,8 @@ fun registerMacPackage(
     workingDir(project.projectDir)
     executable("jpackage")
     args(
-        "--name", "TribalTrouble",
-        "--icon", project.projectDir.resolve("icons/TribalTrouble.icns").absolutePath,
+        "--name", "TribalTrouble2",
+        "--icon", project.projectDir.resolve("icons/TribalTrouble2.icns").absolutePath,
         "--dest", destDir.get().asFile.absolutePath,
         "--input", distCommon.get().asFile.absolutePath,
         "--main-jar", mainJarFile.get(),
@@ -161,7 +179,7 @@ fun registerMacPackage(
         // -Xdock:icon/-Xdock:name ensure the dock icon is set when the inner launcher is invoked
         // directly (e.g. by Steam) and LaunchServices doesn't read the bundle Info.plist for us.
         "-ea -XstartOnFirstThread -cp \$APPDIR:\$APPDIR/* -Djdk.crypto.KeyAgreement.legacyKDF=true " +
-                "-Xdock:name=TribalTrouble -Xdock:icon=\$APPDIR/../Resources/TribalTrouble.icns",
+                "-Xdock:name=TribalTrouble2 -Xdock:icon=\$APPDIR/../Resources/TribalTrouble2.icns",
         "--type", jpackageType,
     )
 }
@@ -178,7 +196,7 @@ val packageLinux by tasks.registering {
     onlyIf { System.getProperty("os.name").lowercase().contains("linux") }
 
     val linuxDist = dist.map { it.dir("linux") }
-    val appDir = linuxDist.map { it.dir("TribalTrouble.AppDir") }
+    val appDir = linuxDist.map { it.dir("TribalTrouble2.AppDir") }
 
     doLast {
         val appDirFile = appDir.get().asFile
@@ -188,8 +206,8 @@ val packageLinux by tasks.registering {
         appDirFile.mkdirs()
         appDirFile.resolve("usr/lib").mkdirs()
 
-        val appImageSrc = project.projectDir.resolve("linux/TribalTrouble.AppDir")
-        listOf("AppRun", "icon.png", "TribalTrouble.desktop").forEach { f ->
+        val appImageSrc = project.projectDir.resolve("linux/TribalTrouble2.AppDir")
+        listOf("AppRun", "icon.png", "TribalTrouble2.desktop").forEach { f ->
             appImageSrc.resolve(f).copyTo(appDirFile.resolve(f), overwrite = true)
         }
         appDirFile.resolve("AppRun").setExecutable(true)
@@ -214,10 +232,10 @@ val packageLinux by tasks.registering {
         if (jlink.waitFor() != 0) throw GradleException("jlink failed")
 
         val appimage = ProcessBuilder(
-            "./appimagetool-x86_64.AppImage", "TribalTrouble.AppDir"
+            "./appimagetool-x86_64.AppImage", "TribalTrouble2.AppDir"
         ).directory(linuxDistFile).inheritIO().start()
         if (appimage.waitFor() != 0) throw GradleException("appimagetool failed")
 
-        linuxDistFile.resolve("TribalTrouble-x86_64.AppImage").setExecutable(true)
+        linuxDistFile.resolve("TribalTrouble2-x86_64.AppImage").setExecutable(true)
     }
 }
