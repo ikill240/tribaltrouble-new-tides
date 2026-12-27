@@ -5,12 +5,14 @@ import com.oddlabs.tt.audio.AudioParameters;
 import com.oddlabs.tt.audio.AudioPlayer;
 import com.oddlabs.tt.global.Settings;
 import com.oddlabs.tt.landscape.World;
+import com.oddlabs.tt.model.LandBuilding;
 import com.oddlabs.tt.model.Selectable;
 import com.oddlabs.tt.model.Unit;
 import com.oddlabs.tt.particle.CloudFunction;
 import com.oddlabs.tt.particle.Emitter;
 import com.oddlabs.tt.particle.Lightning;
 import com.oddlabs.tt.particle.ParametricEmitter;
+import com.oddlabs.tt.pathfinder.FindOccupantFilter;
 import com.oddlabs.tt.pathfinder.UnitGrid;
 import com.oddlabs.tt.player.Player;
 import com.oddlabs.tt.util.Target;
@@ -131,7 +133,13 @@ public final class LightningCloud implements Magic {
                 if (!target.isDead()
                         && owner.getWorld().getRandom().nextFloat() < hit_chance * (1 - target.getDefenseChance())) {
                     target.hit(damage, dx, dy, owner);
+                    if (target instanceof Unit struck) // the bolt leaps on to touching enemies
+                        for (Unit[] arc : com.oddlabs.tt.model.ExtendedCombat.chainLightning(owner.getWorld(), owner,
+                                struck, damage, 3))
+                            arc(arc[0], arc[1]);
                 }
+                if (owner.getWorld().isExtended()) // the bolt reaches the units sheltering inside
+                    strikeShelters(target);
                 float x = target.getPositionX();
                 float y = target.getPositionY();
                 float z = owner.getWorld().getHeightMap().getNearestHeight(x, y);
@@ -159,6 +167,37 @@ public final class LightningCloud implements Magic {
                     strike(prev_target);
                     strike_counter++;
                 }
+    }
+
+    private static final float SHELTER_REACH = 5f; // buildings this close to the bolt are hit too
+    private static final float SHELTER_KILL_CHANCE = .35f; // per bolt, for one occupant
+
+    /**
+     * Extended rules: one sheltering unit in the struck building, or in an enemy building next to the bolt, may die.
+     */
+    private void strikeShelters(@NonNull Selectable<?> struck) {
+        if (com.oddlabs.tt.model.ExtendedCombat.killOccupants(struck, owner, SHELTER_KILL_CHANCE, 1) > 0)
+            return;
+        var filter = new FindOccupantFilter<>(struck.getPositionX(), struck.getPositionY(), SHELTER_REACH, struck,
+                LandBuilding.class);
+        owner.getWorld().getUnitGrid().scan(filter, UnitGrid.toGridCoordinate(struck.getPositionX()),
+                UnitGrid.toGridCoordinate(struck.getPositionY()));
+        for (LandBuilding b : filter.getResult())
+            if (com.oddlabs.tt.model.ExtendedCombat.killOccupants(b, owner, SHELTER_KILL_CHANCE, 1) > 0)
+                return;
+    }
+
+    /** A low arc of lightning leaping from one unit to the next. */
+    private void arc(@NonNull Unit a, @NonNull Unit b) {
+        var hm = owner.getWorld().getHeightMap();
+        new Lightning(owner.getWorld(),
+                new Vector3f(a.getPositionX(), a.getPositionY(), hm.getNearestHeight(a.getPositionX(),
+                        a.getPositionY()) + 1.2f),
+                new Vector3f(b.getPositionX(), b.getPositionY(), hm.getNearestHeight(b.getPositionX(),
+                        b.getPositionY()) + .8f),
+                .2f, 6, Color.WHITE, DELTA_COLOR, owner.getWorld().getRacesResources().getLightningTexture(),
+                LIGHTNING_TIME,
+                owner.getWorld().getAnimationManagerGameTime());
     }
 
     private void strike(@NonNull Target target) {

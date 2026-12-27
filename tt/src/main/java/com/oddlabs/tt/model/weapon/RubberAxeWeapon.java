@@ -9,11 +9,11 @@ import com.oddlabs.tt.render.SpriteKey;
 import org.jspecify.annotations.NonNull;
 
 public final class RubberAxeWeapon extends RotatingThrowingWeapon {
-    private final float ROTS_PER_SECOND = 9;
+    private final float ROTS_PER_SECOND = 22;
     private final float ANGLE_DELTA = ROTS_PER_SECOND * 360f;
-    private final int MAX_BOUNDS_LENGTH = 3;
-    private static final float METERS_PER_SECOND = 30; //multiplied by meters/second (in 2D)
-    private static final float BOUNCING_METERS_PER_SECOND = 10; //multiplied by meters/second (in 2D)
+    private final int MAX_BOUNDS_LENGTH = 5;
+    private static final float METERS_PER_SECOND = 24; //multiplied by meters/second (in 2D)
+    private static final float BOUNCING_METERS_PER_SECOND = 18; //multiplied by meters/second (in 2D)
 
     private boolean bouncing = false;
 
@@ -31,10 +31,12 @@ public final class RubberAxeWeapon extends RotatingThrowingWeapon {
     protected void hitTarget(boolean hit, @NonNull Player owner, @NonNull Selectable<?> target) {
         if (hit)
             damageTarget(target);
-        AttackScanFilter filter = new AttackScanFilter(owner, MAX_BOUNDS_LENGTH);
+        int bounce = owner.getWorld().isExtended() ? owner.getUpgradeLevel(
+                com.oddlabs.tt.model.ResearchContainer.CHICKEN_BOUNCE) : 0;
+        AttackScanFilter filter = new AttackScanFilter(owner, MAX_BOUNDS_LENGTH + bounce); // further
         owner.getWorld().getUnitGrid().scan(filter, target.getGridX(), target.getGridY());
         Selectable<?> s = filter.removeTarget();
-        if (s != null && owner.getWorld().getRandom().nextFloat() > .5f) {
+        if (s != null && owner.getWorld().getRandom().nextFloat() > .5f - .1f * bounce) { // more often
             bouncing = true;
             setTarget(s);
         } else

@@ -1,5 +1,6 @@
 package com.oddlabs.tt.model;
 
+import com.oddlabs.tt.pathfinder.UnitGrid;
 import com.oddlabs.tt.player.Player;
 import com.oddlabs.tt.render.ShadowListKey;
 import com.oddlabs.tt.render.SpriteKey;
@@ -12,6 +13,7 @@ import java.util.Map;
 public final class BuildingTemplate extends Template {
     public static final int TYPE_BUILDING = 0;
     public static final int TYPE_SHIP = 1;
+    public static final int TYPE_BRIDGE = 2; // a span of a bridge, built over water
 
     private final int template_id;
     private final int type;
@@ -117,31 +119,74 @@ public final class BuildingTemplate extends Template {
         if (type == TYPE_SHIP) {
             return Ship.isPlacingLegal(owner.getWorld().getUnitGrid(), this, grid_x, grid_y);
         }
+        if (type == TYPE_BRIDGE)
+            return BridgeSpan.isPlacingLegal(owner.getWorld().getUnitGrid(), grid_x, grid_y);
         return LandBuilding.isPlacingLegal(owner, this, grid_x, grid_y);
     }
 
+    /** As above for nobody in particular: whoever stands there steps aside. */
+    @NullMarked
+    public final boolean isPlacingLegal(UnitGrid unit_grid, int grid_x, int grid_y) {
+        if (type == TYPE_SHIP) {
+            return Ship.isPlacingLegal(unit_grid, this, grid_x, grid_y);
+        }
+        if (type == TYPE_BRIDGE)
+            return BridgeSpan.isPlacingLegal(unit_grid, grid_x, grid_y);
+        return LandBuilding.isPlacingLegal(unit_grid, this, grid_x, grid_y);
+    }
+
+    // The clickable cylinder per render level (start, half built, built) fitted to the model as it is drawn (TT2: the
+    // Unity client measures the mesh); only picking and the selection ring use it, never the simulation.
+    private final float[] fit_radius = {-1f, -1f, -1f};
+    private final float[] fit_height = {-1f, -1f, -1f};
+
+    public void fitSelection(int level, float radius, float height) {
+        fit_radius[level] = radius;
+        fit_height[level] = height;
+    }
+
+    private boolean compact_footprint;
+
+    /** TT2's round footprints: a rounded diamond instead of the full disc (the model is smaller than the disc). */
+    public boolean hasCompactFootprint() {
+        return compact_footprint;
+    }
+
+    public void setCompactFootprint(boolean compact) {
+        compact_footprint = compact;
+    }
+
+    public boolean isSelectionFitted(int level) {
+        return fit_radius[level] > 0f;
+    }
+
+    public void clearFit() {
+        java.util.Arrays.fill(fit_radius, -1f);
+        java.util.Arrays.fill(fit_height, -1f);
+    }
+
     public float getBuiltSelectionRadius() {
-        return built_selection_radius;
+        return fit_radius[2] > 0f ? fit_radius[2] : built_selection_radius;
     }
 
     public float getBuiltSelectionHeight() {
-        return built_selection_height;
+        return fit_height[2] > 0f ? fit_height[2] : built_selection_height;
     }
 
     public float getHalfbuiltSelectionRadius() {
-        return halfbuilt_selection_radius;
+        return fit_radius[1] > 0f ? fit_radius[1] : halfbuilt_selection_radius;
     }
 
     public float getHalfbuiltSelectionHeight() {
-        return halfbuilt_selection_height;
+        return fit_height[1] > 0f ? fit_height[1] : halfbuilt_selection_height;
     }
 
     public float getStartSelectionRadius() {
-        return start_selection_radius;
+        return fit_radius[0] > 0f ? fit_radius[0] : start_selection_radius;
     }
 
     public float getStartSelectionHeight() {
-        return start_selection_height;
+        return fit_height[0] > 0f ? fit_height[0] : start_selection_height;
     }
 
     public int getPlacingSize() {

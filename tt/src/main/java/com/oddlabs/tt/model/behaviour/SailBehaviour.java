@@ -83,6 +83,8 @@ public final class SailBehaviour implements Behaviour {
 
         if (next_pose == null) {
             float speed = rowers * SHIP_SPEED * (ship.getShipHR().hasChieftain() ? 2 : 1);
+            if (ship.getOwner().getWorld().isExtended()) // oars
+                speed *= 1f + .15f * ship.getOwner().getUpgradeLevel(com.oddlabs.tt.model.ResearchContainer.SHIP_OARS);
             next_pose = trajectory.advance(speed * t);
         }
 

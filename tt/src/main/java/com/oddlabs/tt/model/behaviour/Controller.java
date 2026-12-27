@@ -1,6 +1,7 @@
 package com.oddlabs.tt.model.behaviour;
 
 import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Arrays;
 
@@ -29,8 +30,33 @@ public abstract class Controller {
         }
     }
 
+    // Was void, with a no-op default meaning "nothing happens" for any controller that doesn't
+    // override this - which was every controller except GatherController, so a unit stuck under
+    // any other controller (walking to attack, following, entering a building, anything) had no
+    // recovery mechanism at all once its own stuck-detection actually started firing for those
+    // too (see Unit.updateStuckCheck()'s own comment for why detection itself was previously
+    // limited to gathering specifically). Returns whether this controller actually did something
+    // about being stuck, so the caller (Unit.updateStuckCheck()) can apply a generic fallback -
+    // popping the controller, abandoning the stuck order rather than the unit standing there
+    // forever - for any controller that doesn't have a more specific recovery of its own.
+    public boolean onStuck() {
+        return false; // default: not handled; caller applies its own generic fallback
+    }
+
     public @NonNull String getKey() {
         return getClass().getName();
+    }
+
+    private @Nullable String cached_key;
+    private int cached_abilities;
+
+    /** {@link #getKey()}, made once: an AI asks for every unit of its tribe each time it sorts them. */
+    public final @NonNull String getKey(int abilities) {
+        if (cached_key == null || cached_abilities != abilities) {
+            cached_key = getKey().intern();
+            cached_abilities = abilities;
+        }
+        return cached_key;
     }
 
     public abstract void decide();

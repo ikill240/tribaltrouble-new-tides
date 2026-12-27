@@ -22,7 +22,7 @@ public final class ShipHR {
 
     private final boolean vikings;
 
-    protected float unitSize(Unit unit) {
+    float unitSize(Unit unit) { // class is final, so 'protected' gave no extra access beyond package-private; simplified per errorprone warning
         if (unit.isWarrior()) {
             return 1.20f;
         } else {
@@ -54,7 +54,7 @@ public final class ShipHR {
         public abstract boolean empty();
     }
 
-    class Rudder implements Row {
+    static class Rudder implements Row { // verified this class never references the enclosing ShipHR instance; safe to make static per errorprone warning
         private Unit unit = null;
         private ShipAllocation alloc;
 
@@ -87,7 +87,14 @@ public final class ShipHR {
         }
 
         public void killAll() {
-            unit.drown();
+            // Defensive: if this unit already died some other way before the ship itself did
+            // (e.g. picked off independently), unit.drown() here would call pushController() on
+            // an already-dead unit - pushController() asserts a unit is never dead when pushed
+            // to, crashing the game outright rather than harmlessly no-opping on a crew member
+            // that's already gone.
+            if (unit != null && !unit.isDead()) {
+                unit.drown();
+            }
             unit = null;
         }
 
@@ -111,6 +118,8 @@ public final class ShipHR {
             return 0;
         }
 
+
+        @Override
         public boolean empty() {
             return unit == null;
         }
@@ -177,7 +186,10 @@ public final class ShipHR {
         public void killAll() {
             for (int i = 0; i < all_units.size(); i++) {
                 Unit unit = all_units.get(i);
-                unit.drown();
+                // Same defensive check as Rudder.killAll() above - see its comment.
+                if (!unit.isDead()) {
+                    unit.drown();
+                }
             }
             all_units.clear();
             peons.clear();
@@ -221,6 +233,7 @@ public final class ShipHR {
             int required = (left_rower ? 1 : 0) + (right_rower ? 1 : 0);
             return Math.min(peons.size(), required);
         }
+
 
         private void reassign() {
             used = 0.0f;
@@ -293,7 +306,7 @@ public final class ShipHR {
         }
     }
 
-    class UpperDeckRow implements Row {
+    static class UpperDeckRow implements Row { // verified this class never references the enclosing ShipHR instance; safe to make static per errorprone warning
         private Unit left = null;
         private Unit right = null;
         private ShipAllocation leftAlloc;
@@ -333,12 +346,20 @@ public final class ShipHR {
         }
 
         public void killAll() {
+            // Same defensive check as Rudder.killAll() above - see its comment. The reference is
+            // always cleared regardless of whether drown() was actually called, since other code
+            // relies on left/right == null meaning "seat empty" - only the drown() call itself
+            // needs skipping for an already-dead unit, not the cleanup.
             if (left != null) {
-                left.drown();
+                if (!left.isDead()) {
+                    left.drown();
+                }
                 left = null;
             }
             if (right != null) {
-                right.drown();
+                if (!right.isDead()) {
+                    right.drown();
+                }
                 right = null;
             }
         }
@@ -459,6 +480,8 @@ public final class ShipHR {
             return 0;
         }
 
+
+        @Override
         public boolean empty() {
             return unit == null;
         }
@@ -591,11 +614,33 @@ public final class ShipHR {
         return null;
     }
 
+    /** Everyone aboard. */
+    public java.util.@org.jspecify.annotations.NonNull List<Unit> crew() {
+        java.util.List<Unit> l = new java.util.ArrayList<>();
+        for (int i = 0; i < rows.size(); i++)
+            l.addAll(rows.get(i).allUnits());
+        return l;
+    }
+
     public void killCrew() {
         for (int i = 0; i < rows.size(); i++) {
             rows.get(i).killAll();
             unit2row.clear();
         }
+    }
+
+    /** Puts one unit of the crew ashore by the ship (the New Tides campaign's landing). */
+    public void disembark(Unit unit) {
+        Row row = unit2row.get(unit);
+        if (row == null)
+            return;
+        ShipAllocation alloc = row.getAllocation(unit);
+        row.exit(unit);
+        unit2row.remove(unit);
+        unit.setReference(null);
+        unit.unmount();
+        if (alloc != null && alloc.getRole() == ShipAllocation.FIGHTING)
+            unit.increaseRange(-8f);
     }
 
     public void removeUnit(Unit unit) {
@@ -626,6 +671,23 @@ public final class ShipHR {
                 }
             }
         } else {
+            // Merged from boats_on_steam: first pass only considers rows that can actually spare
+            // a peon (see Row.canSparePeons()) - e.g. a rowing bench with excess peons beyond its
+            // minimum required rowers. Only falls back to pulling from ANY row (including one that
+            // would be left unable to row) if no row can spare one. Previously this method had no
+            // such distinction at all, so a peon could be pulled from a bench's last rower just as
+            // readily as an excess one, leaving that bench unable to function.
+            for (int i = rows.size() - 1; i >= 0; i--) {
+                Row row = rows.get(i);
+                Unit unit = row.findUnit(template);
+                if (unit != null && row.canSparePeons()) {
+                    row.exit(unit);
+                    unit2row.remove(unit);
+                    unit.setReference(null);
+                    unit.unmount();
+                    return unit;
+                }
+            }
             for (int i = rows.size() - 1; i >= 0; i--) {
                 Row row = rows.get(i);
                 Unit unit = row.findUnit(template);

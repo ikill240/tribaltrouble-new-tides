@@ -27,7 +27,16 @@ public final class HarvestBehaviour implements Behaviour {
 
     @Override
     public @NonNull State animate(float t) {
-        anim_time += t;
+        float harvest = unit.getOwner().getUpgradeHarvestMultiplier(); // tools upgrade (exactly t without it)
+        if (supply instanceof com.oddlabs.tt.model.GoldSupply || supply instanceof com.oddlabs.tt.model.CrystalSupply // prospecting
+                || supply instanceof com.oddlabs.tt.model.HerbSupply
+                || supply instanceof com.oddlabs.tt.model.CoalSupply
+                || supply instanceof com.oddlabs.tt.model.DiamondSupply)
+            harvest *= 1f + .3f * unit.getOwner().getUpgradeLevel(com.oddlabs.tt.model.ResearchContainer.PROSPECTING);
+        com.oddlabs.tt.landscape.Weather weather = unit.getOwner().getWorld().getWeatherEvents(); // blizzard, heatwave
+        if (weather != null)
+            harvest *= weather.getHarvestFactor();
+        anim_time += t * harvest;
         if (anim_time > unit.getWeaponFactory().getSecondsPerRelease(1f / SECONDS_PER_ANIMATION_CYCLE) && !sound) {
             sound = true;
             unit.getOwner().getWorld().getAudio().newAudio(new AudioParameters<>(
@@ -38,7 +47,15 @@ public final class HarvestBehaviour implements Behaviour {
                     AudioPlayer.AUDIO_DISTANCE_HARVEST,
                     AudioPlayer.AUDIO_GAIN_HARVEST,
                     AudioPlayer.AUDIO_RADIUS_HARVEST));
-            if (supply.hit()) {
+            boolean got; // TT2 gatherers count their own blows
+            if (unit.getOwner().getWorld().isExtended()) {
+                int hits = unit.nextHarvestHit();
+                got = hits >= com.oddlabs.tt.model.Supply.HITS_PER_HARVEST && supply.take();
+                if (hits >= com.oddlabs.tt.model.Supply.HITS_PER_HARVEST)
+                    unit.resetHarvestHits();
+            } else
+                got = supply.hit();
+            if (got) {
                 unit.getSupplyContainer().increaseSupply(1, supply.getClass());
                 unit.getOwner().harvested(supply.getClass());
             }

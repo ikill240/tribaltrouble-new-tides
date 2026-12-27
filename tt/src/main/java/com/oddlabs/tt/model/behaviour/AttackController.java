@@ -35,6 +35,12 @@ public final class AttackController extends Controller {
                 target), target, UnitGrid.SEA);
     }
 
+    // Needed by the ultra AI package (TowerManager.java) to check what a unit is currently
+    // attacking.
+    public Selectable<?> getTarget() {
+        return target;
+    }
+
     @Override
     public void decide() {
         if (target.isDead() || !canAttack()) {

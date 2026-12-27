@@ -28,6 +28,8 @@ public final class Abilities {
     public static final int MAGIC = 512;
     // Can sail
     public static final int SAIL = 1024;
+    // Fights hand to hand (Extended rules' melee warriors)
+    public static final int MELEE = 2048;
 
     private int abilities;
 
@@ -35,8 +37,18 @@ public final class Abilities {
         this.abilities = abilities;
     }
 
+    /** All of them, as bits. */
+    public int getAbilities() {
+        return abilities;
+    }
+
     public boolean hasAbilities(int abilities) {
         return (this.abilities | abilities) == this.abilities;
+    }
+
+    /** A warrior: throws weapons, or (Extended rules) fights hand to hand. */
+    public boolean isWarrior() {
+        return hasAbilities(THROW) || hasAbilities(MELEE);
     }
 
     public void addAbilities(@NonNull Abilities abilities) {

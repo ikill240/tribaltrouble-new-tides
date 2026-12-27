@@ -17,9 +17,9 @@ import com.oddlabs.tt.model.weapon.RubberAxeWeapon;
 import com.oddlabs.tt.model.weapon.RubberSpearWeapon;
 import com.oddlabs.tt.particle.LinearEmitter;
 import com.oddlabs.tt.particle.RandomVelocityEmitter;
+import com.oddlabs.tt.pathfinder.StaticOccupant;
 import com.oddlabs.tt.pathfinder.Movable;
 import com.oddlabs.tt.pathfinder.Occupant;
-import com.oddlabs.tt.pathfinder.StaticOccupant;
 import com.oddlabs.tt.pathfinder.PathTracker;
 import com.oddlabs.tt.pathfinder.StartingSeaSpotFilter;
 import com.oddlabs.tt.pathfinder.UnitGrid;
@@ -97,6 +97,7 @@ public class Ship extends Building implements Movable {
 
     private float remove_delay = 0;
     private int hit_points = 1;
+    private int hull_hits;
     private int build_points = 0;
 
     private boolean slid = false;
@@ -265,6 +266,8 @@ public class Ship extends Building implements Movable {
 
     @Override
     protected void doAnimate(float t) {
+        if (!isDead() && focus != null)
+            chaseFocus(t);
         if (!isDead()) {
             if (!isMoving() && proxy != null) {
                 UnitContainer unit_container = getUnitContainer();
@@ -405,6 +408,8 @@ public class Ship extends Building implements Movable {
     @Override
     public void deployUnits(@NonNull DeployType type, int num_units) {
         assert !isDead();
+        if (getDeployContainer(type) == null) // a ship has no deploy queue for New Tides' units and stores
+            return;
         getOwner().getWorld().updateGlobalChecksum(type.ordinal());
         getOwner().getWorld().updateGlobalChecksum(num_units);
         getDeployContainer(type).orderSupply(num_units);
@@ -619,6 +624,15 @@ public class Ship extends Building implements Movable {
         return getTemplate().getHitOffsetZ(getRenderLevel().ordinal());
     }
 
+    // Merged from boats_on_steam: previously used a crude axis-aligned square check that ignored
+    // the ship's actual orientation entirely - a ship approaching at an angle could be told a spot
+    // was clear when its real (rotated) footprint would actually clip land, or blocked when it
+    // wouldn't. Now uses the same rotated-rectangle shape test (IsInsideShape, already used
+    // correctly by occupy() below) and the same direction-finding logic (getInitDirection) that a
+    // real Ship uses once built, so the placement preview matches what actually happens once the
+    // ship exists. The size parameter is kept for caller compatibility but no longer used - the
+    // shape is now defined by OCCUPY_LENGTH_CELLS/OCCUPY_WIDTH_CELLS instead, matching the ship's
+    // real occupied footprint rather than an arbitrary caller-supplied square.
     public static final boolean doIsPlacingLegal(
             UnitGrid unit_grid, int grid_x, int grid_y, int size) {
         if (!unit_grid.isDockable(grid_x, grid_y)) {
@@ -672,8 +686,51 @@ public class Ship extends Building implements Movable {
         return AttackScanFilter.Priority.SHIP;
     }
 
+    // TT2: the target the player clicked for this ship - an enemy unit, building or ship. The ship sails after it,
+    // stops once it is in throwing range, and every warrior aboard throws at it first (ShipAttackController).
+    private com.oddlabs.tt.model.@org.jspecify.annotations.Nullable Selectable<?> focus;
+    private float focus_check;
+    private static final float FOCUS_STOP = .8f; // of the warriors' throwing range: close enough, stop sailing
+
+    public final com.oddlabs.tt.model.@org.jspecify.annotations.Nullable Selectable<?> getFocus() {
+        if (focus != null && (focus.isDead() || !getOwner().isEnemy(focus.getOwner())))
+            focus = null;
+        return focus;
+    }
+
+    /** Whether the focus is within reach of the warriors aboard (from the ship's own position). */
+    private boolean focusInReach() {
+        float range = com.oddlabs.tt.model.RacesResources.THROW_RANGE * FOCUS_STOP + focus.getSize() + getSize();
+        float dx = focus.getPositionX() - getPositionX(), dy = focus.getPositionY() - getPositionY();
+        return dx * dx + dy * dy <= range * range;
+    }
+
+    /** Every half second: in reach - drop anchor; out of reach again - sail after it. */
+    private void chaseFocus(float t) {
+        if ((focus_check += t) < .5f)
+            return;
+        focus_check = 0f;
+        if (getFocus() == null)
+            return;
+        boolean sailing = getCurrentController() instanceof SailController;
+        if (focusInReach() && sailing) {
+            popController();
+        } else if (!focusInReach() && !sailing && slid()) {
+            pushController(new SailController(this, focus));
+        }
+    }
+
     @Override
     protected void setTarget(@NonNull Target target, @NonNull Action action, boolean aggressive) {
+        // (a click on an enemy unit, building or ship comes as a sailing order to it: that is an attack)
+        focus = getOwner().getWorld().isExtended() && target instanceof Selectable<?> s && s != this && !s.isDead()
+                && getOwner().isEnemy(s.getOwner()) ? s : null;
+        if (focus != null && focusInReach()) { // already in reach: stay and fight
+            forceDecide();
+            clearControllerStack();
+            pushController(new NullController(this));
+            return;
+        }
         forceDecide();
         clearControllerStack();
         pushController(new NullController(this));
@@ -822,8 +879,13 @@ public class Ship extends Building implements Movable {
         if (isValidRallyPoint(target)) {
             rally_point = target;
         } else {
-            rally_point = getUnitGrid().findGridTargets(
+            // Same null-safety fix as LandBuilding.setRallyPoint - findGridTargets(...)[0] can
+            // legitimately return null, and rally_point is not @Nullable. Leaves the existing rally
+            // point unchanged instead of corrupting it to null.
+            Target found = getUnitGrid().findGridTargets(
                     target.getGridX(), target.getGridY(), 1, false)[0];
+            if (found != null)
+                rally_point = found;
         }
     }
 
@@ -959,6 +1021,9 @@ public class Ship extends Building implements Movable {
         damage = Math.max(damage * 2 / 3, 1);
         super.hit(damage, dir_x, dir_y, owner);
         if (!isDead()) {
+            int hull = getOwner().getWorld().isExtended() ? getOwner().getUpgradeLevel(ResearchContainer.SHIP_HULL) : 0;
+            if (hull > 0 && damage > 0 && (++hull_hits % (5 - hull)) == 0) // the hull shrugs off every 4th (3rd) hit
+                damage = 0;
             setHitPoints(hit_points - damage);
             World world = getOwner().getWorld();
             world.getAudio().newAudio(

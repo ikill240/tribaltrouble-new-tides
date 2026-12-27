@@ -1,6 +1,7 @@
 package com.oddlabs.tt.model;
 
 import com.oddlabs.tt.pathfinder.FinderFilter;
+import com.oddlabs.tt.pathfinder.Movable;
 import com.oddlabs.tt.pathfinder.Occupant;
 import com.oddlabs.tt.pathfinder.Region;
 import com.oddlabs.tt.pathfinder.RegionBuilder;
@@ -74,12 +75,82 @@ public final class SupplyFinder<S extends Supply> implements FinderFilter<S> {
         return dx * dx + dy * dy;
     }
 
+    // Maximum units allowed to actively gather from the same specific resource node at once. Beyond
+    // this, acceptOccupant() rejects the candidate so the underlying nearest-search continues on to the
+    // next-closest node of the same type automatically - no changes needed to the search/pathfinding
+    // machinery itself, this just makes an over-full node invisible to it.
+    //
+    // Was 9 (visually indistinguishable from no cap at all), then lowered to 4 (too tight per
+    // follow-up feedback) - 7 is the settled middle ground.
+    private static final int MAX_GATHERERS_PER_SUPPLY = 7;
+
+    // Extracted so HarvestController can apply the exact same crowding rule as a final check right
+    // before a unit actually commits to harvesting - see that class for why this is needed in
+    // addition to acceptOccupant() below, not instead of it: acceptRegion() (in
+    // FinderTrackerAlgorithm) only ever calls getOccupantFromRegion(), which has no crowding check
+    // of its own, to decide which REGIONS are worth searching at all. A region whose only supply is
+    // already full still passes that check, since "is there a supply here" and "is there an
+    // AVAILABLE supply here" are different questions - acceptOccupant() (used for the finer,
+    // grid-level search once a region's been picked) then can't offer any alternative within that
+    // region, so nothing stops the hinted, over-full node from still being the one a unit ends up
+    // walking to and harvesting from.
+    // Was: crowded once MAX_GATHERERS_PER_SUPPLY gatherers were working anywhere nearby, whatever the resource's actual
+    // room. A resource with one free side was "uncrowded" until 7 peons were on it, so extra peons queued behind the
+    // one that fit instead of going elsewhere, and one nobody can stand next to was never "crowded" at all, so peons
+    // kept walking to it. Now: crowded once the gatherers standing next to it fill its free harvesting spots (capped at
+    // MAX_GATHERERS_PER_SUPPLY as before), and always crowded if it has none. A peon already standing at the resource
+    // is never crowded out - otherwise two waiting peons could each see the other and both leave.
+    public static boolean isCrowded(@NonNull Unit unit, @NonNull Supply supply) {
+        if (unit.isCloseEnough(0f, supply))
+            return false; // already holds a spot
+        int capacity = Math.min(MAX_GATHERERS_PER_SUPPLY, harvestSpots(unit.getUnitGrid(), supply));
+        if (capacity == 0)
+            return true; // nowhere to stand: unreachable
+        float supply_x = com.oddlabs.tt.pathfinder.UnitGrid.coordinateFromGrid(supply.getGridX());
+        float supply_y = com.oddlabs.tt.pathfinder.UnitGrid.coordinateFromGrid(supply.getGridY());
+        var nearby = new com.oddlabs.tt.pathfinder.FindOccupantFilter<>(supply_x, supply_y, 4f, null, Unit.class);
+        unit.getUnitGrid().scan(nearby, supply.getGridX(), supply.getGridY());
+        int at_supply = 0;
+        for (Unit u : nearby.getResult()) {
+            if (!u.isDead() && u != unit && u.isCloseEnough(0f, supply)
+                    && u.getCurrentController() instanceof com.oddlabs.tt.model.behaviour.HarvestController<?> hc
+                    && hc.getSupply() == supply && ++at_supply >= capacity)
+                return true;
+        }
+        return false;
+    }
+
+    // Cells around a resource a gatherer could stand on to harvest it: its 8 neighbours that are empty or hold a unit
+    // (units move). Trees, buildings, other resources and impassable terrain (RegionBuilder's static "unreachable"
+    // occupant) don't count. A resource that isn't a single grid cell isn't limited.
+    static int harvestSpots(com.oddlabs.tt.pathfinder.@NonNull UnitGrid grid, @NonNull Supply supply) {
+        int gx = supply.getGridX();
+        int gy = supply.getGridY();
+        if (grid.getOccupant(gx, gy) != supply)
+            return MAX_GATHERERS_PER_SUPPLY;
+        int size = grid.getGridSize();
+        int spots = 0;
+        for (int dy = -1; dy <= 1; dy++)
+            for (int dx = -1; dx <= 1; dx++) {
+                int x = gx + dx;
+                int y = gy + dy;
+                if ((dx == 0 && dy == 0) || x < 0 || y < 0 || x >= size || y >= size)
+                    continue;
+                Occupant occ = grid.getOccupant(x, y);
+                if (occ == null || occ instanceof Movable)
+                    spots++;
+            }
+        return spots;
+    }
+
     @Override
     public boolean acceptOccupant(@NonNull Occupant occ) {
         if (supply_class.isInstance(occ)) {
             Supply supply = (Supply) occ;
             assert !supply.isEmpty();
-            return true;
+            if (supply == unit.getAvoidedSupply())
+                return false; // this peon just got stuck on it
+            return !isCrowded(unit, supply); // now delegates to the shared check instead of duplicating it
         } else
             return false;
     }

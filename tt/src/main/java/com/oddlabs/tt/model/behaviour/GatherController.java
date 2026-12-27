@@ -48,9 +48,28 @@ public final class GatherController<S extends Supply> extends Controller {
         return assigned_building;
     }
 
+    // Needed by the ultra AI package (ResourceTracker.java, EconomyManager.java) to check what
+    // supply a gathering unit is currently assigned to.
+    public @Nullable S getSupply() {
+        return supply;
+    }
+
     @Override
     public @NonNull String getKey() {
         return super.getKey() + supply_type;
+    }
+
+    @Override
+    public boolean onStuck() {
+        // Don't pick the same resource again: SupplyFinder chooses the nearest uncrowded one, which was usually the
+        // very resource this peon was stuck on (unreachable, or its only harvesting spot taken), so it bounced straight
+        // back and the pile-up never cleared.
+        if (unit.getCurrentController() instanceof HarvestController<?> hc && hc.getSupply() != null)
+            unit.setAvoidedSupply(hc.getSupply());
+        resetGiveUpCounters();
+        supply = null;
+        unit.swapController(new GatherController<>(unit, null, supply_type, assigned_building));
+        return true;
     }
 
     private void gather() {
@@ -90,14 +109,35 @@ public final class GatherController<S extends Supply> extends Controller {
     private void dropoff() {
         resetGiveUpCounter(State.HARVEST.ordinal());
         Building building = getBuilding();
-        if (building != null && unit.isCloseEnough(0f, building)) {
+        if (building != null && unit.getOwner().getWorld().isExtended()
+                && (building.isDead() || building.getSupplyContainer(
+                        unit.getSupplyContainer().getSupplyType()) == null)) {
+            // (gone, or not built yet / not one that stores this: the nearest one that does)
+            if (assigned_building != null && assigned_building.getEntrance() == building)
+                assigned_building = null;
+            unknown_building_tracker = null;
+            building = null;
+        }
+        if (building != null && (unit.isCloseEnough(0f, building) // drop off a little way out
+                || (building.getInteractDistance() > 0f && unit.isCloseEnough(building.getInteractDistance(),
+                        building)))) {
             Class<? extends Supply> unit_supply_type = unit.getSupplyContainer().getSupplyType();
             int num_supplies = building.getSupplyContainer(unit_supply_type).increaseSupply(
                     unit.getSupplyContainer().getNumSupplies());
             unit.getSupplyContainer().increaseSupply(-num_supplies, unit_supply_type);
             if (unit.getSupplyContainer().getNumSupplies() > 0) {
-                unit.popController();
-                unit.pushGivenOrder(new EnterController(unit, building));
+                // Was `unit.popController(); unit.pushController(new EnterController(unit, building));`
+                // - two separate calls. popController() synchronously triggers decide() on whatever
+                // controller is now exposed underneath BEFORE the new EnterController ever gets pushed.
+                // If another GatherController happened to be nested beneath this one (from some earlier
+                // state), it would see the exact same "still have supplies, close enough to drop off"
+                // condition (nothing had changed it yet) and do the same pop-then-push itself, cascading
+                // through every nested layer in one synchronous recursive burst - eventually hitting an
+                // AssertionError once a controller further down tried to act on a unit that an inner
+                // EnterController push had already consumed (entering a worker building can remove the
+                // unit synchronously). swapController() replaces the controller atomically - no
+                // intermediate exposure of a stale stack frame to a synchronous decide() call.
+                unit.swapController(new EnterController(unit, building));
             } else
                 gather();
         } else if (!shouldGiveUp(State.DROPOFF.ordinal())) {
@@ -108,12 +148,17 @@ public final class GatherController<S extends Supply> extends Controller {
             } else {
                 assigned_building_tracker = new TargetTrackerAlgorithm(
                         unit.getUnitGrid(),
-                        0.0f,
+                        assigned_building.getEntrance().getInteractDistance(),
                         assigned_building.getEntrance());
                 unknown_building_tracker = null;
             }
 
             unit.setBehaviour(new WalkBehaviour(unit, getTracker(), false));
+        } else if (WaitRetryController.applies(unit)) { // no way to the drop-off - wait, then try again
+            resetGiveUpCounter(State.DROPOFF.ordinal());
+            if (assigned_building != null && !assigned_building.isDead())
+                assigned_building = null; // next time: the nearest building that takes it, by whatever path is open
+            unit.pushController(new WaitRetryController(unit, WaitRetryController.delay(unit)));
         } else {
             unit.popController();
         }

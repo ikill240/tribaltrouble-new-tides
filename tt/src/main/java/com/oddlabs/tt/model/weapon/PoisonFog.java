@@ -128,7 +128,8 @@ public final class PoisonFog implements Magic {
                             && owner.getWorld().getRandom().nextFloat() < (hit_chance / 4f) * (1 - s.getDefenseChance())
                             && s != owner.getChieftain()))) {
                 float inv_dist = 1f / ((float) Math.sqrt(squared_dist));
-                s.hit(damage, dx * inv_dist, dy * inv_dist, owner);
+                s.hit(com.oddlabs.tt.model.ExtendedCombat.magicDamage(owner, s, damage), dx * inv_dist, dy * inv_dist,
+                        owner); // allies take a quarter
             }
         }
     }

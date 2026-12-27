@@ -5,7 +5,7 @@ import com.oddlabs.tt.render.SpriteKey;
 import org.jspecify.annotations.NonNull;
 
 public final class IronSupply extends SupplyModel {
-    private static final int INITIAL_SUPPLIES = 10;
+    private static final int INITIAL_SUPPLIES = 25;//OG 10;
 
     public IronSupply(@NonNull World world, @NonNull SpriteKey sprite_renderer, float size, int grid_x, int grid_y,
             float x, float y, float rotation, boolean increase) {

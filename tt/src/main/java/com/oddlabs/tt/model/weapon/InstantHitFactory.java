@@ -41,6 +41,7 @@ public final class InstantHitFactory extends WeaponFactory {
                     1f + (world.getRandom().nextFloat() - .5f) * ((UnitTemplate) target.getTemplate()).getDeathPitch()));
         }
         target.hit(damage, dx * dir_len_inv, dy * dir_len_inv, src.getOwner());
+        com.oddlabs.tt.model.ExtendedCombat.afterHit(src, target, damage); // chicken barbs
     }
 
     @Override

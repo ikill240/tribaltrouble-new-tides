@@ -8,7 +8,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class SupplyManager implements Animated {
-    private static final float SLEEP_TIME = 10f;
+    private static final float SLEEP_TIME = 5f;//og10
     private static final float SPAWN_TIME = 3f;
     private static final float MAX_EMPTY_SUPPLIES = .75f;
 

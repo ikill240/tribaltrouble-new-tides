@@ -20,9 +20,26 @@ public final class HarvestController<S extends Supply> extends Controller {
         this.supply_class = supply_class;
     }
 
+    public @Nullable Supply getSupply() { // needed so SupplyFinder can count current harvesters of a candidate supply for the per-resource gatherer cap
+        return supply;
+    }
+
     private void gather() {
+        // Re-checks crowding here as a final, guaranteed gate right before actually starting to
+        // harvest - see SupplyFinder.isCrowded()'s own comment for why the search/pathfinding path
+        // alone (acceptRegion() -> getOccupantFromRegion(), which has no crowding awareness) isn't
+        // enough by itself to guarantee an over-full node is never the one a unit commits to. If
+        // this specific supply became crowded (e.g. other units arrived after this one was already
+        // tracking it, or the pathfinder's region-level hint pointed here despite it being full),
+        // clear it and fall through to the search branch below to find a genuinely available node
+        // instead - not a wasted tick, since a real search happens on the very next decide() either
+        // way.
+        if (supply != null && SupplyFinder.isCrowded(unit, supply)) {
+            supply = null;
+        }
         if (supply != null && !supply.isEmpty() && unit.isCloseEnough(0f, supply)) {
             resetGiveUpCounter(0);
+            unit.setAvoidedSupply(null); // harvesting again, so earlier avoidance no longer applies
             unit.setBehaviour(new HarvestBehaviour(unit, supply));
         } else if (!shouldGiveUp(0)) {
             tracker = new FinderTrackerAlgorithm<>(unit.getUnitGrid(), new SupplyFinder<>(unit, supply_class));

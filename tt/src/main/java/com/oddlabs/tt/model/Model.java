@@ -75,12 +75,27 @@ public abstract class Model extends Element<Model> {
         reinsert();
     }
 
+    /**
+     * update positions related to model position
+     */
+    protected void onReinsert() {
+        // No-op by default
+    }
+
+    /** How far a bridge's deck stands above the water (metres). */
+    public static final float BRIDGE_DECK = .45f;
+
     protected final void reinsert() {
         if (isRegistered()) {
             Element ref = getReference();
             if (ref == null) {
-                setPositionZ(Math.max(world.getHeightMap().getSeaLevelMeters(), world.getHeightMap().getNearestHeight(
-                        getPositionX(), getPositionY())) + getOffsetZ());
+                float sea = world.getHeightMap().getSeaLevelMeters();
+                float z = Math.max(sea, world.getHeightMap().getNearestHeight(getPositionX(), getPositionY()));
+                if (z == sea && world.isExtended() && world.getUnitGrid().isBridgeDeck( // on the deck, not in the water
+                        com.oddlabs.tt.pathfinder.UnitGrid.toGridCoordinate(getPositionX()),
+                        com.oddlabs.tt.pathfinder.UnitGrid.toGridCoordinate(getPositionY())))
+                    z += BRIDGE_DECK;
+                setPositionZ(z + getOffsetZ());
             } else {
                 setPositionZ(ref.getPositionZ() + getOffsetZ());
             }

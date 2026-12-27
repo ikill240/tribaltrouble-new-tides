@@ -9,7 +9,7 @@ import com.oddlabs.tt.model.Unit;
 import org.jspecify.annotations.NonNull;
 
 public final class AttackBehaviour implements Behaviour {
-    private static final float SECONDS_PER_ATTACK = 2f;
+    private static final float BASE_SECONDS_PER_ATTACK = 2f;
 
     enum AttackState {
         THROWING,
@@ -20,6 +20,7 @@ public final class AttackBehaviour implements Behaviour {
     private final @NonNull Unit unit;
     private final ShipAllocation allocation;
     private final Ship ship;
+    private final float seconds_per_attack;
     private float anim_time;
     private @NonNull AttackState state = AttackState.THROWING;
 
@@ -32,8 +33,9 @@ public final class AttackBehaviour implements Behaviour {
         }
         this.allocation = null;
         this.ship = null;
-        anim_time = unit.getWeaponFactory().getSecondsPerRelease(1f / SECONDS_PER_ATTACK);
-        unit.switchAnimation(1f / SECONDS_PER_ATTACK, Unit.Animation.THROWING);
+        this.seconds_per_attack = BASE_SECONDS_PER_ATTACK / unit.getCourageAttackSpeedMultiplier();
+        anim_time = unit.getWeaponFactory().getSecondsPerRelease(1f / seconds_per_attack);
+        unit.switchAnimation(1f / seconds_per_attack, Unit.Animation.THROWING);
     }
 
     public AttackBehaviour(@NonNull Unit unit, @NonNull Selectable target, ShipAllocation allocation, Ship ship) {
@@ -45,8 +47,9 @@ public final class AttackBehaviour implements Behaviour {
         }
         this.ship = ship;
         this.allocation = allocation;
-        anim_time = unit.getWeaponFactory().getSecondsPerRelease(1f / SECONDS_PER_ATTACK);
-        unit.switchAnimation(1f / SECONDS_PER_ATTACK, Unit.Animation.THROWING);
+        this.seconds_per_attack = BASE_SECONDS_PER_ATTACK / unit.getCourageAttackSpeedMultiplier();
+        anim_time = unit.getWeaponFactory().getSecondsPerRelease(1f / seconds_per_attack);
+        unit.switchAnimation(1f / seconds_per_attack, Unit.Animation.THROWING);
     }
 
     @Override
@@ -65,13 +68,13 @@ public final class AttackBehaviour implements Behaviour {
             case THROWING -> {
                 updateAttack(t);
                 if (anim_time <= 0) {
-                    if (unit.isMounted())
-                        unit.getWeaponFactory().attack(unit, target, 3f);
-                    else
-                        unit.getWeaponFactory().attack(unit, target);
+                    float factor = (unit.isMounted() ? 3f : 1f) * unit.getCourageCombatMultiplier();
+                    unit.getWeaponFactory().attack(unit, target, factor);
+                    if (unit.isDead())
+                        yield State.DONE; // struck down by its own blow (the target's thorns, say)
 
-                    anim_time += SECONDS_PER_ATTACK - unit.getWeaponFactory().getSecondsPerRelease(
-                            1f / SECONDS_PER_ATTACK);
+                    anim_time += seconds_per_attack - unit.getWeaponFactory().getSecondsPerRelease(
+                            1f / seconds_per_attack);
                     state = AttackState.RELEASED;
                 }
                 yield State.UNINTERRUPTIBLE;
@@ -86,6 +89,11 @@ public final class AttackBehaviour implements Behaviour {
     private void updateAttack(float t) {
         anim_time -= t;
         unit.aimAtTarget(target);
+    }
+
+    /** What is being attacked (for the view: strike effects). */
+    public @NonNull Selectable<?> getTarget() {
+        return target;
     }
 
     @Override

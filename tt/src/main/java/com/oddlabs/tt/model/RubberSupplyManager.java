@@ -5,7 +5,7 @@ import org.jspecify.annotations.NonNull;
 
 public final class RubberSupplyManager extends SupplyManager {
     private static final float SLEEP_TICKS = 60;
-    private static final int MAX_NUM_GROUPS = 3;
+    private static final int MAX_NUM_GROUPS = 12;//og 3
 
     private int current_groups = 0;
 

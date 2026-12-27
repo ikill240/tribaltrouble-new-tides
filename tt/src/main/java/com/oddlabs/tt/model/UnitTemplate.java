@@ -69,11 +69,25 @@ public final class UnitTemplate extends Template {
     }
 
     public float getSelectionRadius() {
-        return selection_radius;
+        return fit_radius > 0f ? fit_radius : selection_radius;
     }
 
     public float getSelectionHeight() {
-        return selection_height;
+        return fit_height > 0f ? fit_height : selection_height;
+    }
+
+    // The clickable cylinder fitted to the model as it is drawn (TT2: the Unity client measures the mesh); only
+    // picking and the selection ring use it, never the simulation.
+    private float fit_radius = -1f;
+    private float fit_height = -1f;
+
+    public void fitSelection(float radius, float height) {
+        fit_radius = radius;
+        fit_height = height;
+    }
+
+    public boolean isSelectionFitted() {
+        return fit_radius > 0f;
     }
 
     public float getMetersPerSecond() {

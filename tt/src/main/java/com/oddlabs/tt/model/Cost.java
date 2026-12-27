@@ -47,6 +47,8 @@ public final class Cost {
             icon = GUIIcons.getIcons().getIronStatusIcon();
         } else if (supply_type == RubberSupply.class) {
             icon = GUIIcons.getIcons().getRubberStatusIcon();
+        } else if (ExtendedResources.isRare(supply_type)) {
+            icon = com.oddlabs.tt.gui.ExtendedIcons.getIcons().getRareStatus(ExtendedResources.rareIndex(supply_type));
         } else {
             throw new RuntimeException("Wrong supply_type");
         }

@@ -8,7 +8,7 @@ import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 public abstract class WeaponFactory {
-    private static final float TERRAIN_MAX_BONUS = .25f;
+    private static final float TERRAIN_MAX_BONUS = .55f;//og .25f;
     private static final float TERRAIN_BONUS_PER_HEIGHT = TERRAIN_MAX_BONUS / 20f;
 
     private final float hit_chance;
@@ -21,8 +21,17 @@ public abstract class WeaponFactory {
         this.release_ratio = release_ratio;
     }
 
+    /** Where in the attack animation the blow lands / the weapon leaves the hand (0..1). */
+    public final float getReleaseRatio() {
+        return release_ratio;
+    }
+
     public final float getSecondsPerRelease(float anim_per_second) {
         return release_ratio / anim_per_second;
+    }
+
+    public final float getHitChance() {
+        return hit_chance;
     }
 
     public final float getRange() {
@@ -38,6 +47,12 @@ public abstract class WeaponFactory {
     }
 
     public final void attack(@NonNull Unit src, @NonNull Selectable<?> target, float factor) {
+        if (src.getOwner().getWorld().isExtended()) { // distance / moving target / height accuracy
+            float chance = com.oddlabs.tt.model.ExtendedCombat.hitChance(src, target, factor,
+                    hit_chance + src.getOwner().getHitBonus(), range > 0f, getType());
+            doAttack(target.getOwner().getWorld().getRandom().nextFloat() < chance, src, target);
+            return;
+        }
         /* GAMEPLAY: Terrain bonus, according to who is positioned highest */
         float terrain_bonus = computeTerrainBonus(src.getOwner().getWorld().getHeightMap(), src, target);
         float difficulty_bonus = src.getOwner().getHitBonus();

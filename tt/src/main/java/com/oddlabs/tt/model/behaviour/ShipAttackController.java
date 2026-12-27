@@ -37,8 +37,17 @@ public final class ShipAttackController extends Controller {
         unit.setBehaviour(ship_attack_behaviour);
         if (shouldSleep(0f)) return;
         redecide_time = MIN_SCAN_DELAY + unit.getOwner().getWorld().getRandom().nextFloat() * (MAX_SCAN_DELAY - MIN_SCAN_DELAY);
+        Selectable<?> focus = ship.getFocus(); // the target clicked for the ship comes first
+        if (focus != null && unit.getAbilities().hasAbilities(Abilities.ATTACK)
+                && (unit.isCloseEnough(unit.getRange(focus), focus, com.oddlabs.tt.pathfinder.UnitGrid.LAND)
+                        || unit.isCloseEnough(unit.getRange(focus), focus, com.oddlabs.tt.pathfinder.UnitGrid.SEA))) {
+            unit.pushController(new AttackController(unit, focus, allocation, ship));
+            return;
+        }
         if (unit.getAbilities().hasAbilities(Abilities.ATTACK)) unit.scanVicinity(scan_filter);
         Selectable s = scan_filter.removeTarget();
+        if (s == null && unit.getAbilities().hasAbilities(Abilities.ATTACK) && unit.getOwner().getWorld().isExtended())
+            s = com.oddlabs.tt.model.BridgeSpan.enemySpanInReach(unit); // nothing else to fight - the bridge in the way
         if (s != null) {
             unit.pushController(new AttackController(unit, s, allocation, ship));
         }

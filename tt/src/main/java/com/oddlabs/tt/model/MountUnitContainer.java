@@ -4,7 +4,7 @@ import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 public final class MountUnitContainer extends UnitContainer {
-    public static final float ATTACK_RANGE_INCREASE = 8f;
+    public static final float ATTACK_RANGE_INCREASE = 15f;
 
     private final @NonNull Building building;
     private @Nullable Unit unit;

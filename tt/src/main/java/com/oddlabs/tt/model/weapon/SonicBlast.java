@@ -32,6 +32,8 @@ public final class SonicBlast implements Magic {
     private final @NonNull SonicBlastEffect sonicBlastEffect;
 
     private boolean first_ring_sent = false;
+    private static final float SHELTER_KILL_FACTOR = .5f; // of the blast's hit chance at that distance
+    private static final int SHELTER_MAX_KILLS = 4; // per building
 
     public SonicBlast(float offset_x, float offset_y, float offset_z, float hit_radius, float hit_chance_closest,
             float hit_chance_farthest, int damage_closest, int damage_farthest, float seconds, @NonNull Unit src) {
@@ -114,8 +116,12 @@ public final class SonicBlast implements Magic {
                         int damage = (int) calculateValueFromCurrentRadius(current_radius, damage_closest,
                                 damage_farthest);
                         float inv_dist = 1f / ((float) Math.sqrt(squared_dist));
-                        s.hit(damage, dx * inv_dist, dy * inv_dist, owner);
+                        s.hit(com.oddlabs.tt.model.ExtendedCombat.magicDamage(owner, s, damage), dx * inv_dist,
+                                dy * inv_dist, owner); // allies take a quarter
                     }
+                    if (owner.getWorld().isExtended()) // the roar shakes the units out of their shelters
+                        com.oddlabs.tt.model.ExtendedCombat.killOccupants(s, owner, hit_chance * SHELTER_KILL_FACTOR,
+                                SHELTER_MAX_KILLS);
                 }
                 targets.remove();
             }

@@ -7,7 +7,7 @@ import com.oddlabs.tt.render.SpriteKey;
 import org.jspecify.annotations.NonNull;
 
 public final class IronSpearWeapon extends DirectedThrowingWeapon {
-    private static final float METERS_PER_SECOND = 25f; //multiplied by meters/second (in 2D)
+    private static final float METERS_PER_SECOND = 28f; //multiplied by meters/second (in 2D) OG 25F;
 
     public IronSpearWeapon(boolean hit, @NonNull Unit src, @NonNull Selectable<?> target,
             @NonNull SpriteKey sprite_renderer, @NonNull Audio throw_sound, Audio @NonNull [] hit_sounds) {

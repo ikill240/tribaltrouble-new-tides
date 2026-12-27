@@ -9,8 +9,8 @@ import com.oddlabs.tt.render.SpriteKey;
 import org.jspecify.annotations.NonNull;
 
 public final class RubberSpearWeapon extends DirectedThrowingWeapon {
-    private static final float METERS_PER_SECOND = 30; //multiplied by meters/second (in 2D)
-    private final int MAX_BOUNDS_LENGTH = 3;
+    private static final float METERS_PER_SECOND = 28; //multiplied by meters/second (in 2D)
+    private final int MAX_BOUNDS_LENGTH = 5;
 
     public RubberSpearWeapon(boolean hit, @NonNull Unit src, @NonNull Selectable<?> target,
             @NonNull SpriteKey sprite_renderer, @NonNull Audio throw_sound, Audio @NonNull [] hit_sounds) {
@@ -21,10 +21,12 @@ public final class RubberSpearWeapon extends DirectedThrowingWeapon {
     protected void hitTarget(boolean hit, @NonNull Player owner, @NonNull Selectable<?> target) {
         if (hit)
             damageTarget(target);
-        AttackScanFilter filter = new AttackScanFilter(owner, MAX_BOUNDS_LENGTH);
+        int bounce = owner.getWorld().isExtended() ? owner.getUpgradeLevel(
+                com.oddlabs.tt.model.ResearchContainer.CHICKEN_BOUNCE) : 0;
+        AttackScanFilter filter = new AttackScanFilter(owner, MAX_BOUNDS_LENGTH + bounce); // further
         owner.getWorld().getUnitGrid().scan(filter, target.getGridX(), target.getGridY());
         Selectable<?> s = filter.removeTarget();
-        if (s != null && owner.getWorld().getRandom().nextFloat() > .5f) {
+        if (s != null && owner.getWorld().getRandom().nextFloat() > .5f - .1f * bounce) { // more often
             setTarget(s);
         } else
             super.hitTarget(hit, owner, target);

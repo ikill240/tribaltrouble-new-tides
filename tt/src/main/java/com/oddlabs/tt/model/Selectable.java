@@ -18,11 +18,20 @@ import java.util.Arrays;
 import java.util.List;
 
 public abstract class Selectable<T extends Template> extends Model implements Target, Animated, ModelToolTip {
+    /** Upper bound on shift-queued orders, so a stuck mouse button cannot grow the queue forever. */
+    public static final int MAX_QUEUED_ORDERS = 20;
+
+    /** One pending order in the queue. */
+    public record QueuedOrder(@NonNull Target target, @NonNull Action action, boolean aggressive) {
+    }
+
     private final @NonNull Player owner;
     private @Nullable Behaviour current_behaviour;
     private final Abilities abilities = new Abilities(Abilities.NONE);
     private final @NonNull T template;
     private final List<@NonNull Controller> controller_stack = new ArrayList<>();
+    // Age-of-Empires style order queue, filled by shift + right click.
+    private final List<@NonNull QueuedOrder> order_queue = new ArrayList<>();
 
     private boolean dead;
     private boolean should_decide;
@@ -37,6 +46,44 @@ public abstract class Selectable<T extends Template> extends Model implements Ta
     private int grid_x;
     private int grid_y;
     private int layer;
+    // Set whenever a player OTHER than this Selectable's own owner issues it a direct command (see
+    // Player.setTarget()/setLandscapeTarget()/queueTarget()/queueLandscapeTarget() for where this
+    // gets set) - lets an AI whose unit or building was just given an order by a human teammate
+    // (via the ally-building/ally-unit selection support) recognize that and hold off reassigning
+    // it for a while, rather than reclaiming it the instant it goes idle and effectively fighting
+    // the human's own command. -1 means never overridden. A world-tick value (not wall-clock time),
+    // matching every other tick-based cooldown in this codebase, so it stays consistent across
+    // peers in this lockstep game.
+    private int human_override_until_tick = -1;
+
+    public int getHumanOverrideUntilTick() {
+        return human_override_until_tick;
+    }
+
+    public void setHumanOverrideUntilTick(int tick) {
+        human_override_until_tick = tick;
+    }
+
+    // Was a single field on Player, applying to every future order for every unit that player
+    // controlled regardless of which units were actually selected when a formation shortcut was
+    // pressed - so choosing DIAMOND for one attack group would silently also apply to a
+    // completely different group's next order, unless yet another formation was chosen for them
+    // first. Moved to live per-Selectable instead: Player.setFormation() now sets this directly on
+    // each unit in the CURRENT SELECTION at the time the shortcut is pressed, and
+    // computeFormationTargets() reads it back from whichever units are actually part of the order
+    // being issued (see that method's own comment for how it resolves a formation when a
+    // selection's units don't all agree). null means "no formation ever explicitly chosen for this
+    // unit" - falls back to Formation.LOOSE, the same default the old player-wide field started
+    // at.
+    private com.oddlabs.tt.player.@Nullable Formation formation = null;
+
+    public com.oddlabs.tt.player.@Nullable Formation getFormation() {
+        return formation;
+    }
+
+    public void setFormation(com.oddlabs.tt.player.@Nullable Formation formation) {
+        this.formation = formation;
+    }
 
     protected Selectable(@NonNull Player owner, @NonNull T template) {
         super(owner.getWorld());
@@ -88,6 +135,21 @@ public abstract class Selectable<T extends Template> extends Model implements Ta
 
     @Override
     public final void animate(float t) {
+        // Start the next shift-queued order as soon as the unit falls back to its default controller.
+        if (!order_queue.isEmpty() && !isDead() && controller_stack.size() == 1
+                && last != Behaviour.State.UNINTERRUPTIBLE
+                && !(this instanceof Unit unit && unit.isMounted())) {
+            startNextQueuedOrder();
+            // Starting the order can consume this unit synchronously (e.g. it immediately walks
+            // into a worker building and is absorbed via WorkerUnitContainer.enter() ->
+            // removeNow()). That clears current_behaviour without setting a new one, so bail out
+            // before trying to animate a behaviour that no longer exists on a now-dead unit. //fix 2026-09-11
+            if (isDead()) { //fix 2026-09-11
+                return; //fix 2026-09-11
+            } //fix 2026-09-11
+        }
+        if (current_behaviour == null && !recoverFromError()) // orders that went wrong last tick
+            return;
         last = current_behaviour.animate(t);
         switch (last) {
             case UNINTERRUPTIBLE -> {
@@ -103,6 +165,20 @@ public abstract class Selectable<T extends Template> extends Model implements Ta
     }
 
     protected void doAnimate(float t) {
+    }
+
+    /**
+     * After an error in its orders (New Tides: AnimationManager.containErrors): back to its default controller,
+     * deciding afresh. Whether it has something to do now.
+     */
+    public final boolean recoverFromError() {
+        if (isDead() || controller_stack.isEmpty())
+            return false;
+        order_queue.clear();
+        clearControllerStack();
+        last = Behaviour.State.INTERRUPTIBLE;
+        doDecide();
+        return current_behaviour != null;
     }
 
     protected final boolean isBlocking() {
@@ -219,7 +295,9 @@ public abstract class Selectable<T extends Template> extends Model implements Ta
 
     public final void popController() {
         assert !isDead();
-        controller_stack.removeLast();
+        if (controller_stack.size() > 1) { // the first one is the unit's own and stays
+            controller_stack.removeLast();
+        }
         forgetFinishedOrder();
         decide();
     }
@@ -240,8 +318,13 @@ public abstract class Selectable<T extends Template> extends Model implements Ta
         }
     }
 
+    /** Whether the behaviour under way may be replaced now (a blow or a leap has to finish first). */
+    protected final boolean isInterruptible() {
+        return last != Behaviour.State.UNINTERRUPTIBLE;
+    }
+
     public final void setBehaviour(@NonNull Behaviour behaviour) {
-        assert !isDead();
+        assert !isDead() || behaviour instanceof com.oddlabs.tt.model.behaviour.DieBehaviour;
         assert last != Behaviour.State.UNINTERRUPTIBLE : "Invalid behaviour state";
         current_behaviour = behaviour;
     }
@@ -263,11 +346,42 @@ public abstract class Selectable<T extends Template> extends Model implements Ta
         owner.getWorld().getNotificationListener().orderReceived(this);
         if (target == null)
             return;
+        order_queue.clear(); // a plain order always replaces whatever was queued
         clearControllerStack();
         obeying = true;
         setTarget(target, action, aggressive);
         // If setTarget pushed nothing, as when a unit is told to target itself, the order is already over.
         forgetFinishedOrder();
+    }
+
+    /** Appends an order to the queue instead of replacing the current one (shift + right click). */
+    public final void enqueueTarget(@Nullable Target target, @NonNull Action action, boolean aggressive) {
+        if (isDead() || target == null || target == this || target.isDead())
+            return;
+        if (order_queue.size() >= MAX_QUEUED_ORDERS)
+            return;
+        order_queue.add(new QueuedOrder(target, action, aggressive));
+    }
+
+    /** Number of orders still waiting in the queue. */
+    public final int getQueuedOrderCount() {
+        return order_queue.size();
+    }
+
+    public final void clearOrderQueue() {
+        order_queue.clear();
+    }
+
+    private void startNextQueuedOrder() {
+        while (!order_queue.isEmpty()) {
+            QueuedOrder order = order_queue.removeFirst();
+            Target target = order.target();
+            if (target == this || target.isDead()) // skip targets that died while queued
+                continue;
+            clearControllerStack();
+            setTarget(target, order.action(), order.aggressive());
+            return;
+        }
     }
 
     protected abstract void setTarget(@NonNull Target target, @NonNull Action action, boolean aggressive);
@@ -318,10 +432,10 @@ public abstract class Selectable<T extends Template> extends Model implements Ta
 
     @Override
     public final void updateChecksum(@NonNull StateChecksum checksum) {
-        /*		checksum.update(getGridX());
-        		checksum.update(getGridY());
-        		checksum.update(getPositionX());
-        		checksum.update(getPositionY());*/
+        /*        checksum.update(getGridX());
+                checksum.update(getGridY());
+                checksum.update(getPositionX());
+                checksum.update(getPositionY());*/
     }
 
     protected final void disable() {

@@ -10,6 +10,15 @@ public class DeployContainer extends SupplyContainer {
     protected int num_orders = 0;
 
 
+    /** How long one takes, and what each one uses (the reference). */
+    public final float getSecondsPerDeploy() {
+        return seconds_per_deploy;
+    }
+
+    public final Class<?> getDeploySupplyType() {
+        return supply_type;
+    }
+
     public DeployContainer(Building building, float seconds_per_deploy, DeployType deploy_type, Class<?> supply_type) {
         super(Integer.MAX_VALUE);
         this.building = building;
@@ -44,17 +53,40 @@ public class DeployContainer extends SupplyContainer {
         num_orders += orders;
     }
 
+    public Building getBuilding() {
+        return building;
+    }
+
     public int getNumOrders() {
         return num_orders;
     }
 
     public void deploy(float amount) {
-        time += amount;
+        time += amount * drillMultiplier(); // Drill Yard (x1 without it)
         if (time >= seconds_per_deploy) {
             time = 0;
             increaseSupply(-1);
             doDeploy();
         }
+    }
+
+    /** Extended rules: warriors are trained faster with the Drill Yard upgrade. */
+    protected final float drillMultiplier() {
+        if (!building.getOwner().getWorld().isExtended())
+            return 1f;
+        int level = building.getOwner().getUpgradeLevel(ResearchContainer.DRILL);
+        if (level == 0)
+            return 1f;
+        DeployType d = deploy_type;
+        boolean warrior = d == DeployType.ROCK_WARRIOR || d == DeployType.IRON_WARRIOR || d == DeployType.RUBBER_WARRIOR
+                || d == DeployType.CHAMPION || d == DeployType.SCOUT || d == DeployType.SHAMAN
+                || d == DeployType.SLINGER
+                || d == DeployType.MELEE_LIGHT || d == DeployType.MELEE_HEAVY || d == DeployType.UNIQUE_1
+                || d == DeployType.UNIQUE_2 || d == DeployType.CRYSTAL_WARRIOR || d == DeployType.DIAMOND_GUARD
+                || d == DeployType.UNIQUE_3 || d == DeployType.ELITE_1 || d == DeployType.ELITE_2
+                || d == DeployType.ELITE_3
+                || d == DeployType.SPINNER;
+        return warrior ? 1f + .25f * level : 1f;
     }
 
     protected void doDeploy() {
@@ -94,6 +126,71 @@ public class DeployContainer extends SupplyContainer {
                 break;
             case PEON_TRANSPORT_RUBBER:
                 building.createTransporters(0, 0, 0, 1);
+                break;
+            case CHAMPION:
+                building.createUnits(Race.UNIT_CHAMPION, 1);
+                break;
+            case SCOUT:
+                building.createUnits(Race.UNIT_SCOUT, 1);
+                break;
+            case SHAMAN:
+                building.createUnits(Race.UNIT_SHAMAN, 1);
+                break;
+            case SLINGER:
+                building.createUnits(Race.UNIT_SLINGER, 1);
+                break;
+            case MELEE_LIGHT:
+                building.createUnits(Race.UNIT_MELEE_LIGHT, 1);
+                break;
+            case MELEE_HEAVY:
+                building.createUnits(Race.UNIT_MELEE_HEAVY, 1);
+                break;
+            case UNIQUE_1:
+                building.createUnits(Race.UNIT_UNIQUE_1, 1);
+                break;
+            case UNIQUE_2:
+                building.createUnits(Race.UNIT_UNIQUE_2, 1);
+                break;
+            case CRYSTAL_WARRIOR:
+                building.createUnits(Race.UNIT_CRYSTAL, 1);
+                break;
+            case DIAMOND_GUARD:
+                building.createUnits(Race.UNIT_DIAMOND, 1);
+                break;
+            case UNIQUE_3:
+                building.createUnits(Race.UNIT_UNIQUE_3, 1);
+                break;
+            case MINOR_GOD:
+                building.createUnits(Race.UNIT_MINOR_GOD, 1);
+                break;
+            case MAJOR_GOD:
+                building.createUnits(Race.UNIT_MAJOR_GOD, 1);
+                break;
+            case ELITE_1:
+                building.createUnits(Race.UNIT_ELITE_1, 1);
+                break;
+            case ELITE_2:
+                building.createUnits(Race.UNIT_ELITE_2, 1);
+                break;
+            case ELITE_3:
+                building.createUnits(Race.UNIT_ELITE_3, 1);
+                break;
+            case SPINNER:
+                building.createUnits(Race.UNIT_SPINNER, 1);
+                break;
+            case PEON_HARVEST_GOLD:
+            case PEON_HARVEST_CRYSTAL:
+            case PEON_HARVEST_HERBS:
+            case PEON_HARVEST_COAL:
+                if (building instanceof LandBuilding land)
+                    land.createRareHarvesters(
+                            ExtendedResources.RARE[deploy_type.ordinal() - DeployType.PEON_HARVEST_GOLD.ordinal()], 1);
+                break;
+            case PEON_HARVEST_DIAMOND:
+                if (building instanceof LandBuilding land)
+                    land.createRareHarvesters(DiamondSupply.class, 1);
+                break;
+            default: // upgrades and research do their own work
                 break;
         }
     }

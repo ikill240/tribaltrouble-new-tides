@@ -36,11 +36,17 @@ public final class ReproduceUnitContainer extends UnitContainer {
 
     @Override
     public boolean canEnter(@NonNull Unit unit) {
-        return !unit.getAbilities().hasAbilities(Abilities.THROW) && getTotalSupplies() != getMaxSupplyCount();
+        // Same additional owner-population-cap check as WorkerUnitContainer.canEnter() - see its
+        // comment for why it's now conditioned on this actually being a cross-owner (donated)
+        // entry, rather than applying unconditionally to a player's own units entering their own
+        // building.
+        boolean cross_owner_donation = unit.getOwner() != building.getOwner();
+        return !unit.getAbilities().isWarrior() && getTotalSupplies() != getMaxSupplyCount() // melee warriors stay out too
+                && (!cross_owner_donation || !building.getOwner().getUnitCountContainer().isSupplyFull());
     }
 
     private int getTotalSupplies() {
-//		return getNumSupplies() + building.getBuildSupplyContainer(Unit.class).getNumSupplies() == getMaxSupplyCount();
+//        return getNumSupplies() + building.getBuildSupplyContainer(Unit.class).getNumSupplies() == getMaxSupplyCount();
         return getNumSupplies() + getNumPreparing();
     }
 
@@ -66,7 +72,8 @@ public final class ReproduceUnitContainer extends UnitContainer {
                 && getTotalSupplies() != getMaxSupplyCount())
                 || chieftain_container.isTraining()) {
             float units = Math.max(building.getUnitContainer().getNumSupplies(), .5f);
-            unit_reproduction += ((1f / 11f) * StrictMath.pow(units, 1f / 3f)) * t;
+            unit_reproduction += ((1f / 11f) * StrictMath.pow(units,
+                    1f / 3f)) * t * building.getOwner().getUpgradeGrowthMultiplier(); // growth upgrade (x1 without it)
             while (unit_reproduction >= 1f) {
                 unit_reproduction -= 1f;
                 if (chieftain_container.isTraining()) {

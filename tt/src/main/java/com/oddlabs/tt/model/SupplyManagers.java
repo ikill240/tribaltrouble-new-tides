@@ -15,12 +15,16 @@ public class SupplyManagers {
     }
 
     public SupplyManagers(@NonNull World world) {
-        supply_managers = Map.of(
+        Map<Class<? extends Supply>, SupplyManager> managers = new java.util.HashMap<>(Map.of(
                 TreeSupply.class, new SupplyManager(world),
                 RockSupply.class, new SupplyManager(world),
                 IronSupply.class, new SupplyManager(world),
                 RubberSupply.class, new RubberSupplyManager(world)
-        );
+        ));
+        if (world.isExtended()) // gold, crystal, herbs and coal grow back like rock and iron
+            for (Class<? extends Supply> rare : ExtendedResources.RARE)
+                managers.put(rare, new SupplyManager(world));
+        supply_managers = managers;
     }
 
     public final @Nullable SupplyManager getSupplyManager(@NonNull Class<? extends Supply> type) {

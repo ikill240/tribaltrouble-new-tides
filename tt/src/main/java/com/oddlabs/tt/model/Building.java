@@ -70,11 +70,29 @@ public abstract class Building extends Selectable<BuildingTemplate> implements O
 
     public abstract void createArmy(int num_peon, int num_rock, int num_iron, int num_rubber);
 
+    /** Extended rules: deploy units of another template (Race.UNIT_*). Ships don't. */
+    public void createUnits(int unit_template, int amount) {
+    }
+
     public abstract void createTransporters(int num_tree, int num_rock, int num_iron, int num_rubber);
 
     public abstract boolean isDamaged();
 
     public abstract int getHitPoints();
+
+    /**
+     * This building's actual max HP, accounting for any multiplier applied to it (e.g.
+     * LandBuilding's building health multiplier). Defaults to the raw template value, which is
+     * already correct for subclasses (Ship, ShipProxy) that don't apply any such multiplier -
+     * LandBuilding overrides this with the scaled value. Needed so callers that only hold a
+     * Building reference (not knowing which concrete subclass) can get the correct max HP without
+     * an instanceof check - ToolTipAdapter.visitBuilding() previously divided by
+     * getTemplate().getMaxHitPoints() directly, which overflowed the health ratio above 1.0 once a
+     * health multiplier was in play, crashing GUIIcons.getWatch() with an out-of-bounds index.
+     */
+    public int getEffectiveMaxHitPoints() {
+        return getTemplate().getMaxHitPoints();
+    }
 
     public abstract void repair(int amount);
 
@@ -106,6 +124,14 @@ public abstract class Building extends Selectable<BuildingTemplate> implements O
 
     public Building getEntrance() {
         return this;
+    }
+
+    /**
+     * How close (in grid cells from the centre) a unit must come to enter, drop off at or leave this building. 0 means
+     * "next to the footprint", the classic rule.
+     */
+    public float getInteractDistance() {
+        return 0f;
     }
 
     public final boolean hasExitCell() {

@@ -11,7 +11,7 @@ import java.util.ResourceBundle;
  * Interface representing a harvestable resource supply in the simulation.
  */
 public interface Supply extends Occupant {
-    int HITS_PER_HARVEST = 10;
+    int HITS_PER_HARVEST = 8;//OG 10;
 
     @NonNull
     default String getName() {
@@ -22,6 +22,12 @@ public interface Supply extends Occupant {
     boolean isEmpty();
 
     boolean hit();
+
+    /**
+     * TT2: one unit's worth taken by a gatherer who counted their own HITS_PER_HARVEST blows, so several gatherers on
+     * one resource each fill up instead of sharing one hit counter (which let only one of them gather at a time).
+     */
+    boolean take();
 
     @NonNull
     Supply respawn();

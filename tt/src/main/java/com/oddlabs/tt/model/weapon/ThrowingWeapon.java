@@ -90,9 +90,22 @@ public abstract class ThrowingWeapon extends Accessories implements Animated {
         }
         this.target = target;
         float hit_error = unit.getHitError();
-        miss_x = hit_error * (owner.getWorld().getRandom().nextFloat() - 0.5f) * 2.0f;
-        miss_y = hit_error * (owner.getWorld().getRandom().nextFloat() - 0.5f) * 2.0f;
+        float rand_x = owner.getWorld().getRandom().nextFloat() - 0.5f; // kept for a visible miss
+        float rand_y = owner.getWorld().getRandom().nextFloat() - 0.5f;
+        miss_x = hit_error * rand_x * 2.0f;
+        miss_y = hit_error * rand_y * 2.0f;
         float s = target.getSize();
+        if (!hit && hit_error == 0f && owner.getWorld().isExtended()) { // a miss lands beside the target
+            float ox = rand_x == 0f && rand_y == 0f ? .5f : rand_x; // the two random draws above, re-used
+            float oy = rand_y;
+            float len = (float) Math.sqrt(ox * ox + oy * oy);
+            float dx = target.getPositionX() - getPositionX();
+            float dy = target.getPositionY() - getPositionY();
+            float spread = .6f + .08f * (float) Math.sqrt(dx * dx + dy * dy); // wider the further it flew
+            float r = s * .5f + .4f + spread * (.5f + .5f * Math.abs(ox) * 2f);
+            miss_x = ox / len * r;
+            miss_y = oy / len * r;
+        }
         damage_ratio = 1.0f - Math.min(1.0f, (miss_x * miss_x + miss_y * miss_y) / (s * s));
         updateDirection();
         calcNumUpdatesAndZSpeed();
@@ -188,10 +201,20 @@ public abstract class ThrowingWeapon extends Accessories implements Animated {
                     AudioPlayer.AUDIO_RADIUS_DEATH,
                     1f + (owner.getWorld().getRandom().nextFloat() - .5f) * ((UnitTemplate) target.getTemplate()).getDeathPitch()));
         }
-        target.hit(StrictMath.round(getDamage() * damage_ratio), dir_x, dir_y, owner);
+        int damage = StrictMath.round(getDamage() * damage_ratio);
+        if (unit != null) // Weapon Smithing
+            damage = com.oddlabs.tt.model.ExtendedCombat.adjustThrown(unit, target, damage); // weapon edges
+        target.hit(damage, dir_x, dir_y, owner);
+        if (unit != null) // poison / fire / chicken barbs
+            com.oddlabs.tt.model.ExtendedCombat.afterHit(unit, target, damage);
     }
 
     protected abstract int getDamage();
+
+    /** The unit that threw it (the renderer dresses the race units' projectiles). */
+    public final Unit getThrower() {
+        return unit;
+    }
 
     public final float getZSpeed() {
         return z_speed;

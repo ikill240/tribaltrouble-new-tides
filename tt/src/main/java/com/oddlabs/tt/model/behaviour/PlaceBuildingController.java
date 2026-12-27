@@ -32,12 +32,15 @@ public final class PlaceBuildingController extends Controller {
                 unit.popController();
         } else if (canPlaceBuilding()) {
             if (building.isPlacingLegal() && building.place()) {
-//				unit.removeNow();
+//                unit.removeNow();
                 unit.swapController(new RepairController(unit, building));
             } else
                 unit.popController();
         } else if (!shouldGiveUp(0)) {
             unit.setBehaviour(new WalkBehaviour(unit, building, building.getSize(), false));
+        } else if (WaitRetryController.applies(unit)) { // blocked on the way to the site - wait and try again
+            resetGiveUpCounters();
+            unit.pushController(new WaitRetryController(unit, WaitRetryController.delay(unit)));
         } else
             unit.popController();
     }

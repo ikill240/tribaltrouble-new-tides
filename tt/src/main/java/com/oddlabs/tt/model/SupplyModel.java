@@ -82,6 +82,14 @@ public abstract class SupplyModel extends Model implements Supply, Target, Model
     }
 
     @Override
+    public boolean take() {
+        if (isEmpty())
+            return false;
+        decreaseSupply();
+        return true;
+    }
+
+    @Override
     public final boolean isDead() {
         return isEmpty();
     }
@@ -170,5 +178,26 @@ public abstract class SupplyModel extends Model implements Supply, Target, Model
     @Override
     public int getPenalty() {
         return Occupant.STATIC;
+    }
+
+    /**
+     * Takes the supply out of the world for good, without it growing back the way a mined out supply does.
+     * Used by the map editor's eraser. Same cleanup as when a supply is used up.
+     */
+    public final void removeFromWorld() {
+        if (!isEmpty()) {
+            num_supplies = 0;
+            leaveWorld();
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private void leaveWorld() {
+        UnitGrid unit_grid = getWorld().getUnitGrid();
+        unit_grid.freeGrid(grid_x, grid_y, this);
+        getWorld().getNotificationListener().unregisterTarget(this);
+        Region region = unit_grid.getRegion(grid_x, grid_y);
+        region.unregisterObject((Class<SupplyModel>) getClass(), this);
+        remove();
     }
 }

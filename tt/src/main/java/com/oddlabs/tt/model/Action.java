@@ -5,5 +5,7 @@ public enum Action {
     MOVE,
     ATTACK,
     GATHER_REPAIR,
-    DEFEND
+    DEFEND,
+    GUARD,
+    PATROL
 }
