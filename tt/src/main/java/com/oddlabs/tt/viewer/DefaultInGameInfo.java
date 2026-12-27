@@ -214,6 +214,8 @@ public class DefaultInGameInfo implements InGameInfo {
                 fill = RosterTemplate.Fill.EXPERT_AI;
             } else if (player.getAI() instanceof com.oddlabs.tt.player.ultra.UltraAI) {
                 fill = RosterTemplate.Fill.ULTRA_AI;
+            } else if (player.getAI() instanceof com.oddlabs.tt.player.fable.FableAI) {
+                fill = RosterTemplate.Fill.FABLE_AI;
             } else {
                 // Not slot 0 and not AI - either another human (not present in a fresh SP replay
                 // lobby, so treated as an open seat) or some other non-AdvancedAI controller.

@@ -44,6 +44,7 @@ import com.oddlabs.tt.player.PlayerInfo;
 import com.oddlabs.tt.player.UnitInfo;
 import com.oddlabs.tt.player.VikingChieftainAI;
 import com.oddlabs.tt.player.ai.ExpertAI;
+import com.oddlabs.tt.player.fable.FableAI;
 import com.oddlabs.tt.player.ultra.UltraAI;
 import com.oddlabs.tt.render.DefaultRenderer;
 import com.oddlabs.tt.render.LandscapeRenderer;
@@ -369,12 +370,13 @@ public final class WorldViewer implements Animated, AutoCloseable, com.oddlabs.t
                 case PlayerSlot.AI_EASY -> ai = new AdvancedAI(player, unit_info, AdvancedAI.DIFFICULTY_EASY,
                         world_params.isAdaptiveAiEnabled() || ingame_info.adaptiveAI(),
                         world_params.getAdaptiveAiSeedDifficulty());
-                case PlayerSlot.AI_EXPERT, PlayerSlot.AI_FABLE, PlayerSlot.AI_GAUNTLET -> {
+                case PlayerSlot.AI_EXPERT, PlayerSlot.AI_GAUNTLET -> {
                     ExpertAI expert = new ExpertAI(player, unit_info);
                     expert.logTo(Settings.getSettings().last_event_log_dir);
                     ai = expert;
                 }
                 case PlayerSlot.AI_ULTRA -> ai = new UltraAI(player, unit_info);
+                case PlayerSlot.AI_FABLE -> ai = new FableAI(player, unit_info);
                 case PlayerSlot.AI_BATTLE_TUTORIAL -> ai = new PassiveAI(player, unit_info, true);
                 case PlayerSlot.AI_TOWER_TUTORIAL -> {
                 }
