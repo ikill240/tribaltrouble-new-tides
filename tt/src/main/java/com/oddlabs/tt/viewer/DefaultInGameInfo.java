@@ -212,6 +212,8 @@ public class DefaultInGameInfo implements InGameInfo {
                 // treated as an OPEN seat - silently dropping the selection on replay, the same bug
                 // already fixed once for Expert alone before Ultra/Fable existed.
                 fill = RosterTemplate.Fill.EXPERT_AI;
+            } else if (player.getAI() instanceof com.oddlabs.tt.player.ultra.UltraAI) {
+                fill = RosterTemplate.Fill.ULTRA_AI;
             } else {
                 // Not slot 0 and not AI - either another human (not present in a fresh SP replay
                 // lobby, so treated as an open seat) or some other non-AdvancedAI controller.
