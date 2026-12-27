@@ -14,6 +14,7 @@ section when a release is cut.
 
 ### Added
 
+- New Tides: new units, buildings, resources, magic and gods, eight game modes, a new campaign, stronger computer players and a 3D map editor. Untick Extended when you start a game to play by the original rules.
 - Christmas looks through December: festive outfits and hats on units, hats on chickens, and decorations on buildings and rally points.
 - Let it snow, let it snow, let it snow
 
