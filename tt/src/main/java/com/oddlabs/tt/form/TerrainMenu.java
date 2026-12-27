@@ -91,6 +91,7 @@ public final class TerrainMenu extends Group {
 
     // A map picked in the 3D map editor's browser (the "Custom map" button), played instead of the menu's island;
     // null otherwise. Also set by Load Custom Map... when the picked file is an editor map (multiplayer too).
+    private com.oddlabs.tt.mapeditor.@org.jspecify.annotations.Nullable CustomMap selected_editor_map;
 
     private static final int SLIDER_LENGTH = 250;
     private static final int BUTTON_WIDTH = 100;
@@ -1381,6 +1382,18 @@ public final class TerrainMenu extends Group {
         group_buttons.addChild(button_cancel);
         group_buttons.addChild(button_mapcode);
         group_buttons.addChild(button_custom_map);
+        // 3D map editor maps: its browser (with previews) picks one and the game starts on it right away.
+        HorizButton button_editor_map = new HorizButton(com.oddlabs.tt.mapeditor.MapEditor.i18n("play_editor_map"),
+                170);
+        button_editor_map.addMouseClickListener((_, _, _, _) -> com.oddlabs.tt.mapeditor.MapEditor.chooseMapToPlay(
+                gui_root,
+                custom -> {
+                    selected_editor_map = custom;
+                    if (!startGame())
+                        selected_editor_map = null;
+                }));
+        if (!multiplayer)
+            group_buttons.addChild(button_editor_map);
 
         button_cancel.place();
         button_ok.place(button_cancel, LEFT_MID);
@@ -1394,6 +1407,7 @@ public final class TerrainMenu extends Group {
             // Singleplayer: map buttons stacked above OK/Cancel (a single row is too wide here).
             button_mapcode.place(button_cancel, TOP_RIGHT);
             button_custom_map.place(button_mapcode, LEFT_MID);
+            button_editor_map.place(button_custom_map, LEFT_MID);
         }
 
         group_buttons.compileCanvas();
@@ -2032,10 +2046,11 @@ public final class TerrainMenu extends Group {
         GameNetwork game_network = Menu.startNewGame(network, gui_root,
                 menu,
                 WorldParameters.builder().initialGameSpeed(
-                        multiplayer ? game.getGamespeed() : Globals.gamespeed).mapcode(label_mapcode.getContents())
+                        multiplayer ? game.getGamespeed() : Globals.gamespeed).mapcode(
+                                selected_editor_map != null ? selected_editor_map.getMapcode() : label_mapcode.getContents())
                         // Use pulldown values for initial unit count and max unit count.
                         .initialUnitCount(snapshotInitialUnits()).maxUnitCount(snapshotMaxUnits()).mapSize(
-                                pulldown_size.getChosenItemIndex()).mode(selected_mode).maxChieftains(
+                                editorMapSizeIndex()).mode(selected_mode).maxChieftains(
                                         snapshotMaxChiefsTotal()).maxChieftainsPerQuarters(
                                                 snapshotMaxChiefsPerQ()).maxBuildingCount(
                                                         snapshotMaxBuildings()).chieftainHealIdleSeconds(
@@ -2083,17 +2098,17 @@ public final class TerrainMenu extends Group {
                 ingame_info,
                 new Menu.DefaultWorldInitAction(),
                 game,
-                SIZES[pulldown_size.getChosenItemIndex()],
+                SIZES[editorMapSizeIndex()],
                 terrain_type,
                 hills / (float) SLIDER_MAX_VALUE,
                 vegetation_amount / (float) SLIDER_MAX_VALUE,
                 supplies_amount / (float) SLIDER_MAX_VALUE,
                 seed * seed,
                 ARCHIPELAGO[pulldown_size.getChosenItemIndex()] && Globals.SHIPS_ENABLED,
-                selected_custom_map_path,
+                selected_editor_map != null ? null : selected_custom_map_path,
                 ai_names,
                 player_count,
-                null
+                selected_editor_map != null ? selected_editor_map.createGenerator() : null
         );
         game_network.getClient().getServerInterface().setPlayerSlot(0, PlayerSlot.HUMAN,
                 race_pulldown_menus[0].getChosenItemIndex(), team_pulldown_menus[0].getChosenItemIndex(), !multiplayer,
@@ -2167,12 +2182,24 @@ public final class TerrainMenu extends Group {
                     // only the path is kept and later sent to CustomMapGenerator, which reloads
                     // the file independently on whichever side actually needs the terrain data.
                     // See selected_custom_map_path's field comment for why.
-                    AuthoredTerrain.load(new File(path));
-                    selected_custom_map_path = path;
-                    label_mapcode.setText(new File(path).getName()); // reuses the existing mapcode display label to show which file is loaded; setText() is the real setter (verified against TextField.java after setContents() turned out not to exist - getContents() is the getter, but the setter is named differently)
-                    slider_hills.setDisabled(true); // these three sliders are irrelevant once terrain comes from a painted file rather than noise
-                    slider_vegetation.setDisabled(true);
-                    slider_supplies.setDisabled(true);
+                    // A 3D map editor map: played through its own generator (and transferred to players who lack it).
+                    if (com.oddlabs.tt.mapeditor.MapEditor.isEditorMap(java.nio.file.Path.of(path))) {
+                        selected_editor_map = com.oddlabs.tt.mapeditor.MapEditor.customMapFromFile(
+                                java.nio.file.Path.of(path));
+                        selected_custom_map_path = null;
+                        label_mapcode.setText(new File(path).getName());
+                        slider_hills.setDisabled(true);
+                        slider_vegetation.setDisabled(true);
+                        slider_supplies.setDisabled(true);
+                    } else { // not return: the fullscreen restore below must still run
+                        AuthoredTerrain.load(new File(path));
+                        selected_editor_map = null;
+                        selected_custom_map_path = path;
+                        label_mapcode.setText(new File(path).getName()); // reuses the existing mapcode display label to show which file is loaded; setText() is the real setter (verified against TextField.java after setContents() turned out not to exist - getContents() is the getter, but the setter is named differently)
+                        slider_hills.setDisabled(true); // these three sliders are irrelevant once terrain comes from a painted file rather than noise
+                        slider_vegetation.setDisabled(true);
+                        slider_supplies.setDisabled(true);
+                    }
                 } catch (IOException e) {
                     gui_root.addModalForm(new MessageForm(i18n("error_load_custom_map_failed", e.getMessage())));
                 }
@@ -3030,6 +3057,17 @@ public final class TerrainMenu extends Group {
             compileCanvas();
             centerPos();
         }
+    }
+
+    // Index into SIZES for the game being started: the editor map's own size when one was picked (the editor
+    // numbers sizes differently, so match by meters and archipelago), else the size pulldown.
+    private int editorMapSizeIndex() {
+        if (selected_editor_map != null)
+            for (int i = 0; i < SIZES.length; i++)
+                if (SIZES[i] == selected_editor_map.getMetersPerWorld()
+                        && ARCHIPELAGO[i] == selected_editor_map.isArchipelago())
+                    return i;
+        return pulldown_size.getChosenItemIndex();
     }
 
     private final class PulldownUpdatePlayersChangedListener implements ItemChosenListener<Void> {

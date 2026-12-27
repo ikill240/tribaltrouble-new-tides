@@ -59,6 +59,19 @@ public final class MainMenu extends Menu {
             });
             addChild(multi_player);
         }
+
+        // Local tool, unrelated to multiplayer connectivity - deliberately outside the hide_multiplayer check above,
+        // so it stays available even on builds/settings that hide the multiplayer button. Opens the 3D map editor
+        // (which also has a 2D view).
+        MenuButton map_editor = new MenuButton(com.oddlabs.tt.mapeditor.MapEditor.i18n("map_editor"), COLOR_NORMAL,
+                COLOR_ACTIVE);
+        map_editor.addMouseClickListener((_, _, _, _) -> setMenu(new com.oddlabs.tt.mapeditor.MapEditorForm(
+                getNetwork(),
+                getGUIRoot())));
+        addChild(map_editor);
+
+        // The old Swing 2D editor's "Create Custom Map" button was here; its 2D editing now lives in the 3D map
+        // editor's 2D view (the "2D view" checkbox in its toolbar).
     }
 
     @Override
