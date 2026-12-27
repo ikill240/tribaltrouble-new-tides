@@ -30,6 +30,24 @@ public abstract class Emitter<P extends Particle> extends Element<Emitter<P>> im
     private float scale_x = 1f;
     private float scale_y = 1f;
     private float scale_z = 1f;
+    // a hint for the renderer about what the effect is (FX_*): drawn with extra effects in the modern look. Not part of
+    // the simulation.
+    public static final int FX_NONE = 0, FX_EMBER_STORM = 1, FX_HEALING_RAIN = 2;
+    private int fx_tag;
+    private float fx_radius;
+
+    public final void setFxTag(int tag, float radius) {
+        fx_tag = tag;
+        fx_radius = radius;
+    }
+
+    public final int getFxTag() {
+        return fx_tag;
+    }
+
+    public final float getFxRadius() {
+        return fx_radius;
+    }
 
     @SuppressWarnings("unchecked")
     public Emitter(@NonNull World world, @NonNull Vector3f position, int src_blend_func, int dst_blend_func,

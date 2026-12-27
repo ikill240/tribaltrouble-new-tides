@@ -25,6 +25,9 @@ public final class ShipTrajectory {
     private float segmentProgress = 0.0f;
     private float totalProgress = 0.0f;
 
+    /** Why plans failed (diagnostics for the match runner; never read by the game). */
+    public static int dbg_simple, dbg_region_ok, dbg_no_src, dbg_no_dst, dbg_no_path, dbg_no_target;
+
     public ShipTrajectory(Ship ship, Target t) {
         this.ship = ship;
 
@@ -33,19 +36,29 @@ public final class ShipTrajectory {
         ShipTrajectoryPoint p0 = new ShipTrajectoryPoint(ship);
         ShipTrajectoryPoint p1 = pickTargetPosition(grid, ship, t);
 
-        boolean simple = !checkLandCollision(grid, p0, p1);
+        // Merged from boats_on_steam: when there's no land between start and destination, use a
+        // plain 2-point path instead of always going through region-based pathing. This matters
+        // for more than performance - createTrajectory()'s turn-smoothing loop (the arc/rotation
+        // math building curved segments between waypoints) only runs for paths of 3+ points; a
+        // straight 2-point path skips it entirely. Region-based pathing routes through
+        // intermediate REGION CENTROIDS rather than a direct line, so even a plain, unobstructed
+        // click was being turned into a multi-waypoint path and run through that turn-smoothing
+        // arc logic - if a ship's final position ends up offset from where it was actually
+        // clicked, this is the most likely place responsible, since every other step (picking the
+        // target, following the finished trajectory) doesn't do this kind of point math at all.
+        if (p1 == null) dbg_no_target++;
+        boolean simple = p1 != null && !checkLandCollision(grid, p0, p1);
         if (simple) {
             var path = new ArrayList<ShipTrajectoryPoint>();
-            if (p0.gridX == p1.gridX && p0.gridY == p1.gridY) {
-                trajectory = null;
-            } else {
-                path.add(p0);
-                path.add(p1);
-                trajectory = createTrajectory(path);
-            }
+            path.add(p0);
+            path.add(p1);
+            trajectory = createTrajectory(path);
+            dbg_simple++;
         } else {
             var regionPath = findRegionPath(p0, p1);
+
             if (regionPath != null) {
+                dbg_region_ok++;
                 optimizePath(regionPath);
                 trajectory = createTrajectory(regionPath);
             } else {
@@ -63,11 +76,14 @@ public final class ShipTrajectory {
         Region src_region = findRegion(from.gridX, from.gridY);
         Region dst_region = findRegion(to.gridX, to.gridY);
         if (src_region == null || dst_region == null) {
+            if (src_region == null) dbg_no_src++;
+            else dbg_no_dst++;
             return null;
         }
 
         Region path_end = PathFinder.findPathRegion(grid, src_region, dst_region);
         if (path_end == null) {
+            dbg_no_path++;
             return null;
         }
 
@@ -90,7 +106,24 @@ public final class ShipTrajectory {
         if (grid_x < 0 || grid_x >= size || grid_y < 0 || grid_y >= size) {
             return null;
         }
-        return grid.getRegion(grid_x, grid_y, UnitGrid.SEA);
+        Region r = grid.getRegion(grid_x, grid_y, UnitGrid.SEA);
+        if (r != null)
+            return r;
+        // A ship at its dock (or a target on the beach) sits over a cell with no sea region, and every long voyage
+        // from there failed to plan - the ship just stopped. Take the nearest sea region around it.
+        for (int radius = 1; radius <= 10; radius++) {
+            for (int i = -radius; i <= radius; i++) {
+                int[][] cells = {{grid_x + i, grid_y - radius}, {grid_x + i, grid_y + radius}, {grid_x - radius, grid_y + i}, {grid_x + radius, grid_y + i}};
+                for (int[] c : cells) {
+                    if (c[0] < 0 || c[1] < 0 || c[0] >= size || c[1] >= size)
+                        continue;
+                    r = grid.getRegion(c[0], c[1], UnitGrid.SEA);
+                    if (r != null)
+                        return r;
+                }
+            }
+        }
+        return null;
     }
 
     public void debugRender(HeightMap heightmap) {
@@ -355,7 +388,7 @@ public final class ShipTrajectory {
 
     public static boolean checkLandCollision(UnitGrid grid, ShipTrajectoryPoint p0, ShipTrajectoryPoint p1) {
         if (p0.gridX == p1.gridX && p0.gridY == p1.gridY) {
-            return !grid.isDeepWater(p0.gridX, p0.gridY);
+            return !grid.isDeepWater(p0.gridX, p0.gridY) || grid.isSpanBlocked(p0.gridX, p0.gridY);
         }
         int dx = Math.abs(p1.gridX - p0.gridX);
         int dy = Math.abs(p1.gridY - p0.gridY);
@@ -370,7 +403,7 @@ public final class ShipTrajectory {
             if (sample.gridX < 0 || sample.gridX >= s || sample.gridY < 0 || sample.gridY >= s) {
                 return true;
             }
-            if (!grid.isDeepWater(sample.gridX, sample.gridY)) {
+            if (!grid.isDeepWater(sample.gridX, sample.gridY) || grid.isSpanBlocked(sample.gridX, sample.gridY)) { // a bridge's span
                 return true;
             }
         }
@@ -472,19 +505,26 @@ public final class ShipTrajectory {
         int center_x = (p0.gridX + p1.gridX) / 2;
         int center_y = (p0.gridY + p1.gridY) / 2;
         int radius = (int) StrictMath.round(poly[0].gridDistanceTo(poly[2])) + 10;
-        int r2 = radius * radius;
-
-        for (Player player : ship.getOwner().getWorld().getPlayers()) {
-            for (var s : player.getUnits().getSet()) {
-                if (s instanceof Ship otherShip && otherShip != ship) {
-                    int dist_dx = center_x - otherShip.getGridX();
-                    int dist_dy = center_y - otherShip.getGridY();
-                    if (dist_dx * dist_dx + dist_dy * dist_dy < r2) {
-                        var otherPoly = shipToPolygon(otherShip);
-                        if (polygonCollision(poly, otherPoly)) {
-                            return otherShip;
-                        }
-                    }
+        ShipFinder finder = new ShipFinder(radius, ship);
+        grid.scan(finder, center_x, center_y, UnitGrid.SEA);
+        grid.scan(finder, center_x, center_y, UnitGrid.LAND);
+        for (Ship otherShip : finder.results()) {
+            if (otherShip.getOwner() == ship.getOwner() && !otherShip.isMoving()) // your own ships at anchor are passed - two of them in one bay used to lock each other in for good
+                continue;
+            int dist_dx = ship.getGridX() - otherShip.getGridX();
+            int dist_dy = ship.getGridY() - otherShip.getGridY();
+            if (dist_dx * dist_dx + dist_dy * dist_dy < 14 * 14) {
+                var otherPoly = shipToPolygon(otherShip);
+                if (polygonCollision(poly, otherPoly)) {
+                    // Two ships already pushed into each other (docking side by side, both sent to the same spot) used
+                    // to be stuck for good: every move "collided", the way apart too. A move that takes them further
+                    // apart is let through.
+                    int ndx = p1.gridX - otherShip.getGridX();
+                    int ndy = p1.gridY - otherShip.getGridY();
+                    if (ndx * ndx + ndy * ndy > dist_dx * dist_dx + dist_dy * dist_dy
+                            && polygonCollision(shipToPolygon(ship), otherPoly))
+                        continue;
+                    return otherShip;
                 }
             }
         }

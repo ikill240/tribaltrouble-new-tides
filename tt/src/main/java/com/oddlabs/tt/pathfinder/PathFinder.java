@@ -6,18 +6,26 @@ import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
-import java.util.List;
 
 public final class PathFinder {
     private static final PocketList<@NonNull Node> open_list = new PocketList<>(RegionBuilder.MAX_PATH_COST);
-    private static final List<@NonNull Node> visited_list = new ArrayList<>();
+    private static final ArrayList<@NonNull Node> visited_list = new ArrayList<>(); // the class, not the interface
     public static int stat_pathfinder_per_frame = 0;
 
     public static Region findPathRegion(@NonNull UnitGrid unit_grid, @NonNull Region src_region,
             @NonNull Region dst_region) {
         if (src_region == null || dst_region == null) return null;
+        // a region path depends on nothing but the two regions and the region graph: the same answer is kept until the
+        // graph changes (a bridge opens or falls) - the same regions, parent chain and null as a new search would give
+        Region[] cached = src_region.cachedPath(dst_region);
+        if (cached != null) {
+            stat_pathfinder_per_frame++;
+            return Region.restorePath(cached);
+        }
         PathFinderAlgorithm finder = new RegionPathFinder(unit_grid, dst_region);
-        return (Region) doFindPath(finder, src_region, unit_grid);
+        Region end = (Region) doFindPath(finder, src_region, unit_grid);
+        src_region.cachePath(dst_region, end);
+        return end;
     }
 
     public static Region findPathRegion(@NonNull UnitGrid unit_grid, @NonNull PathFinderAlgorithm finder,
@@ -83,9 +91,8 @@ public final class PathFinder {
 
     private static void initSearch() {
         open_list.clear();
-        for (Node node : visited_list) {
-            node.reset();
-        }
+        for (int i = 0, n = visited_list.size(); i < n; i++) // no iterator
+            visited_list.get(i).reset();
         visited_list.clear();
     }
 

@@ -4,7 +4,7 @@ import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 abstract class Node {
-    /*	private int x;
+    /*    private int x;
         private int y;*/
     private int cost;
     private int total_cost;
@@ -15,7 +15,7 @@ abstract class Node {
         reset();
     }
 
-    /*	public final String toString() {
+    /*    public final String toString() {
             return x + " " + y;
         }
 
@@ -34,6 +34,11 @@ abstract class Node {
     */
     public final @Nullable Node getParent() {
         return parent;
+    }
+
+    /** Puts back the parent a cached region path had (Region.restorePath). */
+    final void restoreParent(@Nullable Node parent) {
+        this.parent = parent;
     }
 
     public final void reset() {
@@ -85,8 +90,8 @@ abstract class Node {
             min = abs_dx;
         }
         return RegionBuilder.STRAIGHT * (max - min) + RegionBuilder.DIAGONAL * min;
-//		return Math.max(Math.abs(vec_x), Math.abs(vec_y));
-//		return Math.abs(vec_x) + Math.abs(vec_y);
+//        return Math.max(Math.abs(vec_x), Math.abs(vec_y));
+//        return Math.abs(vec_x) + Math.abs(vec_y);
     }
 
     public abstract boolean addNeighbours(PathFinderAlgorithm finder, UnitGrid unit_grid);
