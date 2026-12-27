@@ -65,7 +65,7 @@ public final class NewCampaignForm extends Form implements DeterministicSerializ
     private final @NonNull PulldownMenu<Void> difficulty_pulldown;
     private final @NonNull PulldownMenu<Void> enemy_ai_pulldown;
     // Enemy AI menu entries, in order: Standard (0 = the islands' own AdvancedAI tiers), then the new AIs.
-    private static final int[] ENEMY_AI_CHOICES = {0, CampaignState.ENEMY_AI_ADAPTIVE, PlayerSlot.AI_EXPERT};
+    private static final int[] ENEMY_AI_CHOICES = {0, CampaignState.ENEMY_AI_ADAPTIVE, PlayerSlot.AI_EXPERT, PlayerSlot.AI_GAUNTLET}; // the Ultra and the Fable merged into it
     private final @NonNull GUIRoot gui_root;
     private final @NonNull NetworkSelector network;
     private @NonNull CampaignState @Nullable [] campaign_states;
@@ -121,6 +121,7 @@ public final class NewCampaignForm extends Form implements DeterministicSerializ
         enemy_ai_pulldown.addItem(new PulldownItem<>(i18n("enemy_ai_standard")));
         enemy_ai_pulldown.addItem(new PulldownItem<>(i18n("adaptive_ai")));
         enemy_ai_pulldown.addItem(new PulldownItem<>(i18n("expert_ai")));
+        enemy_ai_pulldown.addItem(new PulldownItem<>(i18n("gauntlet_ai")));
         PulldownButton<Void> enemy_ai_pb = new PulldownButton<>(gui_root, enemy_ai_pulldown, 0, 160);
         group.addChild(enemy_ai_label);
         group.addChild(enemy_ai_pb);

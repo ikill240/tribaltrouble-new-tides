@@ -22,10 +22,10 @@ public final class PlayerSlot implements Serializable {
     public static final int AI_EXPERT = 9;
     public static final int AI_ULTRA = 10;
     public static final int AI_FABLE = 11;
-    public static final int AI_GAUNTLET = 12;
+    public static final int AI_GAUNTLET = 12; // com.oddlabs.tt.player.gauntlet.GauntletAI
 
     /** The AI difficulties offered in lobby menus, in the order the menus list them. */
-    private static final int[] MENU_DIFFICULTIES = {AI_EASY, AI_NORMAL, AI_HARD, AI_EXPERT};
+    private static final int[] MENU_DIFFICULTIES = {AI_EASY, AI_NORMAL, AI_HARD, AI_EXPERT, AI_GAUNTLET}; // Gauntlet appended; the Ultra and the Fable merged into it (their numbers kept for saved games and replays)
 
     /** The AI difficulty at a position (from 0) among the AI entries of a lobby menu. */
     public static int difficultyOfMenuEntry(int entry) {
@@ -34,6 +34,8 @@ public final class PlayerSlot implements Serializable {
 
     /** The position (from 0) of an AI difficulty among the AI entries of a lobby menu. */
     public static int menuEntryOfDifficulty(int difficulty) {
+        if (difficulty == AI_ULTRA || difficulty == AI_FABLE)
+            difficulty = AI_GAUNTLET;
         for (int i = 0; i < MENU_DIFFICULTIES.length; i++)
             if (MENU_DIFFICULTIES[i] == difficulty)
                 return i;

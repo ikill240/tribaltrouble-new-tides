@@ -210,8 +210,9 @@ public abstract class AI implements Animated {
         reset();
         if (owner.getWorld().isExtended() && !making_brain) // gold, crystal, herbs, coal, tiers, race hall and units
             helpers.add(new ExtendedAIPlan(owner)); // kept, to put to sleep
-        if (owner.getWorld().isExtended() && !making_brain && this instanceof com.oddlabs.tt.player.ai.ExpertAI) // patrols, towers, flanking, raids
-            helpers.add(new ExtendedTactics(owner, this, false));
+        if (owner.getWorld().isExtended() && !making_brain && (this instanceof com.oddlabs.tt.player.ai.ExpertAI // patrols, towers,
+                || this instanceof com.oddlabs.tt.player.gauntlet.GauntletAI)) // flanking, raids
+            helpers.add(new ExtendedTactics(owner, this, this instanceof com.oddlabs.tt.player.gauntlet.GauntletAI));
 
         if (unit_info != null) {
             int grid_start_x = UnitGrid.toGridCoordinate(owner.getStartX());

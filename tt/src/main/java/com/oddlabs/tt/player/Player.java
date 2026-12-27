@@ -30,6 +30,7 @@ import com.oddlabs.tt.model.weapon.RockAxeWeapon;
 import com.oddlabs.tt.model.weapon.RubberAxeWeapon;
 import com.oddlabs.tt.player.ai.ExpertAI;
 import com.oddlabs.tt.player.fable.FableAI;
+import com.oddlabs.tt.player.gauntlet.GauntletAI;
 import com.oddlabs.tt.player.ultra.UltraAI;
 import com.oddlabs.tt.util.Target;
 import org.joml.Vector4fc;
@@ -690,7 +691,7 @@ public final class Player implements PlayerInterface {
 
     public boolean usesReferenceCommandRules() {
         AI b = ai != null ? ai.brain() : null; // the AI in charge of the tribe now
-        return b instanceof ExpertAI || b instanceof UltraAI || b instanceof FableAI;
+        return b instanceof ExpertAI || b instanceof UltraAI || b instanceof FableAI || b instanceof GauntletAI;
     }
 
     public @Nullable Building buildBuilding(int building_type, int grid_x, int grid_y) {

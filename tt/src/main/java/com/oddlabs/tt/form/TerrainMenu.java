@@ -842,6 +842,7 @@ public final class TerrainMenu extends Group {
         pm_set_all_difficulty.addItem(new PulldownItem<>(i18n("normal_ai"), RosterTemplate.Fill.NORMAL_AI));
         pm_set_all_difficulty.addItem(new PulldownItem<>(i18n("hard_ai"), RosterTemplate.Fill.HARD_AI));
         pm_set_all_difficulty.addItem(new PulldownItem<>(i18n("expert_ai"), RosterTemplate.Fill.EXPERT_AI));
+        pm_set_all_difficulty.addItem(new PulldownItem<>(i18n("gauntlet_ai"), RosterTemplate.Fill.GAUNTLET_AI));
         // Listener itself is registered further down, AFTER difficulty_pulldown_menus is actually
         // assigned (buildPlayerSlots() does that) - it's a blank final field, and the compiler
         // rejects any reference to one, even from inside a lambda that won't actually run until
@@ -1900,6 +1901,7 @@ public final class TerrainMenu extends Group {
                 difficulty_pulldown_menus[i].addItem(new PulldownItem<>(i18n("normal_ai")));
                 difficulty_pulldown_menus[i].addItem(new PulldownItem<>(i18n("hard_ai")));
                 difficulty_pulldown_menus[i].addItem(new PulldownItem<>(i18n("expert_ai")));
+                difficulty_pulldown_menus[i].addItem(new PulldownItem<>(i18n("gauntlet_ai"))); // SP index 5 / MP index 6; the Ultra and the Fable merged into it
             }
 
             difficulty_pulldown_buttons[i] = new PulldownButton<>(gui_root, difficulty_pulldown_menus[i], 0, 115);
@@ -2942,6 +2944,7 @@ public final class TerrainMenu extends Group {
                 case 3 -> RosterTemplate.Fill.NORMAL_AI;
                 case 4 -> RosterTemplate.Fill.HARD_AI;
                 case 5 -> RosterTemplate.Fill.EXPERT_AI;
+                case 6 -> RosterTemplate.Fill.GAUNTLET_AI;
                 default -> RosterTemplate.Fill.OPEN;
             };
         }
@@ -2950,6 +2953,7 @@ public final class TerrainMenu extends Group {
             case 2 -> RosterTemplate.Fill.NORMAL_AI;
             case 3 -> RosterTemplate.Fill.HARD_AI;
             case 4 -> RosterTemplate.Fill.EXPERT_AI;
+            case 5 -> RosterTemplate.Fill.GAUNTLET_AI;
             default -> RosterTemplate.Fill.CLOSED; // SP index 0 - see the construction loop, SP has no Open item at all
         };
     }
@@ -2965,7 +2969,8 @@ public final class TerrainMenu extends Group {
             case EASY_AI -> PlayerSlot.AI_EASY;
             case NORMAL_AI -> PlayerSlot.AI_NORMAL;
             case HARD_AI -> PlayerSlot.AI_HARD;
-            case EXPERT_AI, ULTRA_AI, FABLE_AI, GAUNTLET_AI -> PlayerSlot.AI_EXPERT;
+            case EXPERT_AI -> PlayerSlot.AI_EXPERT;
+            case ULTRA_AI, FABLE_AI, GAUNTLET_AI -> PlayerSlot.AI_GAUNTLET; // merged
             case HOST, OPEN, CLOSED -> PlayerSlot.AI_NONE; // shouldn't be reached - see method comment
         };
     }
@@ -3030,7 +3035,8 @@ public final class TerrainMenu extends Group {
                 case EASY_AI -> 2;
                 case NORMAL_AI -> 3;
                 case HARD_AI -> 4;
-                case EXPERT_AI, ULTRA_AI, FABLE_AI, GAUNTLET_AI -> 5;
+                case EXPERT_AI -> 5;
+                case ULTRA_AI, FABLE_AI, GAUNTLET_AI -> 6;
             };
         }
         return switch (fill) {
@@ -3038,7 +3044,8 @@ public final class TerrainMenu extends Group {
             case EASY_AI -> 1;
             case NORMAL_AI -> 2;
             case HARD_AI -> 3;
-            case EXPERT_AI, ULTRA_AI, FABLE_AI, GAUNTLET_AI -> 4;
+            case EXPERT_AI -> 4;
+            case ULTRA_AI, FABLE_AI, GAUNTLET_AI -> 5;
         };
     }
 

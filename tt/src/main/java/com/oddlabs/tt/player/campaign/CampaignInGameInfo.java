@@ -32,6 +32,8 @@ final class CampaignInGameInfo implements InGameInfo {
         int enemy_ai = campaign.getState().getEnemyAI();
         if (enemy_ai <= 0) // and the Adaptive choice, -1: the islands' own tiers, adapting
             return ai_difficulty;
+        if (enemy_ai == PlayerSlot.AI_ULTRA || enemy_ai == PlayerSlot.AI_FABLE) // merged into the Gauntlet
+            enemy_ai = PlayerSlot.AI_GAUNTLET;
         return switch (ai_difficulty) {
             case PlayerSlot.AI_EASY, PlayerSlot.AI_NORMAL, PlayerSlot.AI_HARD -> enemy_ai;
             default -> ai_difficulty;

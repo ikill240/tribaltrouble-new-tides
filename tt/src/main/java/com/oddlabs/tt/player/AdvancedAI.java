@@ -545,6 +545,8 @@ public final class AdvancedAI extends AI {
             int open = AdaptiveAIProfile.unpackOpeningTier(shared_seed_difficulty, this.difficulty);
             if (open < 0)
                 open = AdaptiveAIProfile.get().openingTier(this.difficulty);
+            if (open == TIER_EXPERT && owner.getWorld().isExtended()) // (see nodeAdaptiveDifficulty)
+                open = TIER_GAUNTLET;
             if (open != tier)
                 setTier(open);
         }
@@ -2211,23 +2213,23 @@ public final class AdvancedAI extends AI {
 
     // ---- Adaptive: how the tribe is doing against its strongest enemy, judged every few seconds, moves it a tier up
     // or down. Tiers 0-3 are this AI's own play at Easy, Normal, Hard and Insane; above them the tribe is handed to the
-    // Expert's play (4), so an adaptive AI started at Easy can climb as far as it is
+    // Expert's play (4) and then the Gauntlet's (5), so an adaptive AI started at Easy can climb as far as it is
     // pushed. The higher the difficulty it started at, the sooner it judges and the less it takes to move it: it
     // learns faster.
-    public static final int TIER_EXPERT = 4;
+    public static final int TIER_EXPERT = 4, TIER_GAUNTLET = 5;
     private static final float[] ADAPT_INTERVAL = {24f, 18f, 12f, 8f}; // seconds between judgements, by start
     private static final float[] ADAPT_UP = {1.45f, 1.35f, 1.25f, 1.15f}; // enemy / own power that moves it up
     private static final float ADAPT_DOWN = 1.6f; // and own / enemy power, times that, that moves it down
-    private static final float ADAPT_DOWN_BRAIN = 2.2f; // (from the Expert's play: a change of plan costs)
+    private static final float ADAPT_DOWN_BRAIN = 2.2f; // (from the Expert's or the Gauntlet's play: a change of plan costs)
     private static final float[] ADAPT_DWELL = {150f, 120f, 90f, 60f}; // seconds at a tier before it may go down
     private static final int[] ADAPT_CONFIRM = {2, 2, 1, 1}; // judgements in a row behind before it moves up
     private int behind_count;
     private int tier;
     private int top_tier;
     private float tier_time;
-    private @Nullable AI expert_brain;
+    private @Nullable AI expert_brain, gauntlet_brain;
 
-    /** The tier the tribe is played at now (0-3 this AI at a difficulty, 4 the Expert's play). */
+    /** The tier the tribe is played at now (0-3 this AI at a difficulty, 4 the Expert's play, 5 the Gauntlet's). */
     public int getTier() {
         return tier;
     }
@@ -2244,7 +2246,7 @@ public final class AdvancedAI extends AI {
 
     /** Starts the game at a tier (headless: the tiers above Insane played from the first minute). */
     public void startAtTier(int n) {
-        setTier(Math.clamp(n, DIFFICULTY_EASY, TIER_EXPERT));
+        setTier(Math.clamp(n, DIFFICULTY_EASY, TIER_GAUNTLET));
     }
 
     /** Where it went this game, for the headless runs ("tier@minute ..."; not part of the game state). */
@@ -2262,17 +2264,25 @@ public final class AdvancedAI extends AI {
         if (n <= DIFFICULTY_INSANE) {
             difficulty = n;
             relayTo(null, match_elapsed_seconds);
-        } else {
+        } else if (n == TIER_EXPERT) {
             if (expert_brain == null)
                 expert_brain = makeBrain(() -> new com.oddlabs.tt.player.ai.ExpertAI(getOwner(), null));
             relayTo(expert_brain, match_elapsed_seconds);
+        } else {
+            if (gauntlet_brain == null)
+                gauntlet_brain = makeBrain(() -> new com.oddlabs.tt.player.gauntlet.GauntletAI(getOwner(), null, ""));
+            relayTo(gauntlet_brain, match_elapsed_seconds);
         }
-        // the field craft (patrols, towers, flanking, raids) goes with the Expert's play
+        // the field craft (patrols, towers, flanking, raids) goes with the Expert's and the Gauntlet's play
         var manager = getOwner().getWorld().getAnimationManagerGameTime();
         if (n > DIFFICULTY_INSANE && getOwner().getWorld().isExtended()) {
-            if (tactics == null) {
-                tactics = new ExtendedTactics(getOwner(), relay(), false);
+            boolean g = n == TIER_GAUNTLET;
+            if (tactics == null || tactics_gauntlet != g) {
+                if (tactics != null)
+                    manager.removeAnimation(tactics);
+                tactics = new ExtendedTactics(getOwner(), relay(), g);
                 tactics.lateStart(match_elapsed_seconds);
+                tactics_gauntlet = g;
             } else {
                 manager.registerAnimation(tactics);
             }
@@ -2282,6 +2292,7 @@ public final class AdvancedAI extends AI {
     }
 
     private @Nullable ExtendedTactics tactics;
+    private boolean tactics_gauntlet;
 
     private void nodeAdaptiveDifficulty(float t) { // tiers above Insane
         if (!adaptive)
@@ -2298,13 +2309,20 @@ public final class AdvancedAI extends AI {
             return; // too early in the match to judge anything yet
         float up = ADAPT_UP[sd];
         behind_count = enemy > own * up ? behind_count + 1 : 0;
-        if (behind_count >= ADAPT_CONFIRM[sd] && tier < TIER_EXPERT) {
+        if (behind_count >= ADAPT_CONFIRM[sd] && tier < TIER_GAUNTLET) {
             // getting crushed - toughen up to keep up (two tiers at once when far behind)
             behind_count = 0;
-            setTier(Math.min(TIER_EXPERT, tier + (enemy > own * up * up ? 2 : 1)));
+            int next = Math.min(TIER_GAUNTLET, tier + (enemy > own * up * up ? 2 : 1));
+            // (New Tides: the Gauntlet opens with the Expert's play, so the tribe goes to it straight - two Expert plays
+            // one after the other would each lay the base out afresh)
+            if (next == TIER_EXPERT && getOwner().getWorld().isExtended())
+                next = TIER_GAUNTLET;
+            setTier(next);
         } else if (own > enemy * up * (tier > DIFFICULTY_INSANE ? ADAPT_DOWN_BRAIN : ADAPT_DOWN)
                 && tier_time >= ADAPT_DWELL[sd]) {
                     int next = tier - 1; // dominating - ease off so the match stays competitive
+                    if (next == TIER_EXPERT && getOwner().getWorld().isExtended())
+                        next = DIFFICULTY_INSANE;
                     // (no lower than a tier under the highest it found it needed: going back and forth between plays costs)
                     if (next >= Math.max(DIFFICULTY_EASY, top_tier - 1))
                         setTier(next);
