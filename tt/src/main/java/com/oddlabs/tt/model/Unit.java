@@ -677,6 +677,8 @@ public class Unit extends Selectable<UnitTemplate> implements Occupant, Movable 
      * How many Chief's Courage stacks a unit can carry (TT2): 10, 12 / 15 with Courage Mastery, 15 in Magic Rampage.
      */
     public static int courageCap(com.oddlabs.tt.player.@NonNull Player p) {
+        if (p.getWorld().getGameMode() == com.oddlabs.matchmaking.GameMode.MAGIC_RAMPAGE)
+            return 15;
         return switch (p.getUpgradeLevel(com.oddlabs.tt.model.ResearchContainer.COURAGE_MASTERY)) {
             case 0 -> 10;
             case 1 -> 12;
@@ -1292,6 +1294,7 @@ public class Unit extends Selectable<UnitTemplate> implements Occupant, Movable 
                 } else {
                     startDying();
                     setDirection(-direction_x, -direction_y);
+                    getOwner().getWorld().unitFell(this); // the Zombies mode raises the dead
                 }
             }
         }

@@ -23,6 +23,10 @@ public final class GameModeRegistry {
         REGISTRY.put(GameMode.KING_OF_THE_ISLAND, new KingOfTheIslandModeRules());
         REGISTRY.put(GameMode.KING_OF_THE_HILL, new KingOfTheHillModeRules());
         REGISTRY.put(GameMode.SURVIVAL, new SurvivalModeRules());
+        REGISTRY.put(GameMode.ZOMBIES, new com.oddlabs.tt.gamemode.zombies.ZombieModeRules());
+        REGISTRY.put(GameMode.REGICIDE, new com.oddlabs.tt.gamemode.regicide.RegicideModeRules());
+        REGISTRY.put(GameMode.CAPTURE_THE_FLAG, new com.oddlabs.tt.gamemode.ctf.CaptureTheFlagModeRules());
+        REGISTRY.put(GameMode.MAGIC_RAMPAGE, new com.oddlabs.tt.gamemode.rampage.MagicRampageModeRules());
     }
 
     private GameModeRegistry() {

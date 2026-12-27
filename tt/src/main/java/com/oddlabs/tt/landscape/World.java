@@ -269,8 +269,9 @@ public final class World {
         this.max_building_count = world_params.getMaxBuildingCount();
         this.koth_statue_count = world_params.getKothStatueCount();
         this.initial_unit_count = world_params.getInitialUnitCount();
-        // TT2: one chieftain per tribe
-        this.max_chieftains = !world_params.isExtended() ? world_params.getMaxChieftains() : 1;
+        // TT2: one chieftain per tribe - many chieftains is what Magic Rampage is for
+        this.max_chieftains = !world_params.isExtended() ? world_params.getMaxChieftains() : world_params.getGameMode() == com.oddlabs.matchmaking.GameMode.MAGIC_RAMPAGE ? Math.max(
+                world_params.getMaxChieftains(), com.oddlabs.tt.gamemode.rampage.MagicRampageModeRules.CHIEFTAINS) : 1;
         this.max_chieftains_per_quarters = world_params.getMaxChieftainsPerQuarters();
         this.chieftain_heal_idle_seconds = world_params.getChieftainHealIdleSeconds();
         this.chieftain_heal_amount = world_params.getChieftainHealAmount();
@@ -325,6 +326,13 @@ public final class World {
         // player after it (e.g. "AI supposed to be red turns blue when the slot before it is closed").
         // colors is now built by the caller using each PlayerSlot's ORIGINAL (pre-compaction)
         // index, so it stays correct regardless of which slots are closed.
+        if (world_params.getGameMode() == com.oddlabs.matchmaking.GameMode.ZOMBIES && world_params.isExtended()) { // the dead play too
+            player_infos = java.util.Arrays.copyOf(player_infos, player_infos.length + 1);
+            player_infos[player_infos.length - 1] = new PlayerInfo(ZOMBIE_TEAM, RacesResources.RACE_NATIVES,
+                    "The Dead");
+            colors = java.util.Arrays.copyOf(colors, colors.length + 1);
+            colors[colors.length - 1] = new org.joml.Vector4f(.42f, .55f, .36f, 1f);
+        }
         players = new Player[player_infos.length];
         for (int i = 0; i < player_infos.length; i++) {
             players[i] = new Player(this, player_infos[i], colors[i]);
@@ -522,6 +530,37 @@ public final class World {
         if (market_prices == null)
             market_prices = new com.oddlabs.tt.model.MarketContainer.Prices();
         return market_prices;
+    }
+
+    /** The team of the Zombies mode's dead (no player picks it). */
+    public static final int ZOMBIE_TEAM = 13;
+
+    /** Told of every unit that falls (the Zombies mode raises them). */
+    public interface FallListener {
+        void fell(com.oddlabs.tt.model.@org.jspecify.annotations.NonNull Unit unit);
+    }
+
+    private @org.jspecify.annotations.Nullable FallListener fall_listener;
+
+    public void setFallListener(@org.jspecify.annotations.Nullable FallListener listener) {
+        fall_listener = listener;
+    }
+
+    public @org.jspecify.annotations.Nullable FallListener getFallListener() {
+        return fall_listener;
+    }
+
+    public void unitFell(com.oddlabs.tt.model.@org.jspecify.annotations.NonNull Unit unit) {
+        if (fall_listener != null)
+            fall_listener.fell(unit);
+    }
+
+    /** The Zombies mode's player of the dead, or null. */
+    public @org.jspecify.annotations.Nullable Player getZombiePlayer() {
+        for (Player p : players)
+            if (p.getPlayerInfo().getTeam() == ZOMBIE_TEAM)
+                return p;
+        return null;
     }
 
     /** A god calls up a weather event aimed at (x, y) (TT2); false when there is no weather to be had. */

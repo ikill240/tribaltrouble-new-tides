@@ -91,6 +91,12 @@ public final class ModeAndPresetsPanel extends Panel {
         mode_menu.addItem(new PulldownItem<>(i18n("koth_title"), GameMode.KING_OF_THE_ISLAND)); // needs a "koth_title" key added to this panel's i18n bundle, same as "standard_title"
         mode_menu.addItem(new PulldownItem<>(i18n("kingofthehill_title"), GameMode.KING_OF_THE_HILL));
         mode_menu.addItem(new PulldownItem<>(i18n("survival_title"), GameMode.SURVIVAL)); // this is the actual, functional mode selector (modeChosen() below sets TerrainMenu's selected_mode directly) - a separate pulldown was mistakenly added inside TerrainMenu's own layout instead of here, which is why Survival didn't actually show up as a real option
+        if (com.oddlabs.tt.global.Edition.new_tides) { // Tribal Trouble 2's own modes
+            mode_menu.addItem(new PulldownItem<>(i18n("zombies_title"), GameMode.ZOMBIES));
+            mode_menu.addItem(new PulldownItem<>(i18n("regicide_title"), GameMode.REGICIDE));
+            mode_menu.addItem(new PulldownItem<>(i18n("ctf_title"), GameMode.CAPTURE_THE_FLAG));
+            mode_menu.addItem(new PulldownItem<>(i18n("rampage_title"), GameMode.MAGIC_RAMPAGE));
+        }
         PulldownButton<GameMode> mode_button = new PulldownButton<>(gui_root, mode_menu, 0, MODE_PULLDOWN_WIDTH);
         mode_menu.addItemChosenListener((menu, index) -> {
             GameMode mode = menu.getItem(index).getAttachment();
