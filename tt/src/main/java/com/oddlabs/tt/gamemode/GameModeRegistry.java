@@ -1,7 +1,10 @@
 package com.oddlabs.tt.gamemode;
 
 import com.oddlabs.matchmaking.GameMode;
+import com.oddlabs.tt.gamemode.koth.KingOfTheIslandModeRules;
+import com.oddlabs.tt.gamemode.koth.KingOfTheHillModeRules;
 import com.oddlabs.tt.gamemode.standard.StandardModeRules;
+import com.oddlabs.tt.gamemode.survival.SurvivalModeRules;
 import org.jspecify.annotations.NonNull;
 
 import java.util.EnumMap;
@@ -17,6 +20,9 @@ public final class GameModeRegistry {
 
     static {
         REGISTRY.put(GameMode.STANDARD, new StandardModeRules());
+        REGISTRY.put(GameMode.KING_OF_THE_ISLAND, new KingOfTheIslandModeRules());
+        REGISTRY.put(GameMode.KING_OF_THE_HILL, new KingOfTheHillModeRules());
+        REGISTRY.put(GameMode.SURVIVAL, new SurvivalModeRules());
     }
 
     private GameModeRegistry() {

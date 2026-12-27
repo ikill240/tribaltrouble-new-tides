@@ -21,9 +21,10 @@ import java.io.Serializable;
  * must be listed in {@link JsonSubTypes} with the matching enum name.
  */
 @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, property = "mode", include = JsonTypeInfo.As.EXISTING_PROPERTY)
-@JsonSubTypes({@JsonSubTypes.Type(value = StandardOptions.class, name = "STANDARD")
+@JsonSubTypes({@JsonSubTypes.Type(value = StandardOptions.class, name = "STANDARD"), @JsonSubTypes.Type(value = KingOfTheIslandOptions.class, name = "KING_OF_THE_ISLAND"), @JsonSubTypes.Type(value = SurvivalOptions.class, name = "SURVIVAL")
 })
-public sealed interface GameModeOptions extends Serializable permits StandardOptions {
+public sealed interface GameModeOptions extends Serializable permits StandardOptions, KingOfTheIslandOptions,
+        SurvivalOptions {
     @NonNull
     GameMode getMode();
 }

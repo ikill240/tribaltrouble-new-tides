@@ -774,6 +774,7 @@ public final class TerrainMenu extends Group {
         pb_koth_statue_count.place(label_koth_statue_count, RIGHT_MID);
         group_koth_statue_count.compileCanvas();
         // shown on the Mode & presets tab, beside the mode, while King of the Island is the mode
+        mode_and_presets.setModeOption(GameMode.KING_OF_THE_ISLAND, group_koth_statue_count);
 
         // Per-magic enable toggles - a sub-group of its own, matching the "Starting Warriors"
         // organization pattern above.
