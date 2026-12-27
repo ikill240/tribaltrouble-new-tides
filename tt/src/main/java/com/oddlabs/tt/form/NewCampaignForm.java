@@ -59,6 +59,9 @@ public final class NewCampaignForm extends Form implements DeterministicSerializ
     private final @NonNull EditLine editline_name;
     private final @NonNull PulldownMenu<Void> race_pulldown;
     private final @NonNull PulldownMenu<Void> difficulty_pulldown;
+    private final @NonNull PulldownMenu<Void> enemy_ai_pulldown;
+    // Enemy AI menu entries, in order: Standard (0 = the islands' own AdvancedAI tiers), then the new AIs.
+    private static final int[] ENEMY_AI_CHOICES = {0, CampaignState.ENEMY_AI_ADAPTIVE};
     private final @NonNull GUIRoot gui_root;
     private final @NonNull NetworkSelector network;
     private @NonNull CampaignState @Nullable [] campaign_states;
@@ -87,8 +90,9 @@ public final class NewCampaignForm extends Form implements DeterministicSerializ
         race_pulldown.addItem(new PulldownItem<>(i18n("vikings")));
         race_pulldown.addItem(new PulldownItem<>(i18n("natives")));
         race_pulldown.addItemChosenListener(new RaceListener());
-        PulldownButton<Void> race_pb = new PulldownButton<>(gui_root, race_pulldown, INDEX_VIKINGS,
-                PULLDOWNBUTTON_WIDTH);
+        PulldownButton<Void> race_pb = new PulldownButton<>(gui_root, race_pulldown,
+                INDEX_VIKINGS,
+                com.oddlabs.tt.global.Edition.new_tides ? 230 : 100);
         group.addChild(race_label);
         group.addChild(race_pb);
 
@@ -103,6 +107,15 @@ public final class NewCampaignForm extends Form implements DeterministicSerializ
         group.addChild(difficulty_label);
         group.addChild(difficulty_pb);
 
+        // enemy AI - which AI plays the computer opponents (see CampaignInGameInfo.resolveAIDifficulty())
+        Label enemy_ai_label = new Label(i18n("enemy_ai"), Skin.getSkin().getEditFont());
+        enemy_ai_pulldown = new PulldownMenu<>();
+        enemy_ai_pulldown.addItem(new PulldownItem<>(i18n("enemy_ai_standard")));
+        enemy_ai_pulldown.addItem(new PulldownItem<>(i18n("adaptive_ai")));
+        PulldownButton<Void> enemy_ai_pb = new PulldownButton<>(gui_root, enemy_ai_pulldown, 0, 160);
+        group.addChild(enemy_ai_label);
+        group.addChild(enemy_ai_pb);
+
         // place in group
         editline_name.place();
         name_label.place(editline_name, LEFT_MID);
@@ -110,6 +123,8 @@ public final class NewCampaignForm extends Form implements DeterministicSerializ
         race_label.place(race_pb, LEFT_MID);
         difficulty_pb.place(race_pb, BOTTOM_LEFT);
         difficulty_label.place(difficulty_pb, LEFT_MID);
+        enemy_ai_pb.place(difficulty_pb, BOTTOM_LEFT);
+        enemy_ai_label.place(enemy_ai_pb, LEFT_MID);
         group.compileCanvas();
         addChild(group);
 
@@ -199,6 +214,8 @@ public final class NewCampaignForm extends Form implements DeterministicSerializ
             default -> throw new IllegalArgumentException();
         };
         campaign.getState().setDifficulty(difficulty);
+        campaign.getState().setEnemyAI(ENEMY_AI_CHOICES[Math.clamp(enemy_ai_pulldown.getChosenItemIndex(), 0,
+                ENEMY_AI_CHOICES.length - 1)]);
         new_states[new_states.length - 1] = campaign.getState();
         LoadCampaignBox.saveSavegames(new_states, this);
         remove();

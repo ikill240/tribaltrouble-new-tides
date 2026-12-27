@@ -32,6 +32,7 @@ public final class MatchmakingConnectingForm extends Form implements Matchmaking
     }
 
     private final GUIRoot gui_root;
+    private boolean steam_login; // a Steam sign-in the server refuses falls back to the login form
     private final @NonNull NetworkSelector network;
 
     public MatchmakingConnectingForm(@NonNull NetworkSelector network, GUIRoot gui_root, Form parent_form,
@@ -44,6 +45,7 @@ public final class MatchmakingConnectingForm extends Form implements Matchmaking
             MainMenu main_menu, boolean steamLogin) {
         this(network, gui_root, parent_form, main_menu);
         if (steamLogin) {
+            steam_login = true;
             Network.getMatchmakingClient().loginWithSteam(network);
         }
     }
@@ -115,6 +117,13 @@ public final class MatchmakingConnectingForm extends Form implements Matchmaking
     @Override
     public void loginError(int error_code) {
         remove();
+        // a Steam sign-in the server doesn't take ("user does not exist": e.g. Steam's test app on the official
+        // server): sign in with an account or as a guest instead
+        if (steam_login && error_code == MatchmakingClientInterface.USER_ERROR_NO_SUCH_USER && main_menu != null) {
+            Network.getMatchmakingClient().close();
+            new LoginForm(network, gui_root, main_menu);
+            return;
+        }
         String error_message = switch (error_code) {
             case MatchmakingClientInterface.USERNAME_ERROR_TOO_MANY -> i18n("username_error_too_many");
             case MatchmakingClientInterface.USER_ERROR_VERSION_TOO_OLD -> i18n("user_error_version_too_old");
@@ -126,8 +135,10 @@ public final class MatchmakingConnectingForm extends Form implements Matchmaking
             case MatchmakingClientInterface.USERNAME_ERROR_TOO_LONG -> i18n("username_error_too_long");
             case MatchmakingClientInterface.USERNAME_ERROR_TOO_SHORT -> i18n("username_error_too_short");
             case MatchmakingClientInterface.USER_ERROR_STEAM_REQUIRED -> i18n("user_error_steam_required");
-            default -> throw new RuntimeException("Unknown error code: " + error_code);
+            default -> i18n("connection_failed") + " (" + error_code + ")";
         };
+        if (parent_form instanceof LoginForm login_form)
+            login_form.loginFailed();
         gui_root.addModalForm(new MessageForm(error_message));
     }
 

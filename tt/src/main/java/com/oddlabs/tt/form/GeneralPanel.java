@@ -113,6 +113,24 @@ public class GeneralPanel extends Panel {
         cb_show_compass.place();
         group_show_compass.compileCanvas();
 
+        // Health halos - health_halos_enabled already existed as a Settings field with its i18n
+        // strings already in place too (it tints each unit/building's ground ring toward red as
+        // it takes damage - not a literal bar above the unit, despite how it's often described),
+        // and SelectableVisitor.getTeamColor() already checks it when deciding what color to
+        // draw. But nothing anywhere actually exposed a checkbox for it - confirmed by searching
+        // this whole form package for any reference - so nobody could ever turn it on short of
+        // hand-editing a settings file. Same group+CheckBox+addChild+place+compileCanvas pattern
+        // as cb_show_compass just above.
+        Group group_health_halos = new Group();
+        addChild(group_health_halos);
+        CheckBox cb_health_halos = new CheckBox(Settings.getSettings().health_halos_enabled,
+                AbstractOptionsMenu.i18n("health_halos_enabled"),
+                AbstractOptionsMenu.i18n("health_halos_enabled_tip"));
+        cb_health_halos.addCheckBoxListener(marked -> Settings.getSettings().health_halos_enabled = marked);
+        group_health_halos.addChild(cb_health_halos);
+        cb_health_halos.place();
+        group_health_halos.compileCanvas();
+
         // Multiplayer domain
         Group group_domain = new Group();
         addChild(group_domain);
@@ -146,13 +164,15 @@ public class GeneralPanel extends Panel {
         btn_reset_domain.place(btn_update_domain, RIGHT_MID);
         group_domain.compileCanvas();
 
+
         // Placement
         group_gamespeed.place();
         group_mapmode.place(group_gamespeed, BOTTOM_LEFT);
         group_tooltip.place(group_mapmode, BOTTOM_LEFT);
         group_aggressive_units.place(group_tooltip, BOTTOM_LEFT);
         group_show_compass.place(group_aggressive_units, BOTTOM_LEFT);
-        group_domain.place(group_show_compass, BOTTOM_LEFT);
+        group_health_halos.place(group_show_compass, BOTTOM_LEFT);
+        group_domain.place(group_health_halos, BOTTOM_LEFT);
         compileCanvas();
     }
 

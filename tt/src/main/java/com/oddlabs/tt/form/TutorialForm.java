@@ -203,10 +203,10 @@ public final class TutorialForm extends Form {
                 game_network = doStartNewGame(network, gui_root, ingame_info, action, 10, 4);
                 game_network.getClient().getServerInterface().setPlayerSlot(0, PlayerSlot.HUMAN,
                         RacesResources.RACE_NATIVES, 0, true, PlayerSlot.AI_TOWER_TUTORIAL);
-                game_network.getClient().setUnitInfo(0, new UnitInfo(false, false, 0, false, 10, 0, 0, 0));
+                game_network.getClient().setUnitInfo(0, new UnitInfo(false, false, 0, 0, false, 10, 0, 0, 0));//(false, false, 0, false, 10, 0, 0, 0))
                 game_network.getClient().getServerInterface().setPlayerSlot(1, PlayerSlot.AI,
                         RacesResources.RACE_VIKINGS, 1, true, PlayerSlot.AI_TOWER_TUTORIAL);
-                game_network.getClient().setUnitInfo(1, new UnitInfo(false, false, 0, false, 0, 0, 0, 0));
+                game_network.getClient().setUnitInfo(1, new UnitInfo(false, false, 0, 0, false, 0, 0, 0, 0));//(false, false, 0, false, 0, 0, 0, 0))
                 game_network.getClient().getServerInterface().startServer();
                 break;
             case TUTORIAL_CHIEFTAIN:
@@ -218,7 +218,7 @@ public final class TutorialForm extends Form {
                         RacesResources.RACE_NATIVES, 0, true, PlayerSlot.AI_NONE);
                 game_network.getClient().getServerInterface().setPlayerSlot(1, PlayerSlot.AI,
                         RacesResources.RACE_VIKINGS, 1, true, PlayerSlot.AI_CHIEFTAIN_TUTORIAL);
-                game_network.getClient().setUnitInfo(1, new UnitInfo(false, false, 0, false, 0, 0, 0, 0));
+                game_network.getClient().setUnitInfo(1, new UnitInfo(false, false, 0, 0, false, 0, 0, 0, 0));//(false, false, 0, false, 0, 0, 0, 0))
                 game_network.getClient().getServerInterface().startServer();
                 break;
             case TUTORIAL_BATTLE:
@@ -229,7 +229,7 @@ public final class TutorialForm extends Form {
                         RacesResources.RACE_NATIVES, 0, true, PlayerSlot.AI_NONE);
                 game_network.getClient().getServerInterface().setPlayerSlot(1, PlayerSlot.AI,
                         RacesResources.RACE_VIKINGS, 1, true, PlayerSlot.AI_BATTLE_TUTORIAL);
-                game_network.getClient().setUnitInfo(1, new UnitInfo(true, true, 0, false, 0, 15, 0, 0));
+                game_network.getClient().setUnitInfo(1, new UnitInfo(true, true, 0, 0, false, 0, 15, 0, 0)); //(true, true, 0, false, 0, 15, 0, 0))
                 game_network.getClient().getServerInterface().startServer();
                 break;
             default:

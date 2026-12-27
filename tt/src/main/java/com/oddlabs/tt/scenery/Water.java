@@ -129,7 +129,7 @@ public final class Water implements AutoCloseable {
             case VIKING ->
                 new float[]{WAVE_AMPLITUDE_BASE * VIKING_AMPLITUDE_MULTIPLIER, WAVE_AMPLITUDE_BASE * VIKING_AMPLITUDE_MULTIPLIER * WAVE_AMPLITUDE_SCALE_2, WAVE_AMPLITUDE_BASE * VIKING_AMPLITUDE_MULTIPLIER * WAVE_AMPLITUDE_SCALE_3
                 };
-            case NATIVE ->
+            case NATIVE, ELEMENTAL ->
                 new float[]{WAVE_AMPLITUDE_BASE, WAVE_AMPLITUDE_BASE * WAVE_AMPLITUDE_SCALE_2, WAVE_AMPLITUDE_BASE * WAVE_AMPLITUDE_SCALE_3
                 };
         };
@@ -137,16 +137,16 @@ public final class Water implements AutoCloseable {
             case VIKING ->
                 new float[]{WAVE_STEEPNESS_BASE * VIKING_STEEPNESS_MULTIPLIER, WAVE_STEEPNESS_BASE * VIKING_STEEPNESS_MULTIPLIER, WAVE_STEEPNESS_BASE * VIKING_STEEPNESS_MULTIPLIER
                 };
-            case NATIVE -> new float[]{WAVE_STEEPNESS_BASE, WAVE_STEEPNESS_BASE, WAVE_STEEPNESS_BASE
+            case NATIVE, ELEMENTAL -> new float[]{WAVE_STEEPNESS_BASE, WAVE_STEEPNESS_BASE, WAVE_STEEPNESS_BASE
             };
         };
         waveLengths = switch (terrain) {
             case VIKING -> new float[]{VIKING_WAVE_LEN_1, VIKING_WAVE_LEN_2, VIKING_WAVE_LEN_3};
-            case NATIVE -> new float[]{NATIVE_WAVE_LEN_1, NATIVE_WAVE_LEN_2, NATIVE_WAVE_LEN_3};
+            case NATIVE, ELEMENTAL -> new float[]{NATIVE_WAVE_LEN_1, NATIVE_WAVE_LEN_2, NATIVE_WAVE_LEN_3};
         };
         waveSpeed = switch (terrain) {
             case VIKING -> VIKING_WAVE_SPEED;
-            case NATIVE -> NATIVE_WAVE_SPEED;
+            case NATIVE, ELEMENTAL -> NATIVE_WAVE_SPEED;
         };
         TextureGenerator ocean_desc = new GeneratorOcean(terrain);
         ocean = Resources.findResource(ocean_desc);
@@ -280,15 +280,15 @@ public final class Water implements AutoCloseable {
             waterShader.setUniform(WaterShader.Uniforms.WORLD_SIZE, (float) heightMap.getMetersPerWorld());
 
             float depthScale = switch (terrain) {
-                case NATIVE -> NATIVE_DEPTH_SCALE;
+                case NATIVE, ELEMENTAL -> NATIVE_DEPTH_SCALE;
                 case VIKING -> VIKING_DEPTH_SCALE;
             };
             float minAlpha = switch (terrain) {
-                case NATIVE -> NATIVE_MIN_ALPHA;
+                case NATIVE, ELEMENTAL -> NATIVE_MIN_ALPHA;
                 case VIKING -> VIKING_MIN_ALPHA;
             };
             float maxAlpha = switch (terrain) {
-                case NATIVE -> NATIVE_MAX_ALPHA;
+                case NATIVE, ELEMENTAL -> NATIVE_MAX_ALPHA;
                 case VIKING -> VIKING_MAX_ALPHA;
             };
 
@@ -304,7 +304,7 @@ public final class Water implements AutoCloseable {
             }
             waterShader.setUniform(WaterShader.Uniforms.WAVE_TIME, waveTime * waveSpeed);
             float seaAnger = switch (terrain) {
-                case VIKING -> 0.4f;
+                case VIKING, ELEMENTAL -> 0.4f; // the Rift's sea is as rough as the north's
                 case NATIVE -> 0.0f;
             };
             waterShader.setUniform(WaterShader.Uniforms.ANGER, seaAnger);

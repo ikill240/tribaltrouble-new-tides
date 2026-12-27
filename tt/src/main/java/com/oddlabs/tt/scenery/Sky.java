@@ -246,7 +246,7 @@ public final class Sky implements SceneRenderer, AutoCloseable {
             seaBottomShader.setUniformMatrix4(SeaBottomShader.Uniforms.MODEL_VIEW_MATRIX, false, modelView.current());
 
             var seaColor = switch (terrain) {
-                case NATIVE -> NATIVE_SEA_BOTTOM_COLOR;
+                case NATIVE, ELEMENTAL -> NATIVE_SEA_BOTTOM_COLOR;
                 case VIKING -> VIKING_SEA_BOTTOM_COLOR;
             };
             seaBottomShader.setUniform(SeaBottomShader.Uniforms.BASE_COLOR, seaColor.x(), seaColor.y(), seaColor.z(),
@@ -280,7 +280,7 @@ public final class Sky implements SceneRenderer, AutoCloseable {
         this.detail = detail;
         this.subdiv_axis = subdiv_axis;
         this.subdiv_height = subdiv_height;
-        this.color = tex_env_color[terrain.ordinal()].get(BufferUtils.createFloatBuffer(4)).rewind();
+        this.color = tex_env_color[terrain.base().ordinal()].get(BufferUtils.createFloatBuffer(4)).rewind();
         TextureGenerator clouds_desc = new GeneratorClouds(terrain, world.getWeather());
         clouds = Resources.findResource(clouds_desc);
         moon = Resources.findResource(new TextureFile("/textures/models/moon", GL11.GL_RGBA, GL11.GL_LINEAR,
@@ -414,16 +414,16 @@ public final class Sky implements SceneRenderer, AutoCloseable {
         int idx_offset = reflection_pass ? 2 : 0;
 
         Vector4f skydome_default_color = new Vector4f(
-                (float) Math.pow(SKYDOME_GRADIENT[idx_offset + terrain.ordinal()].x(), SKYDOME_DEFAULT_COLOR),
-                (float) Math.pow(SKYDOME_GRADIENT[idx_offset + terrain.ordinal()].y(), SKYDOME_DEFAULT_COLOR),
-                (float) Math.pow(SKYDOME_GRADIENT[idx_offset + terrain.ordinal()].z(), SKYDOME_DEFAULT_COLOR),
+                (float) Math.pow(SKYDOME_GRADIENT[idx_offset + terrain.base().ordinal()].x(), SKYDOME_DEFAULT_COLOR),
+                (float) Math.pow(SKYDOME_GRADIENT[idx_offset + terrain.base().ordinal()].y(), SKYDOME_DEFAULT_COLOR),
+                (float) Math.pow(SKYDOME_GRADIENT[idx_offset + terrain.base().ordinal()].z(), SKYDOME_DEFAULT_COLOR),
                 1.0f
         );
         Vector4f[] skydome_gradient = new Vector4f[SKYDOME_GRADIENT_LENGTH];
-        skydome_gradient[0] = new Vector4f(SKYDOME_INITCOLOR[idx_offset + terrain.ordinal()]);
+        skydome_gradient[0] = new Vector4f(SKYDOME_INITCOLOR[idx_offset + terrain.base().ordinal()]);
 
         float alpha;
-        Vector4fc gradient = SKYDOME_GRADIENT[idx_offset + terrain.ordinal()];
+        Vector4fc gradient = SKYDOME_GRADIENT[idx_offset + terrain.base().ordinal()];
         for (int i = 1; i < SKYDOME_GRADIENT_LENGTH; i++) {
             alpha = (float) i / (SKYDOME_GRADIENT_LENGTH - 1);
             skydome_gradient[i] = new Vector4f(

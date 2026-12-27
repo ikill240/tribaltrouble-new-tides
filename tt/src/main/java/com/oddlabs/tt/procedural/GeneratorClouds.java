@@ -35,7 +35,7 @@ public final class GeneratorClouds extends TextureGenerator {
 
         IntSupplier debugImageCount = (new AtomicInteger())::incrementAndGet;
         return Stream.of(terrain).flatMap(terrainType -> switch (terrainType) {
-            case NATIVE -> Stream.of(
+            case NATIVE, ELEMENTAL -> Stream.of(
                     clouds1.dynamicRange(0.5f, 1f, 0f, 1f).gamma(0.75f).brightness(0.5f),
                     clouds2.dynamicRange(0.25f, 1f, 0f, 1f).gamma(0.5f).brightness(0.33f));
             case VIKING -> Stream.of(

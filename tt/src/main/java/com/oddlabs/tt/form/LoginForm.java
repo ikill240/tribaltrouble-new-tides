@@ -72,10 +72,8 @@ public final class LoginForm extends Form {
         Label label_password = new Label(i18n("password"), Skin.getSkin().getEditFont());
         editline_password = new PasswordLine(EDITLINE_WIDTH, 255);
         editline_password.addEnterListener(login_listener);
-        if (remember) {
-            editline_password.append("*************");
-            editline_password.setPasswordDigest(Settings.getSettings().pw_digest);
-        }
+        if (remember && !Settings.getSettings().pw_digest.isEmpty()) // typing replaces the saved password
+            editline_password.setRemembered(Settings.getSettings().pw_digest);
         remember_checkbox = new CheckBox(remember, i18n("remember_login"));
 
         login_group.addChild(label_username);
@@ -140,6 +138,16 @@ public final class LoginForm extends Form {
         } else {
             editline_username.setFocus(direction);
         }
+    }
+
+    /** The server refused the login: forget the saved password so the next try uses what is typed. */
+    public void loginFailed() {
+        editline_password.forget();
+        if (Settings.getSettings().remember_login) {
+            Settings.getSettings().pw_digest = "";
+            Settings.getSettings().save();
+        }
+        editline_password.setFocus();
     }
 
     private void login() {

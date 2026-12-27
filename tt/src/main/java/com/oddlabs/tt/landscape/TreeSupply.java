@@ -15,7 +15,7 @@ import org.joml.Vector4f;
 import org.jspecify.annotations.NonNull;
 
 public final class TreeSupply extends AbstractTreeGroup implements Supply, Target, Animated, ModelToolTip {
-    private static final int INITIAL_SUPPLIES = 10;
+    private static final int INITIAL_SUPPLIES = 100;//og 10
     private static final float SECOND_PER_TREEFALL = 3f;
 
     private final @NonNull Matrix4f matrix;
@@ -84,6 +84,7 @@ public final class TreeSupply extends AbstractTreeGroup implements Supply, Targe
         occupyTree();
         hide = false;
         num_supplies = INITIAL_SUPPLIES;
+        stateChanged();
         return this;
     }
 
@@ -95,6 +96,7 @@ public final class TreeSupply extends AbstractTreeGroup implements Supply, Targe
 
     @Override
     public void spawnComplete() {
+        stateChanged(); // grown back to full size
     }
 
     @Override
@@ -176,6 +178,14 @@ public final class TreeSupply extends AbstractTreeGroup implements Supply, Targe
     }
 
     @Override
+    public boolean take() {
+        if (isEmpty())
+            return false;
+        decreaseSupply();
+        return true;
+    }
+
+    @Override
     public boolean isDead() {
         return isEmpty();
     }
@@ -191,6 +201,21 @@ public final class TreeSupply extends AbstractTreeGroup implements Supply, Targe
                     AudioPlayer.AUDIO_GAIN_TREE_FALL, AudioPlayer.AUDIO_RADIUS_TREE_FALL));
             world.getAnimationManagerRealTime().registerAnimation(this);
             animation_time = 0f;
+            stateChanged();
+        }
+    }
+
+    /** Tells the leaf a tree of it fell, vanished or grew back (renderers cache whole leaves). */
+    private void stateChanged() {
+        if (getParent() instanceof TreeLeaf leaf)
+            leaf.treeStateChanged();
+    }
+
+    /** Weather: burnt down or torn up - falls like a felled tree and regrows later. */
+    void destroyByNature() {
+        if (num_supplies > 0) {
+            num_supplies = 1;
+            decreaseSupply();
         }
     }
 
@@ -210,6 +235,7 @@ public final class TreeSupply extends AbstractTreeGroup implements Supply, Targe
         if (animation_time >= SECOND_PER_TREEFALL) {
             world.getAnimationManagerRealTime().removeAnimation(this);
             hide = true;
+            stateChanged();
         }
     }
 
@@ -224,5 +250,11 @@ public final class TreeSupply extends AbstractTreeGroup implements Supply, Targe
     @Override
     public void visit(@NonNull TreeNodeVisitor visitor) {
         visitor.visitTree(this);
+    }
+
+    /** Frees the tree's ground, unless it was felled and freed it already. Used by the map editor's tree eraser. */
+    void leaveWorld() {
+        if (!isEmpty())
+            unoccupyTree();
     }
 }

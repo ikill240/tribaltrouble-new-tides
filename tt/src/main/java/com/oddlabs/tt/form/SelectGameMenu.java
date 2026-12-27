@@ -522,6 +522,10 @@ public final class SelectGameMenu extends Form implements MatchmakingListener, T
         setPanel(PANEL_INDEX_CHAT, chat_room_list_panel);
     }
 
+    public @NonNull Menu getMainMenu() {
+        return main_menu;
+    }
+
     private void joinGame(@Nullable GameHost selected_game) {
         if (Network.getMatchmakingClient().getProfile() != null) {
             if (selected_game != null) {

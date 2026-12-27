@@ -43,7 +43,7 @@ public final class GeneratorOcean extends TextureGenerator {
         water1.layerAdd(highlight.multiply(0.2f).toLayer());
         water1.addAlpha();
         water1.a.fill(0.5f);
-        if (terrain == Landscape.TerrainType.VIKING) {
+        if (terrain.base() == Landscape.TerrainType.VIKING) {
             water1.multiply(0.4f);
             water1.a.addClip(0.1f);
         }
@@ -59,6 +59,7 @@ public final class GeneratorOcean extends TextureGenerator {
 
         switch (terrain) {
             case NATIVE:
+            case ELEMENTAL:
                 water2.r.dynamicRange(0f, 0.4f);
                 water2.g.dynamicRange(0.6f, 1f);
                 water2.b.dynamicRange(0.9f, 1f);

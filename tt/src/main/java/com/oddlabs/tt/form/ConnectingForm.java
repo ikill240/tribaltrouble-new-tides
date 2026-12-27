@@ -67,11 +67,14 @@ public final class ConnectingForm extends Form implements ConfigurationListener 
                 team = player_slot % 2;
             client.getServerInterface().setPlayerSlot(player_slot, PlayerSlot.HUMAN, race, team, false,
                     PlayerSlot.AI_NONE);
+            if (com.oddlabs.tt.global.Edition.new_tides) // the chief's and tribe's names the player chose
+                client.getServerInterface().setPlayerNames(com.oddlabs.tt.global.Settings.getSettings().chief_name,
+                        com.oddlabs.tt.global.Settings.getSettings().tribe_name);
             remove();
             owner.createGameMenu(game_network, game, generator, player_slot, player_count);
-//			GameMenu panel = new GameMenu(owner, game, generator, player_slot);
-//			owner.setGameMenu(panel);
-//			Network.setConfigurationListener(panel);
+//            GameMenu panel = new GameMenu(owner, game, generator, player_slot);
+//            owner.setGameMenu(panel);
+//            Network.setConfigurationListener(panel);
         } else {
             assert player_slot == 0 : "player_slot must be 0";
         }
@@ -94,7 +97,7 @@ public final class ConnectingForm extends Form implements ConfigurationListener 
     @Override
     public void gameStarted() {
         remove();
-//		main_menu.remove();
+//        main_menu.remove();
         assert !multiplayer;
     }
 

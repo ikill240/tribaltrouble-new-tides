@@ -49,6 +49,34 @@ public final class ModeAndPresetsPanel extends Panel {
     private final @NonNull PresetBanner banner;
     private @Nullable ScrollableGroup preset_grid;
     private @Nullable String selected_preset_id;
+    private @NonNull GameMode current_mode = GameMode.STANDARD;
+    // an option that belongs to one mode (King of the Island's statue count): beside the mode while it is chosen
+    private @Nullable GameMode option_mode;
+    private @Nullable GUIObject mode_option;
+    private @Nullable GUIObject mode_button_ref;
+    private boolean mode_option_shown;
+
+    public void setModeOption(@NonNull GameMode mode, @NonNull GUIObject option) {
+        option_mode = mode;
+        mode_option = option;
+        updateModeOption();
+    }
+
+    private void updateModeOption() {
+        if (mode_option == null || mode_row == null)
+            return;
+        boolean show = current_mode == option_mode;
+        if (show && !mode_option_shown) {
+            mode_row.addChild(mode_option);
+            mode_option.place(mode_button_ref, RIGHT_MID, 3 * Skin.getSkin().getFormData().sectionSpacing());
+            mode_row.compileCanvas();
+            mode_option_shown = true;
+        } else if (!show && mode_option_shown) {
+            mode_row.removeChild(mode_option);
+            mode_row.compileCanvas();
+            mode_option_shown = false;
+        }
+    }
 
     public ModeAndPresetsPanel(@NonNull GUIRoot gui_root, @NonNull PresetLibrary library,
             @NonNull ModeAndPresetsHandler handler) {
@@ -64,13 +92,16 @@ public final class ModeAndPresetsPanel extends Panel {
         mode_menu.addItemChosenListener((menu, index) -> {
             GameMode mode = menu.getItem(index).getAttachment();
             if (mode != null) {
+                current_mode = mode;
                 handler.modeChosen(mode);
+                updateModeOption();
             }
         });
         mode_row.addChild(mode_label);
         mode_row.addChild(mode_button);
         mode_label.place();
         mode_button.place(mode_label, RIGHT_MID);
+        mode_button_ref = mode_button;
         mode_row.compileCanvas();
         addChild(mode_row);
         mode_row.place();
@@ -104,7 +135,7 @@ public final class ModeAndPresetsPanel extends Panel {
         RadioButtonGroup preset_group = new RadioButtonGroup();
 
         List<GUIObject> cards = new ArrayList<>();
-        for (Preset preset : library.forMode(GameMode.STANDARD)) {
+        for (Preset preset : library.forMode(current_mode)) {
             boolean marked = preset.getId().equals(selected_preset_id);
             cards.add(new PresetCard(preset, CARD_WIDTH, marked, preset_group, handler::presetChosen,
                     handler::presetDeleted));

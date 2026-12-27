@@ -84,6 +84,8 @@ public final class GameMenu extends Panel implements ConfigurationListener, Chat
     private final @NonNull Label chat_info;
     private final @NonNull TextBox chat_box;
     private final @NonNull EditLine chat_line;
+    private @org.jspecify.annotations.Nullable EditLine chief_line;
+    private @org.jspecify.annotations.Nullable EditLine tribe_line;
     private final Diode @NonNull [] ready_marks;
     private final @NonNull HorizButton ready_button;
     private final @NonNull HorizButton start_button;
@@ -131,6 +133,33 @@ public final class GameMenu extends Panel implements ConfigurationListener, Chat
         FormData fdata = Skin.getSkin().getFormData();
 
         int width = compare_width - pdata.getLeftOffset() - pdata.getRightOffset();
+        // TT2: name your chieftain and your tribe (everyone in the game sees them)
+        Group names_group = new Group();
+        if (com.oddlabs.tt.global.Edition.new_tides) {
+            Label chief_label = new Label(i18n("chief_name"), Skin.getSkin().getEditFont());
+            Label tribe_label = new Label(i18n("tribe_name"), Skin.getSkin().getEditFont());
+            chief_line = new EditLine(150, 20);
+            tribe_line = new EditLine(150, 20);
+            chief_line.append(com.oddlabs.tt.global.Settings.getSettings().chief_name);
+            tribe_line.append(com.oddlabs.tt.global.Settings.getSettings().tribe_name);
+            EnterListener send_names = _ -> sendNames();
+            chief_line.addEnterListener(send_names);
+            tribe_line.addEnterListener(send_names);
+            HorizButton names_button = new HorizButton(i18n("set_names"), 80);
+            names_button.addMouseClickListener((_, _, _, _) -> sendNames());
+            names_group.addChild(chief_label);
+            names_group.addChild(chief_line);
+            names_group.addChild(tribe_label);
+            names_group.addChild(tribe_line);
+            names_group.addChild(names_button);
+            chief_label.place();
+            chief_line.place(chief_label, RIGHT_MID);
+            tribe_label.place(chief_line, RIGHT_MID);
+            tribe_line.place(tribe_label, RIGHT_MID);
+            names_button.place(tribe_line, RIGHT_MID);
+        }
+        names_group.compileCanvas();
+        addChild(names_group);
         chat_info = new Label(i18n("chat"), Skin.getSkin().getEditFont(), width);
         Group chat_line_group = new Group();
         chat_line = new EditLine(width - SEND_BUTTON_WIDTH - fdata.objectSpacing(), 100);
@@ -152,7 +181,7 @@ public final class GameMenu extends Panel implements ConfigurationListener, Chat
             addChild(start_button);
             start_button.addMouseClickListener(new StartListener());
         }
-        int height = compare_height - pdata.getTopOffset() - pdata.getBottomOffset() - chat_info.getHeight() - chat_line.getHeight() - game_name_label.getHeight() - player_group.getHeight() - start_button.getHeight() - 5 * fdata.objectSpacing();
+        int height = compare_height - pdata.getTopOffset() - pdata.getBottomOffset() - chat_info.getHeight() - chat_line.getHeight() - game_name_label.getHeight() - player_group.getHeight() - start_button.getHeight() - 5 * fdata.objectSpacing() - (names_group.getHeight() > 0 ? names_group.getHeight() + fdata.objectSpacing() : 0);
         chat_box = new TextBox(width, height, Skin.getSkin().getEditFont(), Integer.MAX_VALUE);
         addChild(chat_box);
         ready_button = new HorizButton(i18n("ready"), button_width);
@@ -167,7 +196,11 @@ public final class GameMenu extends Panel implements ConfigurationListener, Chat
 
         game_name_label.place();
         player_group.place(game_name_label, BOTTOM_LEFT);
-        chat_info.place(player_group, BOTTOM_LEFT);
+        if (names_group.getHeight() > 0) {
+            names_group.place(player_group, BOTTOM_LEFT);
+            chat_info.place(names_group, BOTTOM_LEFT);
+        } else
+            chat_info.place(player_group, BOTTOM_LEFT);
         chat_box.place(chat_info, BOTTOM_LEFT);
         chat_line_group.place(chat_box, BOTTOM_LEFT);
         cancel_button.place(chat_line_group, BOTTOM_RIGHT);
@@ -211,7 +244,8 @@ public final class GameMenu extends Panel implements ConfigurationListener, Chat
                 case CLOSED -> server.resetSlotState(i, false);
                 case EASY_AI -> applyAi(server, i, race, team, PlayerSlot.AI_EASY);
                 case NORMAL_AI -> applyAi(server, i, race, team, PlayerSlot.AI_NORMAL);
-                case HARD_AI -> applyAi(server, i, race, team, PlayerSlot.AI_HARD);
+                case HARD_AI, EXPERT_AI, ULTRA_AI, FABLE_AI, GAUNTLET_AI -> applyAi(server, i, race, team,
+                        PlayerSlot.AI_HARD);
             }
         }
     }
@@ -230,8 +264,9 @@ public final class GameMenu extends Panel implements ConfigurationListener, Chat
         int index = slot_buttons[player_slot].getMenu().getChosenItemIndex();
         int race_index = race_buttons[player_slot].getMenu().getChosenItemIndex();
         int team_index = team_buttons[player_slot].getMenu().getChosenItemIndex();
-        int difficulty_index = slot_buttons[player_slot].getMenu().getChosenItemIndex() - 1;
-        boolean race_changed = player.getInfo() == null || race_index != player.getInfo().getRace();
+        int difficulty_index = index >= COMPUTER_EASY_INDEX ? PlayerSlot.difficultyOfMenuEntry(
+                index - COMPUTER_EASY_INDEX) : PlayerSlot.AI_NONE;
+        boolean race_changed = player.getInfo() == null || race_index != player.getInfo().getRaceChoice();
         boolean team_changed = player.getInfo() == null || team_index != player.getInfo().getTeam();
         boolean ready_changed = ready != player.isReady();
         boolean difficulty_changed = player.getInfo() == null || player.getAIDifficulty() != difficulty_index;
@@ -316,7 +351,7 @@ public final class GameMenu extends Panel implements ConfigurationListener, Chat
             PulldownButton<?> team_button = team_buttons[i];
             Diode ready_mark = ready_marks[i];
             ready_mark.setLit(player.isReady());
-            race_button.setSelected(player.getInfo() != null ? player.getInfo().getRace() : 0);
+            race_button.setSelected(player.getInfo() != null ? player.getInfo().getRaceChoice() : 0);
             team_button.setSelected(player.getInfo() != null ? player.getInfo().getTeam() : 0);
             if (player.getType() != PlayerSlot.CLOSED) {
                 slot_button.getMenu().getItem(OPEN_INDEX).setLabelString(i18n("open"));
@@ -331,7 +366,8 @@ public final class GameMenu extends Panel implements ConfigurationListener, Chat
                 switch (player.getType()) {
                     case PlayerSlot.AI:
                         assert !rated;
-                        slot_button.setSelected(player.getAIDifficulty() + 1);
+                        slot_button.setSelected(COMPUTER_EASY_INDEX + PlayerSlot.menuEntryOfDifficulty(
+                                player.getAIDifficulty()));
                         race_button.setDisabled(!canControlSlot(i));
                         team_button.setDisabled(!canControlSlot(i));
                         break;
@@ -372,6 +408,10 @@ public final class GameMenu extends Panel implements ConfigurationListener, Chat
         setReady(players[local_player_slot].isReady());
         setStartEnable(players);
         updating = false;
+    }
+
+    public @NonNull Game getGame() {
+        return game;
     }
 
     private void updateRatedLabels(int @NonNull [] player_slots, int[] player_ratings, int[][] points) {
@@ -429,8 +469,8 @@ public final class GameMenu extends Panel implements ConfigurationListener, Chat
         pulldown_button.setDisabled(local_player_slot != 0 || index == local_player_slot);
 
         PulldownMenu<Void> race_pulldown_menu = new PulldownMenu<>();
-        for (int i = 0; i < RacesResources.getNumRaces(); i++) {
-            PulldownItem<Void> race_item = new PulldownItem<>(RacesResources.getRaceName(i));
+        for (int i = 0; i < RacesResources.getNumRaceChoices(); i++) { // the Elemental tribes too
+            PulldownItem<Void> race_item = new PulldownItem<>(RacesResources.getRaceChoiceName(i));
             race_pulldown_menu.addItem(race_item);
         }
         PulldownMenu<Void> team_pulldown_menu = new PulldownMenu<>();
@@ -496,7 +536,7 @@ public final class GameMenu extends Panel implements ConfigurationListener, Chat
 
     @Override
     public void gameStarted() {
-//		owner.removeGameMenu();
+//        owner.removeGameMenu();
         setDisabled(true);
     }
 
@@ -567,6 +607,17 @@ public final class GameMenu extends Panel implements ConfigurationListener, Chat
         public void mouseClicked(@NonNull MouseButton button, int x, int y, int clicks) {
             cancel();
         }
+    }
+
+    /** Keeps the names in the settings and sends them to the game (everyone sees them). */
+    private void sendNames() {
+        if (chief_line == null || tribe_line == null)
+            return;
+        var settings = com.oddlabs.tt.global.Settings.getSettings();
+        settings.chief_name = com.oddlabs.tt.player.PlayerInfo.clean(chief_line.getContents());
+        settings.tribe_name = com.oddlabs.tt.player.PlayerInfo.clean(tribe_line.getContents());
+        settings.save();
+        game_network.getClient().getServerInterface().setPlayerNames(settings.chief_name, settings.tribe_name);
     }
 
     private final class ReadyListener implements MouseClickListener {
