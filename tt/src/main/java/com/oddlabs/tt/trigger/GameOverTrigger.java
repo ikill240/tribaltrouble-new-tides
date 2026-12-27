@@ -5,6 +5,7 @@ import com.oddlabs.matchmaking.MatchmakingServerInterface;
 import com.oddlabs.tt.animation.Animated;
 import com.oddlabs.tt.gui.GUIRoot;
 import com.oddlabs.tt.net.PeerHub;
+import com.oddlabs.tt.player.AdaptiveAIProfile;
 import com.oddlabs.tt.player.AdvancedAI;
 import com.oddlabs.tt.player.Player;
 import com.oddlabs.tt.player.PlayerInfo;
@@ -119,6 +120,7 @@ public final class GameOverTrigger implements Animated {
 
             if (current != local_player
                     && current.getAI() instanceof AdvancedAI ai
+                    && !ai.isAdaptive()
                     && ai.getDifficulty() == AdvancedAI.DIFFICULTY_HARD) {
                 if (ai_team == -1) {
                     ai_team = current.getPlayerInfo().getTeam();
@@ -172,6 +174,7 @@ public final class GameOverTrigger implements Animated {
     }
 
     private void doGameOver(int team_count) {
+        recordAdaptiveAiResult(false);
         viewer.getPeerHub().leaveGame();
         if (team_count < 2) {
             createDelayTrigger(i18n("you_defeated_game_over"));
@@ -182,9 +185,34 @@ public final class GameOverTrigger implements Animated {
     }
 
     private void doGameWon() {
+        recordAdaptiveAiResult(true);
         viewer.getPeerHub().gameWon();
         createDelayTrigger(i18n("you_victorious"));
         disable();
+    }
+
+    // Feeds the match result back into AdaptiveAIProfile (the single global skill-rating scalar,
+    // recorded once per match), the behavior bandit (Stage 2 - recorded once PER adaptive AI, since
+    // each one independently selected its own context/arm), and PlayerBehaviorProfile's segmented
+    // learning (via AdvancedAI.finalizeAdaptiveLearning() - also once per adaptive AI, since each may
+    // have observed a different segment). A no-op pass over the player list if no adaptive AI took
+    // part - a match against fixed-difficulty AIs (or all-human) shouldn't move any of these.
+    // player_won is from the local human's perspective.
+    private void recordAdaptiveAiResult(boolean player_won) {
+        boolean skill_rating_recorded = false;
+        for (Player current : viewer.getWorld().getPlayers()) {
+            if (current.getAI() instanceof AdvancedAI ai && ai.isAdaptive()) {
+                if (!skill_rating_recorded) {
+                    AdaptiveAIProfile.get().recordMatchResult(player_won);
+                    skill_rating_recorded = true; // one global skill-rating update per match is enough
+                }
+                // Stage 2: feed the same match's result to this AI's own behavior bandit, from its
+                // own perspective (the inverse of player_won, which is from the human's).
+                ai.recordBanditOutcome(!player_won);
+                AdaptiveAIProfile.get().recordTierNeeded(ai.getStartDifficulty(), ai.getTopTier(), !player_won);
+                ai.finalizeAdaptiveLearning();
+            }
+        }
     }
 
     private void stop() {

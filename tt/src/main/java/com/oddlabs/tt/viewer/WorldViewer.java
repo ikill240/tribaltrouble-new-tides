@@ -349,10 +349,20 @@ public final class WorldViewer implements Animated, AutoCloseable, com.oddlabs.t
         if (slot.getType() == PlayerSlot.AI) {
             AI ai = null;
             switch (ingame_info.resolveAIDifficulty(slot.getAIDifficulty())) { // campaign: chosen enemy AI
-                case PlayerSlot.AI_NORMAL -> ai = new AdvancedAI(player, unit_info, AdvancedAI.DIFFICULTY_NORMAL);
+                // Adaptive AI (WorldParameters.isAdaptiveAiEnabled()) overrides whichever manual tier
+                // was picked for this slot - the 4-arg constructor re-seeds difficulty from
+                // AdaptiveAIProfile when adaptive is true, so the DIFFICULTY_* passed here only
+                // matters when the toggle is off.
+                case PlayerSlot.AI_NORMAL -> ai = new AdvancedAI(player, unit_info, AdvancedAI.DIFFICULTY_NORMAL,
+                        world_params.isAdaptiveAiEnabled() || ingame_info.adaptiveAI(),
+                        world_params.getAdaptiveAiSeedDifficulty());
                 case PlayerSlot.AI_HARD, PlayerSlot.AI_EXPERT, PlayerSlot.AI_ULTRA, PlayerSlot.AI_FABLE,
-                        PlayerSlot.AI_GAUNTLET -> ai = new AdvancedAI(player, unit_info, AdvancedAI.DIFFICULTY_HARD);
-                case PlayerSlot.AI_EASY -> ai = new AdvancedAI(player, unit_info, AdvancedAI.DIFFICULTY_EASY);
+                        PlayerSlot.AI_GAUNTLET -> ai = new AdvancedAI(player, unit_info, AdvancedAI.DIFFICULTY_HARD,
+                                world_params.isAdaptiveAiEnabled() || ingame_info.adaptiveAI(),
+                                world_params.getAdaptiveAiSeedDifficulty());
+                case PlayerSlot.AI_EASY -> ai = new AdvancedAI(player, unit_info, AdvancedAI.DIFFICULTY_EASY,
+                        world_params.isAdaptiveAiEnabled() || ingame_info.adaptiveAI(),
+                        world_params.getAdaptiveAiSeedDifficulty());
                 case PlayerSlot.AI_BATTLE_TUTORIAL -> ai = new PassiveAI(player, unit_info, true);
                 case PlayerSlot.AI_TOWER_TUTORIAL -> {
                 }

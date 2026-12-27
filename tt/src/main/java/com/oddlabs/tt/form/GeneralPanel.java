@@ -14,6 +14,8 @@ import com.oddlabs.tt.gui.EditLine;
 import com.oddlabs.tt.gui.HorizButton;
 import com.oddlabs.tt.gui.Skin;
 import com.oddlabs.tt.gui.Slider;
+import com.oddlabs.tt.player.AdaptiveAIProfile;
+import com.oddlabs.tt.player.PlayerBehaviorProfile;
 import com.oddlabs.tt.util.ServerMessageBundler;
 import org.jspecify.annotations.NonNull;
 
@@ -164,6 +166,30 @@ public class GeneralPanel extends Panel {
         btn_reset_domain.place(btn_update_domain, RIGHT_MID);
         group_domain.compileCanvas();
 
+        // Reset adaptive AI - "forgets" everything it has learned about this player (skill rating,
+        // attack-pattern habits) and reverts to fresh-install defaults, in case a player wants a
+        // clean slate rather than the AI continuing to calibrate against however past matches went.
+        Group group_adaptive_ai = new Group();
+        addChild(group_adaptive_ai);
+        Label label_adaptive_ai = new Label(AbstractOptionsMenu.i18n("adaptive_ai_reset"),
+                Skin.getSkin().getEditFont());
+        group_adaptive_ai.addChild(label_adaptive_ai);
+        Label label_adaptive_ai_done = new Label("", Skin.getSkin().getEditFont(), 150);
+        group_adaptive_ai.addChild(label_adaptive_ai_done);
+        HorizButton btn_reset_adaptive_ai = new HorizButton(AbstractOptionsMenu.i18n("adaptive_ai_reset_button"), 130);
+        btn_reset_adaptive_ai.addMouseClickListener((_, _, _, _) -> {
+            AdaptiveAIProfile.get().reset();
+            // Also clears the segmented behavioral data (attack timing, target preference, etc.)
+            // that actually drives AdvancedAI's in-match adjustments - resetting only the seed
+            // rating while this richer data survived untouched wouldn't be a genuine reset.
+            PlayerBehaviorProfile.get().reset();
+            label_adaptive_ai_done.set(AbstractOptionsMenu.i18n("adaptive_ai_reset_done"));
+        });
+        group_adaptive_ai.addChild(btn_reset_adaptive_ai);
+        label_adaptive_ai.place();
+        btn_reset_adaptive_ai.place(label_adaptive_ai, BOTTOM_LEFT);
+        label_adaptive_ai_done.place(btn_reset_adaptive_ai, RIGHT_MID);
+        group_adaptive_ai.compileCanvas();
 
         // Placement
         group_gamespeed.place();
@@ -173,6 +199,7 @@ public class GeneralPanel extends Panel {
         group_show_compass.place(group_aggressive_units, BOTTOM_LEFT);
         group_health_halos.place(group_show_compass, BOTTOM_LEFT);
         group_domain.place(group_health_halos, BOTTOM_LEFT);
+        group_adaptive_ai.place(group_domain, BOTTOM_LEFT);
         compileCanvas();
     }
 

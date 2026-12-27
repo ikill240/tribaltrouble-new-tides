@@ -21,6 +21,7 @@ import com.oddlabs.tt.landscape.HeightMap;
 import com.oddlabs.tt.landscape.World;
 import com.oddlabs.tt.model.Building;
 import com.oddlabs.tt.model.Unit;
+import com.oddlabs.tt.player.AdvancedAI;
 import com.oddlabs.tt.player.Player;
 import com.oddlabs.tt.player.PlayerInterface;
 import com.oddlabs.tt.util.StateChecksum;
@@ -701,6 +702,19 @@ public final class PeerHub implements Animated, RouterHandler {
     public void receiveBeacon(float x, float y, @NonNull String owner) {
         if (!ChatCommand.isIgnoring(owner))
             notification_manager.newBeacon(manager, local_player, x, y);
+        // sendBeacon() only ever relays to peers on the SAME team as whoever placed it, so simply
+        // receiving this call at all already means local_player is on that team - every
+        // AdvancedAI-controlled teammate (this client also simulates every player's AI, not just
+        // local_player's, since AI decisions must be deterministic and identical across all peers
+        // in this lockstep game) should respond to it. Lets a human player call in a fixed
+        // reinforcement from their AI teammates by placing a beacon.
+        int local_team = local_player.getPlayerInfo().getTeam();
+        for (Player player : local_player.getWorld().getPlayers()) {
+            if (player.getPlayerInfo().getTeam() == local_team
+                    && player.getAI() instanceof AdvancedAI advanced_ai) {
+                advanced_ai.onAllyBeacon(x, y);
+            }
+        }
     }
 
     private void closeNetwork() {

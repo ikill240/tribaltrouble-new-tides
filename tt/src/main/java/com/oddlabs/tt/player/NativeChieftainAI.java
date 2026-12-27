@@ -9,24 +9,26 @@ import org.jspecify.annotations.NonNull;
 import java.util.stream.StreamSupport;
 
 public final class NativeChieftainAI extends ChieftainAI {
-    private static final int NUM_UNITS_FOR_LIGHTNING = 2;
-    private static final int NUM_UNITS_FOR_POISON = 5;
+    private static final int NUM_UNITS_FOR_LIGHTNING = 8;//og2
+    private static final int NUM_UNITS_FOR_POISON = 10;//og 5
+    private static final int NUM_UNITS_FOR_CONVERT = 15;//og 1
 
     @Override
     public void decide(@NonNull Unit chieftain) {
         nodeLightningCloud(chieftain);
         nodePoisonFog(chieftain);
+        nodeConvert(chieftain);
     }
 
     private void nodeLightningCloud(@NonNull Unit chieftain) {
         if (chieftain.getMagicProgress(RacesResources.INDEX_MAGIC_LIGHTNING) < 1)
             return;
 
-        float hit_radius = 30f;
+        float hit_radius = 38f;//og 30
         int num_enemy_units = numEnemyUnits(chieftain.getOwner());
         int num_enemy_units_close = getNumEnemyUnitsClose(chieftain, hit_radius);
         if (num_enemy_units_close >= NUM_UNITS_FOR_LIGHTNING
-                || (num_enemy_units < NUM_UNITS_FOR_LIGHTNING && num_enemy_units_close > 1)
+                || (num_enemy_units < NUM_UNITS_FOR_LIGHTNING && num_enemy_units_close > 2)
                 || (chieftain.getHitPoints() <= 2 && num_enemy_units_close > 1)) {
             chieftain.doMagic(RacesResources.INDEX_MAGIC_LIGHTNING, false);
         }
@@ -43,9 +45,24 @@ public final class NativeChieftainAI extends ChieftainAI {
         int num_friendly_units_close = getNumFriendlyUnitsClose(chieftain, hit_radius);
         if (2 * num_friendly_units_close < num_enemy_units_close
                 && (num_enemy_units_close >= NUM_UNITS_FOR_POISON
-                        || (num_enemy_units < NUM_UNITS_FOR_POISON && num_enemy_units_close > 1)
-                        || (chieftain.getHitPoints() <= 2 && num_enemy_units_close > 1))) {
+                        || (num_enemy_units < NUM_UNITS_FOR_POISON && num_enemy_units_close > 4)
+                        || (chieftain.getHitPoints() <= 2 && num_enemy_units_close > 5))) {//OG 2 & 1
             chieftain.doMagic(RacesResources.INDEX_MAGIC_POISON, false);
+        }
+    }
+
+    private void nodeConvert(@NonNull Unit chieftain) {
+        if (chieftain.getMagicProgress(RacesResources.INDEX_MAGIC_CONVERT) < 1)
+            return;
+
+        float hit_radius = chieftain.getOwner().getRace().getMagicFactory(
+                RacesResources.INDEX_MAGIC_CONVERT).getHitRadius();
+        int num_enemy_units = numEnemyUnits(chieftain.getOwner());
+        int num_enemy_units_close = getNumEnemyUnitsClose(chieftain, hit_radius);
+        if (num_enemy_units_close >= NUM_UNITS_FOR_CONVERT
+                || (num_enemy_units < NUM_UNITS_FOR_CONVERT && num_enemy_units_close > 3) //og 1
+                || (chieftain.getHitPoints() <= 3 && num_enemy_units_close > 2)) {
+            chieftain.doMagic(RacesResources.INDEX_MAGIC_CONVERT, false);
         }
     }
 
