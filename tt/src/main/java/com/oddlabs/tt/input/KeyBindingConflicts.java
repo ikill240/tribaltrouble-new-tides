@@ -28,11 +28,11 @@ public final class KeyBindingConflicts {
     };
 
     // Active when a unit/group is selected: unit actions, build, magic, exit tower, gameplay back.
-    private static final GameAction[] UNIT_CONTEXT = {GameAction.UNIT_MOVE, GameAction.UNIT_ATTACK, GameAction.UNIT_GATHER, GameAction.UNIT_BUILD_QUARTERS, GameAction.UNIT_BUILD_ARMORY, GameAction.UNIT_BUILD_TOWER, GameAction.UNIT_BUILD_SHIP, GameAction.UNIT_EXIT_TOWER, GameAction.MAGIC_1, GameAction.MAGIC_2, GameAction.GAMEPLAY_BACK,
+    private static final GameAction[] UNIT_CONTEXT = {GameAction.UNIT_MOVE, GameAction.UNIT_ATTACK, GameAction.UNIT_GATHER, GameAction.UNIT_BUILD_QUARTERS, GameAction.UNIT_BUILD_ARMORY, GameAction.UNIT_BUILD_TOWER, GameAction.UNIT_BUILD_SHIP, GameAction.UNIT_EXIT_TOWER, GameAction.MAGIC_1, GameAction.MAGIC_2, GameAction.MAGIC_3, GameAction.MAGIC_4, GameAction.MAGIC_5, GameAction.MAGIC_6, GameAction.UNIT_BUILD_PALISADE, GameAction.UNIT_BUILD_SHRINE, GameAction.UNIT_BUILD_HALL, GameAction.FORMATION_SQUARE, GameAction.FORMATION_DIAMOND, GameAction.FORMATION_CIRCLE, GameAction.FORMATION_TIGHT, GameAction.FORMATION_LOOSE, GameAction.FORMATION_DEFAULT, GameAction.FORMATION_STAR, GameAction.STAND_GROUND, GameAction.UNIT_GUARD, GameAction.UNIT_PATROL, GameAction.GAMEPLAY_BACK,
     };
 
     // Armory/Quarters top-level: production category, set-rally, train chieftain,
-    private static final GameAction[] BUILDING_CONTEXT = {GameAction.PROD_WEAPONS, GameAction.PROD_HARVEST, GameAction.PROD_ARMY, GameAction.PROD_TRANSPORT, GameAction.UNIT_SET_RALLY, GameAction.TRAIN_CHIEFTAIN,
+    private static final GameAction[] BUILDING_CONTEXT = {GameAction.PROD_WEAPONS, GameAction.PROD_HARVEST, GameAction.PROD_ARMY, GameAction.PROD_TRANSPORT, GameAction.UNIT_SET_RALLY, GameAction.TRAIN_CHIEFTAIN, GameAction.PROD_RESEARCH,
     };
 
     // Resource sub-menus (harvest / transport / weapons all share the same resource keys by design).
@@ -56,9 +56,15 @@ public final class KeyBindingConflicts {
     // In-game selection contexts. Mutually exclusive with each other (you have a unit XOR a building
     // selected), so they may safely reuse keys among themselves, but each is active alongside ALWAYS_ACTIVE.
     // Added Peon Context to allow same bind with train peon, prod resource, and build quarters.
-    private static final GameAction[][] IN_GAME_CONTEXTS = {UNIT_CONTEXT, BUILDING_CONTEXT, PEON_CONTEXT, RESOURCE_CONTEXT};
+    // Extended rules: the armory's extra army rows (champion, scout, shaman / skald, slinger)
+    private static final GameAction[] EXTENDED_ARMY_CONTEXT = {GameAction.TRAIN_CHAMPION, GameAction.TRAIN_CHAMPION_DEC, GameAction.TRAIN_SCOUT, GameAction.TRAIN_SCOUT_DEC, GameAction.TRAIN_SHAMAN, GameAction.TRAIN_SHAMAN_DEC, GameAction.TRAIN_SLINGER, GameAction.TRAIN_SLINGER_DEC, GameAction.TRAIN_MELEE_LIGHT, GameAction.TRAIN_MELEE_LIGHT_DEC, GameAction.TRAIN_MELEE_HEAVY, GameAction.TRAIN_MELEE_HEAVY_DEC, GameAction.TRAIN_UNIQUE_1, GameAction.TRAIN_UNIQUE_1_DEC, GameAction.TRAIN_UNIQUE_2, GameAction.TRAIN_UNIQUE_2_DEC, GameAction.TRAIN_SPINNER, GameAction.TRAIN_SPINNER_DEC,
+    };
+    // Extended rules: the harvest submenu's second column (gold, crystal, herbs, coal)
+    private static final GameAction[] EXTENDED_HARVEST_CONTEXT = {GameAction.RES_TREE, GameAction.RES_TREE_DEC, GameAction.RES_ROCK, GameAction.RES_ROCK_DEC, GameAction.RES_IRON, GameAction.RES_IRON_DEC, GameAction.RES_CHICKEN, GameAction.RES_CHICKEN_DEC, GameAction.RES_GOLD, GameAction.RES_GOLD_DEC, GameAction.RES_CRYSTAL, GameAction.RES_CRYSTAL_DEC, GameAction.RES_HERBS, GameAction.RES_HERBS_DEC, GameAction.RES_COAL, GameAction.RES_COAL_DEC, GameAction.RES_DIAMOND, GameAction.RES_DIAMOND_DEC,
+    };
+    private static final GameAction[][] IN_GAME_CONTEXTS = {UNIT_CONTEXT, BUILDING_CONTEXT, PEON_CONTEXT, RESOURCE_CONTEXT, EXTENDED_ARMY_CONTEXT, EXTENDED_HARVEST_CONTEXT};
     // train peon actions still conflict check against always_active
-    private static final GameAction[][] CONFLICT_GROUPS = {ALWAYS_ACTIVE, UNIT_CONTEXT, PEON_CONTEXT, QUARTERS_CONTEXT, BUILDING_CONTEXT, RESOURCE_CONTEXT, UI_NAV};
+    private static final GameAction[][] CONFLICT_GROUPS = {ALWAYS_ACTIVE, UNIT_CONTEXT, PEON_CONTEXT, QUARTERS_CONTEXT, BUILDING_CONTEXT, RESOURCE_CONTEXT, EXTENDED_ARMY_CONTEXT, EXTENDED_HARVEST_CONTEXT, UI_NAV};
 
     private static final Map<GameAction, Set<GameAction>> CONFLICT_MAP = buildConflictMap();
 

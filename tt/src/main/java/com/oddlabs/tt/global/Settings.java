@@ -39,6 +39,8 @@ public final class Settings implements Serializable {
 
     // network
     public @NonNull String username = "";
+    public @NonNull String chief_name = ""; // your chieftain's name (empty: the game's own)
+    public @NonNull String tribe_name = ""; // your tribe's name (empty: your player name)
     public @NonNull String pw_digest = "";
     public boolean remember_login = false;
 
@@ -69,7 +71,7 @@ public final class Settings implements Serializable {
     public boolean fullscreen = true;
     public final boolean vsync = true;
     public int view_samples = 4;
-//	public int view_bpp = 32;
+//    public int view_bpp = 32;
 
     // control
     public boolean invert_camera_pitch = false;
@@ -83,6 +85,12 @@ public final class Settings implements Serializable {
     public float cinematic_camera_speed = .4f;
     public boolean cinematic_unlock_limits = true;
     public boolean confine_cursor = true;
+    // Tints each unit/building's existing ground-halo (the same ring already used for team color
+    // and selection state) by current hit-point percentage when enabled - green at full health,
+    // red near death - instead of adding a separate floating health bar, which would need new
+    // screen-space rendering geometry this codebase doesn't already have proven working anywhere.
+    // See SelectableVisitor.getSelectionColor() for where the actual tint gets applied.
+    public boolean health_halos_enabled = false;
 
     // gameplay
     public int gamespeed = Game.GAMESPEED_NORMAL;
@@ -197,11 +205,31 @@ public final class Settings implements Serializable {
     }
 
     public String getMatchmakingAddress() {
-        return "matchmaking." + domain_name;
+        return isDirectAddress(domain_name) ? domain_name : "matchmaking." + domain_name; // an IP address or "localhost" names the server itself
+    }
+
+    /**
+     * An IP address (v4 or v6) or "localhost": the matchmaking and router servers run on that machine itself, so no
+     * "matchmaking." / "router." prefixes (a self-hosted or LAN server without DNS names).
+     */
+    public static boolean isDirectAddress(String domain) {
+        if (domain == null || domain.isEmpty())
+            return false;
+        if (domain.equalsIgnoreCase("localhost") || domain.indexOf(':') >= 0)
+            return true;
+        int dots = 0;
+        for (int i = 0; i < domain.length(); i++) {
+            char c = domain.charAt(i);
+            if (c == '.')
+                dots++;
+            else if (c < '0' || c > '9')
+                return false;
+        }
+        return dots == 3;
     }
 
     public String getRouterAddress() {
-        return "router." + domain_name;
+        return isDirectAddress(domain_name) ? domain_name : "router." + domain_name;
     }
 
     public void save() {
@@ -214,6 +242,8 @@ public final class Settings implements Serializable {
         setProperty(props, "last_revision", last_revision, defaults.last_revision);
         setProperty(props, "crashed", crashed, defaults.crashed);
         setProperty(props, "username", username, defaults.username);
+        setProperty(props, "chief_name", chief_name, defaults.chief_name);
+        setProperty(props, "tribe_name", tribe_name, defaults.tribe_name);
         setProperty(props, "pw_digest", pw_digest, defaults.pw_digest);
         setProperty(props, "remember_login", remember_login, defaults.remember_login);
         setProperty(props, "graphic_detail", graphic_detail, defaults.graphic_detail);
@@ -245,6 +275,7 @@ public final class Settings implements Serializable {
         setProperty(props, "cinematic_camera_speed", cinematic_camera_speed, defaults.cinematic_camera_speed);
         setProperty(props, "cinematic_unlock_limits", cinematic_unlock_limits, defaults.cinematic_unlock_limits);
         setProperty(props, "confine_cursor", confine_cursor, defaults.confine_cursor);
+        setProperty(props, "health_halos_enabled", health_halos_enabled, defaults.health_halos_enabled);
         setProperty(props, "gamespeed", gamespeed, defaults.gamespeed);
         setProperty(props, "mapmode_delay", mapmode_delay, defaults.mapmode_delay);
         setProperty(props, "tooltip_delay", tooltip_delay, defaults.tooltip_delay);
@@ -290,6 +321,8 @@ public final class Settings implements Serializable {
         last_revision = getInt(props, "last_revision", last_revision);
         crashed = getBoolean(props, "crashed", crashed);
         username = props.getProperty("username", username);
+        chief_name = props.getProperty("chief_name", chief_name);
+        tribe_name = props.getProperty("tribe_name", tribe_name);
         pw_digest = props.getProperty("pw_digest", pw_digest);
         remember_login = getBoolean(props, "remember_login", remember_login);
         graphic_detail = getInt(props, "graphic_detail", graphic_detail);
@@ -321,6 +354,7 @@ public final class Settings implements Serializable {
         cinematic_camera_speed = getFloat(props, "cinematic_camera_speed", cinematic_camera_speed);
         cinematic_unlock_limits = getBoolean(props, "cinematic_unlock_limits", cinematic_unlock_limits);
         confine_cursor = getBoolean(props, "confine_cursor", confine_cursor);
+        health_halos_enabled = getBoolean(props, "health_halos_enabled", health_halos_enabled);
         gamespeed = getInt(props, "gamespeed", gamespeed);
         mapmode_delay = getFloat(props, "mapmode_delay", mapmode_delay);
         tooltip_delay = getFloat(props, "tooltip_delay", tooltip_delay);

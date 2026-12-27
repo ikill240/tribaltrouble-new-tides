@@ -148,6 +148,24 @@ public final class InputManager {
         def(GameAction.ARMY_CREATE_3, Key.KEY_3, Modifier.CONTROL);
         def(GameAction.ARMY_CREATE_4, Key.KEY_4, Modifier.CONTROL);
         def(GameAction.ARMY_CREATE_5, Key.KEY_5, Modifier.CONTROL);
+
+        // Formations - Alt+1 through Alt+5, a genuinely free combination (Alt is otherwise only used
+        // with the arrow keys for camera pitch/rotate).
+        def(GameAction.FORMATION_SQUARE, Key.KEY_1, Modifier.ALT);
+        def(GameAction.FORMATION_DIAMOND, Key.KEY_2, Modifier.ALT);
+        def(GameAction.FORMATION_CIRCLE, Key.KEY_3, Modifier.ALT);
+        def(GameAction.FORMATION_TIGHT, Key.KEY_4, Modifier.ALT);
+        def(GameAction.FORMATION_LOOSE, Key.KEY_5, Modifier.ALT);
+        def(GameAction.FORMATION_BY_TYPE, Key.KEY_6, Modifier.ALT);
+        def(GameAction.FORMATION_DEFAULT, Key.KEY_7, Modifier.ALT);
+        def(GameAction.FORMATION_STAR, Key.KEY_8, Modifier.ALT);
+        // Y for Stand Ground - bare S is already bound three times over (UNIT_BUILD_SHIP,
+        // MAGIC_1, DEBUG_TOGGLE_DETAIL), so Y (genuinely unbound anywhere in this file) was used
+        // instead. H for Guard, K for Patrol - both otherwise unbound (bare G and P are already
+        // taken by UNIT_GATHER and TRAIN_PEON respectively).
+        def(GameAction.STAND_GROUND, Key.Y);
+        def(GameAction.UNIT_GUARD, Key.H);
+        def(GameAction.UNIT_PATROL, Key.K);
         def(GameAction.ARMY_CREATE_6, Key.KEY_6, Modifier.CONTROL);
         def(GameAction.ARMY_CREATE_7, Key.KEY_7, Modifier.CONTROL);
         def(GameAction.ARMY_CREATE_8, Key.KEY_8, Modifier.CONTROL);
@@ -193,6 +211,42 @@ public final class InputManager {
         // Magic
         def(GameAction.MAGIC_1, Key.S);
         def(GameAction.MAGIC_2, Key.C);
+        def(GameAction.MAGIC_3, Key.V);
+        def(GameAction.MAGIC_4, Key.B);
+        def(GameAction.MAGIC_5, Key.U);
+
+        // Extended rules
+        def(GameAction.UNIT_BUILD_PALISADE, Key.L);
+        def(GameAction.UNIT_BUILD_SHRINE, Key.J);
+        def(GameAction.PROD_RESEARCH, Key.E);
+        def(GameAction.TRAIN_CHAMPION, Key.H);
+        def(GameAction.TRAIN_CHAMPION_DEC, Key.H, Modifier.SHIFT);
+        def(GameAction.TRAIN_SCOUT, Key.S);
+        def(GameAction.TRAIN_SCOUT_DEC, Key.S, Modifier.SHIFT);
+        def(GameAction.TRAIN_SHAMAN, Key.M);
+        def(GameAction.TRAIN_SHAMAN_DEC, Key.M, Modifier.SHIFT);
+        def(GameAction.TRAIN_SLINGER, Key.L);
+        def(GameAction.TRAIN_SLINGER_DEC, Key.L, Modifier.SHIFT);
+        def(GameAction.TRAIN_MELEE_LIGHT, Key.K);
+        def(GameAction.TRAIN_MELEE_LIGHT_DEC, Key.K, Modifier.SHIFT);
+        def(GameAction.TRAIN_MELEE_HEAVY, Key.D);
+        def(GameAction.TRAIN_MELEE_HEAVY_DEC, Key.D, Modifier.SHIFT);
+        def(GameAction.RES_GOLD, Key.G);
+        def(GameAction.RES_GOLD_DEC, Key.G, Modifier.SHIFT);
+        def(GameAction.RES_CRYSTAL, Key.Y);
+        def(GameAction.RES_CRYSTAL_DEC, Key.Y, Modifier.SHIFT);
+        def(GameAction.RES_HERBS, Key.H);
+        def(GameAction.RES_HERBS_DEC, Key.H, Modifier.SHIFT);
+        def(GameAction.RES_COAL, Key.K);
+        def(GameAction.RES_COAL_DEC, Key.K, Modifier.SHIFT);
+        def(GameAction.RES_DIAMOND, Key.X);
+        def(GameAction.RES_DIAMOND_DEC, Key.X, Modifier.SHIFT);
+        def(GameAction.TRAIN_UNIQUE_1, Key.U);
+        def(GameAction.TRAIN_UNIQUE_1_DEC, Key.U, Modifier.SHIFT);
+        def(GameAction.TRAIN_UNIQUE_2, Key.J);
+        def(GameAction.TRAIN_UNIQUE_2_DEC, Key.J, Modifier.SHIFT);
+        def(GameAction.MAGIC_6, Key.I);
+        def(GameAction.UNIT_BUILD_HALL, Key.O);
 
         // Misc
         def(GameAction.GAME_SPEED_UP, Key.EQUALS, Modifier.SHIFT);

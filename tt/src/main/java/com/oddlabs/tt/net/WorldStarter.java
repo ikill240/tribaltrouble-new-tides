@@ -112,7 +112,7 @@ final class WorldStarter implements LoadCallback {
             @NonNull PlayerSlot @NonNull [] player_slots) {
         List<Participant> participant_list = new ArrayList<>();
         Player[] players = viewer.getWorld().getPlayers();
-        for (short i = 0; i < players.length; i++) {
+        for (short i = 0; i < Math.min(players.length, player_slots.length); i++) { // the dead have no slot
             if (player_slots[i].getType() != PlayerSlot.HUMAN)
                 continue;
             Player player = players[i];
@@ -126,8 +126,8 @@ final class WorldStarter implements LoadCallback {
     private static @NonNull GamePlayer @NonNull [] getGamePlayers(@NonNull WorldViewer viewer,
             @NonNull PlayerSlot @NonNull [] player_slots) {
         Player[] players = viewer.getWorld().getPlayers();
-        GamePlayer[] gamePlayers = new GamePlayer[players.length];
-        for (short i = 0; i < players.length; i++) {
+        GamePlayer[] gamePlayers = new GamePlayer[Math.min(players.length, player_slots.length)];
+        for (short i = 0; i < gamePlayers.length; i++) {
             Player player = players[i];
             PlayerTypes playerType = mapPlayerType(player_slots[i]);
             String name = player_slots[i].getType() == PlayerSlot.HUMAN ? player.getPlayerInfo().getName() : null;
@@ -142,7 +142,10 @@ final class WorldStarter implements LoadCallback {
         return switch (slot.getAIDifficulty()) {
             case PlayerSlot.AI_EASY -> PlayerTypes.AIEasy;
             case PlayerSlot.AI_NORMAL -> PlayerTypes.AINormal;
-            case PlayerSlot.AI_HARD -> PlayerTypes.AIHard;
+            // The match server does not know the expert, ultra and fable AIs yet; report them as hard.
+            case PlayerSlot.AI_HARD, PlayerSlot.AI_EXPERT, PlayerSlot.AI_ULTRA, PlayerSlot.AI_FABLE,
+                    PlayerSlot.AI_GAUNTLET ->
+                PlayerTypes.AIHard;
             default -> PlayerTypes.None;
         };
     }

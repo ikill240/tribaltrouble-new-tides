@@ -127,6 +127,22 @@ public enum GameAction {
     // Magic
     MAGIC_1,
     MAGIC_2,
+    MAGIC_3,
+
+    // Formations
+    FORMATION_SQUARE,
+    FORMATION_DIAMOND,
+    FORMATION_CIRCLE,
+    FORMATION_TIGHT,
+    FORMATION_LOOSE,
+    FORMATION_BY_TYPE,
+    FORMATION_DEFAULT,
+    FORMATION_STAR,
+
+    // Unit stance commands
+    STAND_GROUND,
+    UNIT_GUARD,
+    UNIT_PATROL,
 
     // Misc
     GAME_SPEED_UP,
@@ -168,5 +184,78 @@ public enum GameAction {
     DEBUG_START_RECORDING,
     DEBUG_TOGGLE_WATER,
     DEBUG_TOGGLE_AI,
-    DEBUG_DUMP_ANIMATIONS
+    DEBUG_DUMP_ANIMATIONS,
+
+    // Extended rules (appended so the older actions keep their order)
+    UNIT_BUILD_PALISADE,
+    UNIT_BUILD_SHRINE,
+    MAGIC_4, // War Cry / Spirit Dance
+    MAGIC_5, // Berserk / Ancestor Shield
+    PROD_RESEARCH,
+    TRAIN_CHAMPION,
+    TRAIN_CHAMPION_DEC,
+    TRAIN_SCOUT,
+    TRAIN_SCOUT_DEC,
+    TRAIN_SHAMAN,
+    TRAIN_SHAMAN_DEC,
+    TRAIN_SLINGER,
+    TRAIN_SLINGER_DEC,
+    TRAIN_MELEE_LIGHT, // Club Warrior / Axeman
+    TRAIN_MELEE_LIGHT_DEC,
+    TRAIN_MELEE_HEAVY, // Spear Guard / Huscarl
+    TRAIN_MELEE_HEAVY_DEC,
+    RES_GOLD, // harvest the new resources
+    RES_GOLD_DEC,
+    RES_CRYSTAL,
+    RES_CRYSTAL_DEC,
+    RES_HERBS,
+    RES_HERBS_DEC,
+    RES_COAL,
+    RES_COAL_DEC,
+    TRAIN_UNIQUE_1, // Blowgunner / Fire Thrower
+    TRAIN_UNIQUE_1_DEC,
+    TRAIN_UNIQUE_2, // Jaguar Warrior / Berserker
+    TRAIN_UNIQUE_2_DEC,
+    MAGIC_6, // Healing Rain / Fire Storm
+    UNIT_BUILD_HALL, // Spirit Lodge / Mead Hall
+    // the arsenal (no default keys: bind them in the options)
+    TRAIN_CRYSTAL, // Crystal Thrower / Crystal Raider
+    TRAIN_CRYSTAL_DEC,
+    TRAIN_DIAMOND, // Diamond Guard
+    TRAIN_DIAMOND_DEC,
+    TRAIN_UNIQUE_3, // Dart Master / Shield Maiden
+    TRAIN_UNIQUE_3_DEC,
+    CRAFT_CRYSTAL,
+    CRAFT_CRYSTAL_DEC,
+    CRAFT_DIAMOND,
+    CRAFT_DIAMOND_DEC,
+    CRAFT_DARTS, // blowdarts / fire pots
+    CRAFT_DARTS_DEC,
+    UNIT_BUILD_FORGE,
+    UNIT_BUILD_TOTEM, // War Totem / Rune Stone
+    TRAIN_MINOR_GOD,
+    TRAIN_MINOR_GOD_DEC,
+    TRAIN_MAJOR_GOD,
+    TRAIN_MAJOR_GOD_DEC,
+    UNIT_BUILD_DOCK,
+    UNIT_BUILD_MARKET,
+    GIFT_WOOD,
+    GIFT_WOOD_DEC,
+    GIFT_ROCK,
+    GIFT_ROCK_DEC,
+    GIFT_IRON,
+    GIFT_IRON_DEC,
+    GIFT_GOLD,
+    GIFT_GOLD_DEC,
+    RES_DIAMOND,
+    RES_DIAMOND_DEC,
+    TRAIN_ELITE_1,
+    TRAIN_ELITE_1_DEC,
+    TRAIN_ELITE_2,
+    TRAIN_ELITE_2_DEC,
+    TRAIN_ELITE_3,
+    TRAIN_ELITE_3_DEC,
+    UNIT_BUILD_BRIDGE,
+    TRAIN_SPINNER,
+    TRAIN_SPINNER_DEC
 }

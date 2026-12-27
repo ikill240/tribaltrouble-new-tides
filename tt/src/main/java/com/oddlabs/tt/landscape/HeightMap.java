@@ -303,13 +303,13 @@ public final class HeightMap {
         y_f *= inv_meters_per_grid_unit;
 
         int size = getGridUnitsPerWorld();
-        x_f = (x_f % size + size) % size;
-        y_f = (y_f % size + size) % size;
+        x_f = wrap(x_f, size);
+        y_f = wrap(y_f, size);
 
         int x0 = (int) x_f;
         int y0 = (int) y_f;
-        int x1 = (x0 + 1) % size;
-        int y1 = (y0 + 1) % size;
+        int x1 = x0 + 1 == size ? 0 : x0 + 1;
+        int y1 = y0 + 1 == size ? 0 : y0 + 1;
 
         float dx = x_f - x0;
         float dy = y_f - y0;
@@ -323,6 +323,19 @@ public final class HeightMap {
         float h1 = h01 * (1 - dx) + h11 * dx;
 
         return h0 * (1 - dy) + h1 * dy;
+    }
+
+    /**
+     * {@code (v % size + size) % size}, bit for bit, without the two float remainders (slow library calls) when v is
+     * already on the map - the case for nearly every call. Units ask for 9 heights every time they move, which made
+     * this the single biggest cost of the simulation.
+     */
+    private static float wrap(float v, int size) {
+        if (v >= 0f && v < size) {
+            float s = v + size; // rounds exactly as the original's "+ size" does
+            return s >= 2 * size ? 0f : s - size; // exact (Sterbenz); s == 2 * size wraps to 0 like "% size"
+        }
+        return (v % size + size) % size;
     }
 
     public float getNearestHeight(float x_f, float y_f) {
