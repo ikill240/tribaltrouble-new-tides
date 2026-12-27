@@ -50,7 +50,7 @@ public final class VikingIsland9 extends Island {
                 true,
                 PlayerSlot.AI_NONE);
         game_network.getClient().setUnitInfo(0,
-                new UnitInfo(false, false, 0, true,
+                new UnitInfo(false, false, 0, 0, true,
                         getCampaign().getState().getNumPeons(),
                         getCampaign().getState().getNumRockWarriors(),
                         getCampaign().getState().getNumIronWarriors(),
@@ -61,14 +61,14 @@ public final class VikingIsland9 extends Island {
                 1,
                 true,
                 PlayerSlot.AI_PASSIVE_CAMPAIGN);
-        game_network.getClient().setUnitInfo(2, new UnitInfo(true, true, 0, false, 0, 0, 0, 0));
+        game_network.getClient().setUnitInfo(2, new UnitInfo(true, true, 0, 0, false, 0, 0, 0, 0));//
         game_network.getClient().getServerInterface().setPlayerSlot(3,
                 PlayerSlot.AI,
                 RacesResources.RACE_NATIVES,
                 PlayerInfo.TEAM_NEUTRAL,
                 true,
                 PlayerSlot.AI_NEUTRAL_CAMPAIGN);
-        game_network.getClient().setUnitInfo(3, new UnitInfo(false, false, 0, false, 0, 0, 0, 0));
+        game_network.getClient().setUnitInfo(3, new UnitInfo(false, false, 0, 0, false, 0, 0, 0, 0));//
         game_network.getClient().getServerInterface().startServer();
     }
 

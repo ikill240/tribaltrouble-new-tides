@@ -17,9 +17,7 @@ import org.jspecify.annotations.NonNull;
 
 import java.util.Objects;
 import java.util.Set;
-import java.util.concurrent.CopyOnWriteArraySet;
 import java.util.concurrent.TimeUnit;
-import java.util.function.Predicate;
 import java.util.logging.Logger;
 
 public final class AnimationManager {
@@ -30,6 +28,9 @@ public final class AnimationManager {
     public static final float ANIMATION_SECONDS_PER_PRECISION_TICK = ANIMATION_MILLISECONDS_PER_PRECISION_TICK / 1000f;
     private static final long ANIMATION_MILLISECONDS_PER_CHECKSUM = TimeUnit.SECONDS.toMillis(2);
     public static final long MAX_STEP_MILLIS = TimeUnit.SECONDS.toMillis(30);
+    // Most real time one frame may spend simulating. A computer that can't keep up (80 players on an Unreal island)
+    // then plays slower instead of catching up for ever longer frames until the window stops responding.
+    private static final long FRAME_SIMULATION_BUDGET_NANOS = TimeUnit.MILLISECONDS.toNanos(80);
 
     public static final StatCounter pathfindsPerTick = new StatCounter(100);
 
@@ -49,8 +50,14 @@ public final class AnimationManager {
     private static long checksum_millisecond_counter;
     private static boolean checksum_complain = true;
 
-    private final Set<@NonNull Animated> animations = new CopyOnWriteArraySet<>();
-    private final Set<@NonNull Animated> deleted_animations = new CopyOnWriteArraySet<>();
+    // Were CopyOnWriteArraySets: every add and remove copied the whole set and every lookup walked it, which on a big
+    // island (thousands of units, weapons and emitters) cost more than the animations themselves. Same order (insertion)
+    // and the same snapshot iteration: the pass works on a copy taken when it starts, skipping what was removed
+    // meanwhile.
+    private final Set<@NonNull Animated> animations = new java.util.LinkedHashSet<>();
+    private final Set<@NonNull Animated> deleted_animations = new java.util.LinkedHashSet<>();
+    private final java.util.ArrayList<@NonNull Animated> pass = new java.util.ArrayList<>();
+    private boolean passing;
 
     private int tick;
 
@@ -145,6 +152,7 @@ public final class AnimationManager {
         frameTime.updateAbsolute(time_diff);
         execution_time_precision += frameTime.getAveragePerUpdate();
         Objects.requireNonNull(deterministic).setEnabled(true);
+        long frame_start = System.nanoTime();
         while (execution_time_precision >= ANIMATION_MILLISECONDS_PER_PRECISION_TICK && !Renderer.isFinished()) {
             /*
             // Used for replaying warp control in clientload
@@ -195,17 +203,22 @@ public final class AnimationManager {
                     gui.pickHover();
                 }
             }
+            // over budget: drop the rest of the backlog (the game slows down, the screen keeps drawing)
+            if (!deterministic.isPlayback() && System.nanoTime() - frame_start > FRAME_SIMULATION_BUDGET_NANOS) {
+                execution_time_precision = 0;
+                break;
+            }
             // Only for debugging
             /*
             if (LocalEventQueue.getQueue().getHighPrecisionManager().getTick() < 2467619 + 10000)
             {
-            	execution_time_precision += ANIMATION_MILLISECONDS_PER_PRECISION_TICK;
-            	freezeTime();
+                execution_time_precision += ANIMATION_MILLISECONDS_PER_PRECISION_TICK;
+                freezeTime();
             }
 
             if (LocalEventQueue.getQueue().getHighPrecisionManager().getTick() > 2529461 + 2000) {
-            	logger.severe("FORCE QUIT: getHighPrecisionManager().getTick() = " + LocalEventQueue.getQueue().getHighPrecisionManager().getTick());
-            	com.oddlabs.tt.Main.shutdown();
+                logger.severe("FORCE QUIT: getHighPrecisionManager().getTick() = " + LocalEventQueue.getQueue().getHighPrecisionManager().getTick());
+                com.oddlabs.tt.Main.shutdown();
             }*/
         }
         deterministic.setEnabled(false);
@@ -218,6 +231,11 @@ public final class AnimationManager {
     public void registerAnimation(@NonNull Animated anim) {
         deleted_animations.remove(anim);
         animations.add(anim);
+    }
+
+    /** Whether the animation is run by this manager (and not on its way out). */
+    public boolean isRegistered(@NonNull Animated anim) {
+        return animations.contains(anim) && !deleted_animations.contains(anim);
     }
 
     public void removeAnimation(@NonNull Animated anim) {
@@ -233,14 +251,60 @@ public final class AnimationManager {
 
     public void updateChecksum(@NonNull StateChecksum checksum) {
         flushAnimations();
-        animations.forEach(anim -> anim.updateChecksum(checksum));
+        for (Animated anim : new java.util.ArrayList<>(animations)) // a snapshot, as before
+            anim.updateChecksum(checksum);
+    }
+
+    // ---- New Tides: an error in one animation (a unit whose orders went wrong) used to end the whole pass, every
+    // tick - everything after it in the pass stood still for the rest of the game. Now the error is logged, the unit
+    // starts over from its default orders, and the pass goes on. The same on every computer (the same error happens
+    // on each), so lockstep games stay in step. Classic games keep the original handling.
+    private boolean contain_errors;
+    private int errors_logged;
+
+    public void containErrors() {
+        contain_errors = true;
+    }
+
+    private void animateOne(@NonNull Animated a, float t) {
+        if (!contain_errors) {
+            a.animate(t);
+            return;
+        }
+        try {
+            a.animate(t);
+        } catch (RuntimeException | AssertionError e) {
+            if (errors_logged < 20) {
+                errors_logged++;
+                logger.log(java.util.logging.Level.WARNING, "Error animating " + a + " (it starts over)", e);
+            }
+            if (a instanceof com.oddlabs.tt.model.Selectable<?> s)
+                s.recoverFromError();
+        }
     }
 
     public void runAnimations(float t) {
         tick++;
         flushAnimations();
-        Predicate<Animated> notDeleted = ((Predicate<Animated>) deleted_animations::contains).negate();
-        animations.stream().filter(notDeleted).forEach(a -> a.animate(t));
+        if (passing) { // (a pass from inside a pass: its own snapshot)
+            for (Animated a : new java.util.ArrayList<>(animations))
+                if (!deleted_animations.contains(a))
+                    animateOne(a, t);
+            return;
+        }
+        pass.clear(); // the snapshot in a list kept from pass to pass
+        pass.addAll(animations);
+        passing = true;
+        try {
+            for (int i = 0; i < pass.size(); i++) {
+                Animated a = pass.get(i);
+                if (!deleted_animations.contains(a))
+                    animateOne(a, t);
+            }
+        } finally {
+            passing = false;
+            pass.clear();
+        }
     }
 
     public void debugPrintAnimations() {

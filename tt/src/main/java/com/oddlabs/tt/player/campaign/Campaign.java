@@ -52,12 +52,17 @@ public abstract class Campaign {
     public final void victory(final @NonNull WorldViewer viewer) {
         GUIRoot gui_root = viewer.getGUIRoot();
         new GameOverDelayTrigger(viewer, gui_root.getDelegate().getCamera(), i18n("island_complete"));
+        save(gui_root);
+    }
+
+    /** Saves the campaign among the others in the savegames file. */
+    public final void save(final @NonNull GUIRoot gui_root) {
         LoadCampaignBox.loadSavegames(
                 new DeterministicSerializerLoopbackInterface<CampaignState[]>() {
                     @Override
                     public void loadSucceeded(CampaignState[] campaign_states) {
                         Campaign.this.campaign_states = campaign_states;
-                        doSave(viewer);
+                        doSave(gui_root);
                     }
 
                     @Override
@@ -66,12 +71,12 @@ public abstract class Campaign {
 
                     @Override
                     public void failed(@NonNull Throwable e) {
-                        doFailed(e, viewer);
+                        doFailed(e, gui_root);
                     }
                 });
     }
 
-    private void doSave(final @NonNull WorldViewer viewer) {
+    private void doSave(final @NonNull GUIRoot gui_root) {
         for (int i = 0; i < campaign_states.length; i++) {
             if (campaign_states[i].getName().equals(getState().getName())) {
                 campaign_states[i] = getState();
@@ -89,14 +94,14 @@ public abstract class Campaign {
 
                     @Override
                     public void failed(@NonNull Throwable e) {
-                        doFailed(e, viewer);
+                        doFailed(e, gui_root);
                     }
                 });
     }
 
-    private void doFailed(@NonNull Throwable e, @NonNull WorldViewer viewer) {
+    private void doFailed(@NonNull Throwable e, @NonNull GUIRoot gui_root) {
         String failed_message = i18n("failed_message", Globals.getSavegamesFileName(), e.getMessage());
-        viewer.getGUIRoot().addModalForm(new MessageForm(failed_message));
+        gui_root.addModalForm(new MessageForm(failed_message));
     }
 
     public abstract CampaignIcons getIcons();

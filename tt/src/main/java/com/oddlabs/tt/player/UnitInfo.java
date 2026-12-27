@@ -4,6 +4,7 @@ import java.io.Serializable;
 
 public record UnitInfo(boolean hasQuarters,
                        boolean hasArmory,
+                       int numQuarters,
                        int numTowers,
                        boolean hasChieftain,
                        int numPeons,
@@ -11,7 +12,7 @@ public record UnitInfo(boolean hasQuarters,
                        int numIronWarriors,
                        int numRubberWarriors) implements Serializable {
     public UnitInfo() {
-        this(false, false, 0, false, 0, 0, 0, 0);
+        this(false, false, 0, 0, false, 0, 0, 0, 0);//og (false, false, 0, false, 0, 0, 0, 0)
     }
 
     public int numPeonsAndWarriors() {

@@ -44,7 +44,7 @@ public final class VikingIsland5 extends Island {
                 true,
                 PlayerSlot.AI_NONE);
         game_network.getClient().setUnitInfo(0,
-                new UnitInfo(false, false, 0, true,
+                new UnitInfo(false, false, 0, 0, true,
                         getCampaign().getState().getNumPeons(),
                         getCampaign().getState().getNumRockWarriors(),
                         getCampaign().getState().getNumIronWarriors(),
@@ -55,7 +55,7 @@ public final class VikingIsland5 extends Island {
                 0,
                 true,
                 PlayerSlot.AI_HARD);
-        game_network.getClient().setUnitInfo(1, new UnitInfo(false, false, 0, false, 25, 5, 0, 0));
+        game_network.getClient().setUnitInfo(1, new UnitInfo(false, false, 0, 0, false, 25, 5, 0, 0));//
 
         int ai_peons = switch (getCampaign().getState().getDifficulty()) {
             case CampaignState.DIFFICULTY_EASY -> 5;
@@ -69,19 +69,23 @@ public final class VikingIsland5 extends Island {
                 1,
                 true,
                 PlayerSlot.AI_HARD);
-        game_network.getClient().setUnitInfo(2, new UnitInfo(true, false, 1, false, ai_peons, 0, 0, 1));
+        game_network.getClient().setUnitInfo(2, new UnitInfo(true, false, 0, 1, false, ai_peons, 0, 0, 1));//
         game_network.getClient().getServerInterface().setPlayerSlot(3,
                 PlayerSlot.AI,
                 RacesResources.RACE_NATIVES,
                 1,
                 true,
                 PlayerSlot.AI_HARD);
-        game_network.getClient().setUnitInfo(3, new UnitInfo(true, false, 1, false, ai_peons, 0, 0, 1));
+        game_network.getClient().setUnitInfo(3, new UnitInfo(true, false, 0, 1, false, ai_peons, 0, 0, 1));//
         game_network.getClient().getServerInterface().startServer();
     }
 
     @Override
     protected void start() {
+        // Campaign progression gate: Convert unavailable to Vikings until island 8; Chiefs
+        // Courage unavailable until island 6. Same enable/disable pattern as enableChieftains().
+        getViewer().getLocalPlayer().enableMagic(RacesResources.INDEX_MAGIC_CONVERT, false);
+        getViewer().getLocalPlayer().enableChiefsCourage(false);
         Runnable runnable;
         final Player enemy0 = getViewer().getWorld().getPlayers()[2];
         final Player enemy1 = getViewer().getWorld().getPlayers()[3];

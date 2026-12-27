@@ -53,30 +53,33 @@ public final class NativeIsland4 extends Island {
                 true,
                 PlayerSlot.AI_NONE);
         game_network.getClient().setUnitInfo(0,
-                new UnitInfo(false, false, 0, false,
-                        0,//getCampaign().getState().getNumPeons(),
-                        0,//getCampaign().getState().getNumRockWarriors(),
-                        0,//getCampaign().getState().getNumIronWarriors(),
-                        0));//getCampaign().getState().getNumRubberWarriors()));
+                new UnitInfo(false, false, 0, 0, false,
+                        getCampaign().getState().getNumPeons(),
+                        getCampaign().getState().getNumRockWarriors(),
+                        getCampaign().getState().getNumIronWarriors(),
+                        getCampaign().getState().getNumRubberWarriors()));
         game_network.getClient().getServerInterface().setPlayerSlot(1,
                 PlayerSlot.AI,
                 RacesResources.RACE_NATIVES,
                 0,
                 true,
                 PlayerSlot.AI_NEUTRAL_CAMPAIGN);
-        game_network.getClient().setUnitInfo(1, new UnitInfo(false, false, 0, false, 0, 0, 0, 0));
+        game_network.getClient().setUnitInfo(1, new UnitInfo(false, false, 0, 0, false, 0, 0, 0, 0));//
         game_network.getClient().getServerInterface().setPlayerSlot(2,
                 PlayerSlot.AI,
                 RacesResources.RACE_VIKINGS,
                 1,
                 true,
                 PlayerSlot.AI_PASSIVE_CAMPAIGN);
-        game_network.getClient().setUnitInfo(2, new UnitInfo(true, true, 0, false, 0, 10, 30, 0));
+        game_network.getClient().setUnitInfo(2, new UnitInfo(true, true, 0, 0, false, 0, 10, 30, 0));//
         game_network.getClient().getServerInterface().startServer();
     }
 
     @Override
     protected void start() {
+        // Campaign progression gate: Chiefs Courage unavailable to Natives until island 5.
+        // Convert already unlocked by this island (unlocks at island 2).
+        getViewer().getLocalPlayer().enableChiefsCourage(false);
         alive = true;
         counter.start(getViewer().getWorld().getAnimationManagerGameTime());
         counter.setPos(0, 0);
@@ -147,13 +150,13 @@ public final class NativeIsland4 extends Island {
         });
         /*
         // done by DefeatTrigger in super
-        		// Remove counter if defeated
-        		runnable = new Runnable() {
-        			public final void run() {
-        				counter.remove();
-        			}
-        		};
-        		new DefeatTrigger(getCampaign(), local_player.getChieftain(), runnable);
+                // Remove counter if defeated
+                runnable = new Runnable() {
+                    public final void run() {
+                        counter.remove();
+                    }
+                };
+                new DefeatTrigger(getCampaign(), local_player.getChieftain(), runnable);
         */
         // Insert native towers
         insertGuardTower(enemy, Race.UNIT_WARRIOR_RUBBER, 125, 161);

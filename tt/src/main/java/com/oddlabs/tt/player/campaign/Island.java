@@ -53,6 +53,25 @@ public abstract class Island {
     protected final @NonNull GameNetwork startNewGame(@NonNull NetworkSelector network, @NonNull GUIRoot gui_root,
             int meters_per_world, Landscape.@NonNull TerrainType terrain, float hills, float vegetation_amount,
             float supplies_amount, int seed, int campaign_num, int initial_units, String[] ai_names) {
+        return startNewGame(network, gui_root, meters_per_world, terrain, hills, vegetation_amount, supplies_amount,
+                seed, ai_names, new WorldParameters(Game.GAMESPEED_NORMAL, "Campaign" + campaign_num, initial_units,
+                        Player.DEFAULT_MAX_UNIT_COUNT));
+    }
+
+    /** As above, with world parameters of the island's own (the New Tides campaign's rules and modes). */
+    protected final @NonNull GameNetwork startNewGame(@NonNull NetworkSelector network, @NonNull GUIRoot gui_root,
+            int meters_per_world, Landscape.@NonNull TerrainType terrain, float hills, float vegetation_amount,
+            float supplies_amount, int seed, String[] ai_names, @NonNull WorldParameters world_params) {
+        return startNewGame(network, gui_root, meters_per_world, terrain, hills, vegetation_amount, supplies_amount,
+                seed,
+                ai_names, world_params, false);
+    }
+
+    /** As above, on an archipelago (many small islands) when asked. */
+    protected final @NonNull GameNetwork startNewGame(@NonNull NetworkSelector network, @NonNull GUIRoot gui_root,
+            int meters_per_world, Landscape.@NonNull TerrainType terrain, float hills, float vegetation_amount,
+            float supplies_amount, int seed, String[] ai_names, @NonNull WorldParameters world_params,
+            boolean archipelago) {
         InGameInfo ingame_info = new CampaignInGameInfo(campaign);
         WorldInitAction init_action = (@NonNull WorldViewer viewer) -> {
             world_viewer = viewer;
@@ -90,12 +109,11 @@ public abstract class Island {
             start();
             new DefeatTrigger(world_viewer, campaign, viewer.getLocalPlayer().getChieftain());
         };
-        return Menu.startNewGame(network, gui_root, null, new WorldParameters(Game.GAMESPEED_NORMAL,
-                "Campaign" + campaign_num, initial_units,
-                Player.DEFAULT_MAX_UNIT_COUNT),
+        return Menu.startNewGame(network, gui_root, null, world_params, // built by the caller
                 ingame_info,
                 init_action,
-                null, meters_per_world, terrain, hills, vegetation_amount, supplies_amount, seed, false, ai_names);
+                null, meters_per_world, terrain, hills, vegetation_amount, supplies_amount, seed, archipelago,
+                ai_names);
     }
 
     protected final @Nullable WorldViewer getViewer() {

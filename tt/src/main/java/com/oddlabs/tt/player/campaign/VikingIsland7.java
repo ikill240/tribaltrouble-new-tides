@@ -45,11 +45,11 @@ public final class VikingIsland7 extends Island {
                 true,
                 PlayerSlot.AI_NONE);
         game_network.getClient().setUnitInfo(0,
-                new UnitInfo(false, false, 0, true,
+                new UnitInfo(false, false, 0, 0, true,
                         getCampaign().getState().getNumPeons(),
                         getCampaign().getState().getNumRockWarriors(),
                         getCampaign().getState().getNumIronWarriors(),
-                        getCampaign().getState().getNumRubberWarriors()));
+                        getCampaign().getState().getNumRubberWarriors()));//
         int ai_difficulty;
         int ai_peons = switch (getCampaign().getState().getDifficulty()) {
             case CampaignState.DIFFICULTY_EASY -> {
@@ -72,19 +72,22 @@ public final class VikingIsland7 extends Island {
                 1,
                 true,
                 ai_difficulty);
-        game_network.getClient().setUnitInfo(2, new UnitInfo(true, true, 0, false, ai_peons, 0, 0, 0));
+        game_network.getClient().setUnitInfo(2, new UnitInfo(true, true, 0, 0, false, ai_peons, 0, 0, 0));//
         game_network.getClient().getServerInterface().setPlayerSlot(3,
                 PlayerSlot.AI,
                 RacesResources.RACE_NATIVES,
                 1,
                 true,
                 ai_difficulty);
-        game_network.getClient().setUnitInfo(3, new UnitInfo(true, true, 0, false, ai_peons, 0, 0, 0));
+        game_network.getClient().setUnitInfo(3, new UnitInfo(true, true, 0, 0, false, ai_peons, 0, 0, 0));//
         game_network.getClient().getServerInterface().startServer();
     }
 
     @Override
     protected void start() {
+        // Campaign progression gate: Convert unavailable to Vikings until island 8.
+        // Chiefs Courage already unlocked by this island (unlocks at island 6).
+        getViewer().getLocalPlayer().enableMagic(RacesResources.INDEX_MAGIC_CONVERT, false);
         final Player enemy0 = getViewer().getWorld().getPlayers()[1];
         final Player enemy1 = getViewer().getWorld().getPlayers()[2];
 

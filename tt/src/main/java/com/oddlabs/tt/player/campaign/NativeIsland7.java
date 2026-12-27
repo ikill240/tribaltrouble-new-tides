@@ -48,7 +48,7 @@ public final class NativeIsland7 extends Island {
                 true,
                 PlayerSlot.AI_NONE);
         game_network.getClient().setUnitInfo(0,
-                new UnitInfo(false, false, 0, true,
+                new UnitInfo(false, false, 0, 0, true,
                         getCampaign().getState().getNumPeons(),
                         getCampaign().getState().getNumRockWarriors(),
                         getCampaign().getState().getNumIronWarriors(),
@@ -65,7 +65,7 @@ public final class NativeIsland7 extends Island {
                 1,
                 true,
                 PlayerSlot.AI_HARD);
-        game_network.getClient().setUnitInfo(2, new UnitInfo(false, false, 0, false, ai_peons, 0, 0, 0));
+        game_network.getClient().setUnitInfo(2, new UnitInfo(false, false, 0, 0, false, ai_peons, 0, 0, 0));
         game_network.getClient().getServerInterface().startServer();
     }
 

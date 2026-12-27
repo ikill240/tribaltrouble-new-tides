@@ -19,12 +19,15 @@ public final class ServerMessageBundler {
             case Game.SIZE_MEDIUM -> "size_medium";
             case Game.SIZE_LARGE -> "size_large";
             case Game.SIZE_ENORMOUS -> "size_enormous";
+            case Game.SIZE_UNREAL -> "size_unreal";
             case Game.SIZE_ARCHIPELAGO -> "size_archipelago";
             default -> throw new IllegalArgumentException("unexpected size: " + index);
         });
     }
 
     public static @NonNull String getTerrainTypeString(int index) {
+        if (index == Game.TERRAIN_TYPE_ELEMENTAL)
+            return "Elemental";
         return i18n(switch (index) {
             case Game.TERRAIN_TYPE_NATIVE -> "terrain_type_native";
             case Game.TERRAIN_TYPE_VIKING -> "terrain_type_viking";

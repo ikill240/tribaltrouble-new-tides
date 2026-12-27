@@ -53,18 +53,18 @@ public final class VikingIsland13 extends Island {
                 true,
                 PlayerSlot.AI_NONE);
         game_network.getClient().setUnitInfo(0,
-                new UnitInfo(false, false, 0, true,
+                new UnitInfo(false, false, 0, 0, true,
                         getCampaign().getState().getNumPeons(),
                         getCampaign().getState().getNumRockWarriors(),
                         getCampaign().getState().getNumIronWarriors(),
-                        getCampaign().getState().getNumRubberWarriors()));
+                        getCampaign().getState().getNumRubberWarriors()));//
         game_network.getClient().getServerInterface().setPlayerSlot(2,
                 PlayerSlot.AI,
                 RacesResources.RACE_NATIVES,
                 1,
                 true,
                 PlayerSlot.AI_PASSIVE_CAMPAIGN);
-        game_network.getClient().setUnitInfo(2, new UnitInfo(true, true, 0, false, 0, 10, 30, 0));
+        game_network.getClient().setUnitInfo(2, new UnitInfo(true, true, 0, 0, false, 0, 10, 30, 0));//
         game_network.getClient().getServerInterface().startServer();
     }
 
@@ -104,13 +104,13 @@ public final class VikingIsland13 extends Island {
         new TimeTrigger(getViewer().getWorld(), minutes * 60f, runnable);
         /*
         // done by DefeatTrigger in super
-        		// Remove counter if defeated
-        		runnable = new Runnable() {
-        			public final void run() {
-        				counter.remove();
-        			}
-        		};
-        		new DefeatTrigger(getCampaign(), local_player.getChieftain(), runnable);
+                // Remove counter if defeated
+                runnable = new Runnable() {
+                    public final void run() {
+                        counter.remove();
+                    }
+                };
+                new DefeatTrigger(getCampaign(), local_player.getChieftain(), runnable);
         */
         // Insert native towers
         insertGuardTower(enemy, Race.UNIT_WARRIOR_RUBBER, 167, 60);

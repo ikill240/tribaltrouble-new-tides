@@ -23,14 +23,41 @@ public final class TargetTrackerAlgorithm implements TrackerAlgorithm {
 
     @Override
     public boolean acceptRegion(@NonNull Region region) {
-        return !target.isDead() && unit_grid.getRegion(target.getGridX(), target.getGridY()) == region;
+        return !target.isDead() && targetRegion() == region;
     }
 
     @Override
     public @Nullable Region findPathRegion(int src_x, int src_y) {
         return target.isDead() ? null : PathFinder.findPathRegion(unit_grid,
                 unit_grid.getRegion(src_x, src_y),
-                unit_grid.getRegion(target.getGridX(), target.getGridY()));
+                targetRegion());
+    }
+
+    /**
+     * The region to walk for: the target's own cell's. A bridge span stands on water (no region): builders walk for
+     * the nearest ground around it instead - the shore, or the deck of the span before it (rings outward, fixed cell
+     * order: deterministic).
+     */
+    private @Nullable Region targetRegion() {
+        int tx = target.getGridX(), ty = target.getGridY();
+        Region r = unit_grid.getRegion(tx, ty);
+        if (r != null || !(target instanceof com.oddlabs.tt.model.Building b)
+                || !com.oddlabs.tt.model.BridgeSpan.isBridge(b))
+            return r;
+        int size = unit_grid.getGridSize();
+        for (int ring = 1; ring <= 4; ring++)
+            for (int dy = -ring; dy <= ring; dy++)
+                for (int dx = -ring; dx <= ring; dx++) {
+                    if (Math.max(Math.abs(dx), Math.abs(dy)) != ring)
+                        continue;
+                    int x = tx + dx, y = ty + dy;
+                    if (x < 0 || y < 0 || x >= size || y >= size)
+                        continue;
+                    Region n = unit_grid.getRegion(x, y);
+                    if (n != null)
+                        return n;
+                }
+        return null;
     }
 
     @Override

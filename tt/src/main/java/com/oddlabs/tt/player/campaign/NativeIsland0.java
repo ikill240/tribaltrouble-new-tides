@@ -57,14 +57,14 @@ public final class NativeIsland0 extends Island {
                 0,
                 true,
                 PlayerSlot.AI_NONE);
-        game_network.getClient().setUnitInfo(0, new UnitInfo(false, false, 0, false, 0, 0, 0, 0));
+        game_network.getClient().setUnitInfo(0, new UnitInfo(false, false, 0, 0, false, 0, 0, 0, 0));//(false, false, 0, false, 0, 0, 0, 0))
         game_network.getClient().getServerInterface().setPlayerSlot(1,
                 PlayerSlot.AI,
                 RacesResources.RACE_NATIVES,
                 PlayerInfo.TEAM_NEUTRAL,
                 true,
                 PlayerSlot.AI_NEUTRAL_CAMPAIGN);
-        game_network.getClient().setUnitInfo(1, new UnitInfo(false, false, 0, false, 0, 0, 0, 0));
+        game_network.getClient().setUnitInfo(1, new UnitInfo(false, false, 0, 0, false, 0, 0, 0, 0));//(false, false, 0, false, 0, 0, 0, 0))
         switch (getCampaign().getState().getDifficulty()) {
             case CampaignState.DIFFICULTY_EASY, CampaignState.DIFFICULTY_NORMAL, CampaignState.DIFFICULTY_HARD -> {
             }
@@ -78,19 +78,23 @@ public final class NativeIsland0 extends Island {
                 1,
                 true,
                 PlayerSlot.AI_HARD);
-        game_network.getClient().setUnitInfo(2, new UnitInfo(false, false, 0, false, 0, 0, 0, 0));
+        game_network.getClient().setUnitInfo(2, new UnitInfo(false, false, 0, 0, false, 0, 0, 0, 0));//(false, false, 0, false, 0, 0, 0, 0))
         game_network.getClient().getServerInterface().setPlayerSlot(3,
                 PlayerSlot.AI,
                 RacesResources.RACE_NATIVES,
                 0,
                 true,
                 PlayerSlot.AI_NEUTRAL_CAMPAIGN);
-        game_network.getClient().setUnitInfo(3, new UnitInfo(false, false, 0, false, 0, 0, 0, 0));
+        game_network.getClient().setUnitInfo(3, new UnitInfo(false, false, 0, 0, false, 0, 0, 0, 0));//(false, false, 0, false, 0, 0, 0, 0))
         game_network.getClient().getServerInterface().startServer();
     }
 
     @Override
     protected void start() {
+        // Campaign progression gate: Convert unavailable to Natives until island 2; Chiefs
+        // Courage unavailable until island 5. Same enable/disable pattern as enableChieftains().
+        getViewer().getLocalPlayer().enableMagic(RacesResources.INDEX_MAGIC_CONVERT, false);
+        getViewer().getLocalPlayer().enableChiefsCourage(false);
         final Player local_player = getViewer().getLocalPlayer();
         final Player reinforcements = getViewer().getWorld().getPlayers()[1];
         final Player enemy = getViewer().getWorld().getPlayers()[2];
@@ -129,8 +133,8 @@ public final class NativeIsland0 extends Island {
         local_player.setActiveChieftain(new Unit(local_player, chief_start_x, chief_start_y, null,
                 local_player.getRace().getUnitTemplate(Race.UNIT_CHIEFTAIN), Utils.getBundleString(player_bundle,
                         "native_chieftain_name"), false));
-//		local_player.getChieftain().increaseMagicEnergy(0, 1000);
-//		local_player.getChieftain().increaseMagicEnergy(1, 1000);
+//        local_player.getChieftain().increaseMagicEnergy(0, 1000);
+//        local_player.getChieftain().increaseMagicEnergy(1, 1000);
 
         natives.buildBuilding(Race.BUILDING_QUARTERS, 135, 128);
         natives.buildBuilding(Race.BUILDING_ARMORY, 143, 124);

@@ -6,6 +6,7 @@ import com.oddlabs.tt.model.DeployType;
 import com.oddlabs.tt.model.Selectable;
 import com.oddlabs.tt.model.Supply;
 import com.oddlabs.tt.model.Unit;
+import com.oddlabs.tt.player.Formation;
 import com.oddlabs.tt.player.PlayerInterface;
 import com.oddlabs.tt.util.Target;
 import org.jspecify.annotations.NonNull;
@@ -43,6 +44,10 @@ public final class NoOpPlayerInterface implements PlayerInterface {
     }
 
     @Override
+    public void standGround(@NonNull Selectable<?> @NonNull [] units) {
+    }
+
+    @Override
     public void trainChieftain(@NonNull Building building, boolean start) {
     }
 
@@ -52,7 +57,16 @@ public final class NoOpPlayerInterface implements PlayerInterface {
 
     @Override
     public void placeBuilding(Selectable<?> @NonNull [] selection, int template_id, int placing_grid_x,
-            int placing_grid_y) {
+            int placing_grid_y, boolean queue) {
+    }
+
+    @Override
+    public void placeBuildingFree(Selectable<?> @NonNull [] selection, int template_id, int placing_grid_x,
+            int placing_grid_y, int offset_x, int offset_y, boolean queue) {
+    }
+
+    @Override
+    public void setFormation(Selectable<?> @NonNull [] selection, @NonNull Formation formation) {
     }
 
     @Override
@@ -79,6 +93,16 @@ public final class NoOpPlayerInterface implements PlayerInterface {
     @Override
     public void setLandscapeTarget(Selectable<?> @NonNull [] selection, int grid_x, int grid_y, @NonNull Action action,
             boolean aggressive) {
+    }
+
+    @Override
+    public void queueTarget(Selectable<?> @NonNull [] selection, @NonNull Target target, @NonNull Action action,
+            boolean aggressive) {
+    }
+
+    @Override
+    public void queueLandscapeTarget(Selectable<?> @NonNull [] selection, int grid_x, int grid_y,
+            @NonNull Action action, boolean aggressive) {
     }
 
     @Override

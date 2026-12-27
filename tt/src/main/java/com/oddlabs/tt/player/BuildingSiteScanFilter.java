@@ -7,12 +7,13 @@ import com.oddlabs.tt.pathfinder.Occupant;
 import com.oddlabs.tt.pathfinder.ScanFilter;
 import com.oddlabs.tt.pathfinder.UnitGrid;
 import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
 
 public final class BuildingSiteScanFilter implements ScanFilter {
-    private final Player owner;
+    private final @Nullable Player owner; // null: anybody's units step aside (New Tides)
     private final UnitGrid unit_grid;
     private final BuildingTemplate template;
     private final int range;
@@ -41,6 +42,17 @@ public final class BuildingSiteScanFilter implements ScanFilter {
         this.check_island = true;
     }
 
+    /** Sites where whoever stands there steps aside, whoever's they are (New Tides, and the AIs' surveys). */
+    public BuildingSiteScanFilter(UnitGrid unit_grid, BuildingTemplate template, int range, boolean one_target) {
+        this.owner = null;
+        this.unit_grid = unit_grid;
+        this.template = template;
+        this.range = range;
+        this.one_target = one_target;
+        this.island = 0;
+        this.check_island = false;
+    }
+
     @Override
     public int getMinRadius() {
         return 0;
@@ -53,7 +65,8 @@ public final class BuildingSiteScanFilter implements ScanFilter {
 
     @Override
     public boolean filter(int grid_x, int grid_y, Occupant occ) {
-        boolean legal = template.isPlacingLegal(owner, grid_x, grid_y);
+        boolean legal = owner != null ? template.isPlacingLegal(owner, grid_x, grid_y) : template.isPlacingLegal(
+                unit_grid, grid_x, grid_y);
         HeightMap map = unit_grid.getHeightMap();
         if (check_island) {
             int curr_island = map.getIslandId(grid_x, grid_y);

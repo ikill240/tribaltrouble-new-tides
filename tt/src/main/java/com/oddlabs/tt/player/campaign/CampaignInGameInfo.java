@@ -8,6 +8,7 @@ import com.oddlabs.tt.gui.HorizButton;
 import com.oddlabs.tt.gui.LabelBox;
 import com.oddlabs.tt.gui.OKButton;
 import com.oddlabs.tt.gui.Skin;
+import com.oddlabs.tt.net.PlayerSlot;
 import com.oddlabs.tt.render.Renderer;
 import com.oddlabs.tt.viewer.InGameInfo;
 import com.oddlabs.tt.viewer.WorldViewer;
@@ -20,6 +21,26 @@ final class CampaignInGameInfo implements InGameInfo {
 
     public CampaignInGameInfo(Campaign campaign) {
         this.campaign = campaign;
+    }
+
+    // Islands ask for Easy/Normal/Hard AIs (AdvancedAI) for their real opponents and allies, and special scripted
+    // types (AI_NEUTRAL_CAMPAIGN, AI_PASSIVE_CAMPAIGN) for story characters. With an enemy AI chosen for this
+    // campaign, the Easy/Normal/Hard slots get that AI instead; story characters and the campaign difficulty
+    // setting (unit counts, reinforcements) are untouched.
+    @Override
+    public int resolveAIDifficulty(int ai_difficulty) {
+        int enemy_ai = campaign.getState().getEnemyAI();
+        if (enemy_ai <= 0) // and the Adaptive choice, -1: the islands' own tiers, adapting
+            return ai_difficulty;
+        return switch (ai_difficulty) {
+            case PlayerSlot.AI_EASY, PlayerSlot.AI_NORMAL, PlayerSlot.AI_HARD -> enemy_ai;
+            default -> ai_difficulty;
+        };
+    }
+
+    @Override
+    public boolean adaptiveAI() {
+        return campaign.getState().getEnemyAI() == CampaignState.ENEMY_AI_ADAPTIVE;
     }
 
     @Override
@@ -76,5 +97,10 @@ final class CampaignInGameInfo implements InGameInfo {
         viewer.getGUIRoot().pushDelegate(new GameStatsDelegate(viewer, viewer.getGUIRoot().getDelegate().getCamera(),
                 Menu.i18n("game_aborted")));
         campaign.doDefeated();
+    }
+
+    @Override
+    public boolean isCampaign() {
+        return true;
     }
 }

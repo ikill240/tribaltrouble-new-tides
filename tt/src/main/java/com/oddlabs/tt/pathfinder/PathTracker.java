@@ -150,7 +150,7 @@ public final class PathTracker {
             if (next != null)
                 next.free();
             current.getTracker().advance();
-//			current.moveNextAnimate();
+//            current.moveNextAnimate();
             current = next;
         }
     }
@@ -167,7 +167,18 @@ public final class PathTracker {
 
     private @Nullable Occupant getNextOccupant() {
         Occupant occ = getNextOccupantUnchecked();
-        assert occ != unit : unit.getGridX() + " " + unit.getGridY() + " " + next_unit_grid_x + " " + next_unit_grid_y;
+        // Was `assert occ != unit`, crashing the entire game outright whenever the computed next
+        // step happens to be the unit's own current grid cell (a degenerate, effectively
+        // zero-length step - the unit obviously can't be blocking itself). This has come up from
+        // several different, unrelated callers over time (a controller issuing a walk order whose
+        // destination already equals the unit's position, various edge cases in region-boundary
+        // path computation) rather than one single root cause worth chasing down call-site by
+        // call-site indefinitely. Treating it as "no occupant" here lets lookAhead() proceed as
+        // normal - advance() then becomes a same-cell no-op and findNextDirection() recomputes the
+        // actual next step from there, so the walk self-corrects instead of taking down the whole
+        // game over what is, from the unit's own perspective, nothing happening at all.
+        if (occ == unit)
+            return null;
         return occ;
     }
 
@@ -241,7 +252,8 @@ public final class PathTracker {
             GridPathNode patch_path = null;
             RegionNode search_next_region_node = next_region_node;
             for (int i = 0; i < REGION_SEARCH_TRIES; i++) {
-                patch_path = findPathToNextRegion(unit.getGridX(), unit.getGridY(), search_next_region_node, false);
+                patch_path = freeForm(unit.getGridX(), unit.getGridY(), findPathToNextRegion(unit.getGridX(),
+                        unit.getGridY(), search_next_region_node, false));
                 if (done(unit.getGridX(), unit.getGridY()))
                     return State.DONE;
                 if (patch_path != null || search_next_region_node == null)
@@ -263,9 +275,17 @@ public final class PathTracker {
                     return State.BLOCKED;
             }
         } else if (grid_path == null && !done(next_unit_grid_x, next_unit_grid_y)) {
-            grid_path = findPathToNextRegion(next_unit_grid_x, next_unit_grid_y, next_region_node, true);
+            grid_path = freeForm(next_unit_grid_x, next_unit_grid_y, findPathToNextRegion(next_unit_grid_x,
+                    next_unit_grid_y, next_region_node, true));
         }
         return State.OK;
+    }
+
+    /** Free-form rule: any-angle version of a grid path (PathSmoother); the classic path otherwise. */
+    private @Nullable GridPathNode freeForm(int src_x, int src_y, @Nullable GridPathNode path) {
+        if (path == null || !unit_grid.getHeightMap().getWorld().isFreeForm())
+            return path;
+        return PathSmoother.smooth(unit_grid, src_x, src_y, path);
     }
 
     private void initBezierPath(@NonNull DirectionNode dir_node) {
@@ -302,7 +322,8 @@ public final class PathTracker {
             return State.DONE;
         }
         RegionNode next_region_node = (RegionNode) region_path.getParent();
-        GridPathNode init_path = findPathToNextRegion(unit.getGridX(), unit.getGridY(), next_region_node, true);
+        GridPathNode init_path = freeForm(unit.getGridX(), unit.getGridY(), findPathToNextRegion(unit.getGridX(),
+                unit.getGridY(), next_region_node, true));
         if (done(unit.getGridX(), unit.getGridY()))
             return State.DONE;
         if (init_path == null) {

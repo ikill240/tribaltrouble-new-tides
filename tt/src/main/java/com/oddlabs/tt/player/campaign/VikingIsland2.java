@@ -45,7 +45,7 @@ public final class VikingIsland2 extends Island {
                 true,
                 PlayerSlot.AI_NONE);
         game_network.getClient().setUnitInfo(0,
-                new UnitInfo(false, false, 0, true,
+                new UnitInfo(false, false, 0, 0, true,
                         getCampaign().getState().getNumPeons(),
                         getCampaign().getState().getNumRockWarriors(),
                         getCampaign().getState().getNumIronWarriors(),
@@ -62,12 +62,16 @@ public final class VikingIsland2 extends Island {
             case CampaignState.DIFFICULTY_HARD -> 30;
             default -> throw new IllegalArgumentException();
         };
-        game_network.getClient().setUnitInfo(2, new UnitInfo(true, true, 0, false, 0, 0, 0, ai_units));
+        game_network.getClient().setUnitInfo(2, new UnitInfo(true, true, 0, 0, false, 0, 0, 0, ai_units));
         game_network.getClient().getServerInterface().startServer();
     }
 
     @Override
     protected void start() {
+        // Campaign progression gate: Convert unavailable to Vikings until island 8; Chiefs
+        // Courage unavailable until island 6. Same enable/disable pattern as enableChieftains().
+        getViewer().getLocalPlayer().enableMagic(RacesResources.INDEX_MAGIC_CONVERT, false);
+        getViewer().getLocalPlayer().enableChiefsCourage(false);
         Runnable runnable;
         final Player local_player = getViewer().getLocalPlayer();
         final Player enemy = getViewer().getWorld().getPlayers()[1];

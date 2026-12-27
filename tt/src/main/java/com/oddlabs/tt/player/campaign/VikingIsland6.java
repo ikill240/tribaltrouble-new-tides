@@ -45,18 +45,18 @@ public final class VikingIsland6 extends Island {
                 true,
                 PlayerSlot.AI_NONE);
         game_network.getClient().setUnitInfo(0,
-                new UnitInfo(false, false, 0, true,
+                new UnitInfo(false, false, 0, 0, true,
                         getCampaign().getState().getNumPeons(),
                         getCampaign().getState().getNumRockWarriors(),
                         getCampaign().getState().getNumIronWarriors(),
-                        getCampaign().getState().getNumRubberWarriors()));
+                        getCampaign().getState().getNumRubberWarriors()));//
         game_network.getClient().getServerInterface().setPlayerSlot(1,
                 PlayerSlot.AI,
                 RacesResources.RACE_VIKINGS,
                 0,
                 true,
                 PlayerSlot.AI_NEUTRAL_CAMPAIGN);
-        game_network.getClient().setUnitInfo(1, new UnitInfo(false, false, 0, false, 0, 0, 0, 0));
+        game_network.getClient().setUnitInfo(1, new UnitInfo(false, false, 0, 0, false, 0, 0, 0, 0));//
         int ai_peons = switch (getCampaign().getState().getDifficulty()) {
             case CampaignState.DIFFICULTY_EASY -> 1;
             case CampaignState.DIFFICULTY_NORMAL -> 3;
@@ -69,12 +69,15 @@ public final class VikingIsland6 extends Island {
                 1,
                 true,
                 PlayerSlot.AI_HARD);
-        game_network.getClient().setUnitInfo(2, new UnitInfo(true, true, 0, true, ai_peons, 0, 0, 0));
+        game_network.getClient().setUnitInfo(2, new UnitInfo(true, true, 0, 0, true, ai_peons, 0, 0, 0));//
         game_network.getClient().getServerInterface().startServer();
     }
 
     @Override
     protected void start() {
+        // Campaign progression gate: Convert unavailable to Vikings until island 8.
+        // Chiefs Courage already unlocked by this island (unlocks at island 6).
+        getViewer().getLocalPlayer().enableMagic(RacesResources.INDEX_MAGIC_CONVERT, false);
         Runnable runnable;
         final Player local_player = getViewer().getLocalPlayer();
         final Player stranded = getViewer().getWorld().getPlayers()[1];

@@ -45,18 +45,18 @@ public final class VikingIsland12 extends Island {
                 true,
                 PlayerSlot.AI_NONE);
         game_network.getClient().setUnitInfo(0,
-                new UnitInfo(false, false, 0, true,
+                new UnitInfo(false, false, 0, 0, true,
                         getCampaign().getState().getNumPeons(),
                         getCampaign().getState().getNumRockWarriors(),
                         getCampaign().getState().getNumIronWarriors(),
-                        getCampaign().getState().getNumRubberWarriors()));
+                        getCampaign().getState().getNumRubberWarriors()));//
         game_network.getClient().getServerInterface().setPlayerSlot(1,
                 PlayerSlot.AI,
                 RacesResources.RACE_VIKINGS,
                 0,
                 true,
                 PlayerSlot.AI_NEUTRAL_CAMPAIGN);
-        game_network.getClient().setUnitInfo(1, new UnitInfo(false, false, 0, false, 0, 0, 0, 0));
+        game_network.getClient().setUnitInfo(1, new UnitInfo(false, false, 0, 0, false, 0, 0, 0, 0));//
         int ai_peons = switch (getCampaign().getState().getDifficulty()) {
             case CampaignState.DIFFICULTY_EASY -> 10;
             case CampaignState.DIFFICULTY_NORMAL -> 20;
@@ -69,7 +69,7 @@ public final class VikingIsland12 extends Island {
                 1,
                 true,
                 PlayerSlot.AI_HARD);
-        game_network.getClient().setUnitInfo(2, new UnitInfo(true, true, 0, true, ai_peons, 0, 0, 0));
+        game_network.getClient().setUnitInfo(2, new UnitInfo(true, true, 0, 0, true, ai_peons, 0, 0, 0));//
         game_network.getClient().getServerInterface().startServer();
     }
 

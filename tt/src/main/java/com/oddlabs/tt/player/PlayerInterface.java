@@ -12,7 +12,7 @@ import org.jspecify.annotations.NonNull;
 public interface PlayerInterface {
     void deployUnits(@NonNull Building building, @NonNull DeployType type, int num_units);
 
-    /*	void deployPeons(Building building, int num_units);
+    /*    void deployPeons(Building building, int num_units);
         void deployRockWarriors(Building building, int num_units);
         void deployIronWarriors(Building building, int num_units);
         void deployRubberWarriors(Building building, int num_units);*/
@@ -28,11 +28,26 @@ public interface PlayerInterface {
 
     void exitTower(@NonNull Building building);
 
+    /**
+     * "Stand Ground" for every attack-capable unit in the given selection - see
+     * Unit.standGround() for exactly what this does and why it's not a new Controller.
+     */
+    void standGround(@NonNull Selectable<?> @NonNull [] units);
+
     void trainChieftain(@NonNull Building building, boolean start);
 
-    void deployChieftainFromShip(@NonNull Building building);
+    void placeBuilding(Selectable<?> @NonNull [] selection, int template_id, int placing_grid_x, int placing_grid_y,
+            boolean queue); // queue=true appends to the builder's order queue (shift-click repeat placement) instead of immediately taking over, so buildings get worked on in the order they were clicked instead of each click abandoning the previous site
 
-    void placeBuilding(Selectable<?> @NonNull [] selection, int template_id, int placing_grid_x, int placing_grid_y);
+    /**
+     * Free-form rule: as placeBuilding, with the building put down offset_x/offset_y centimetres off its cell's centre.
+     */
+    void placeBuildingFree(Selectable<?> @NonNull [] selection, int template_id, int placing_grid_x, int placing_grid_y,
+            int offset_x, int offset_y, boolean queue);
+
+    void setFormation(Selectable<?> @NonNull [] selection, @NonNull Formation formation);
+
+    void deployChieftainFromShip(@NonNull Building building);
 
     void setRallyPoint(@NonNull Building building, @NonNull Target target);
 
@@ -46,6 +61,13 @@ public interface PlayerInterface {
     void setSailingTarget(Selectable<?> @NonNull [] selection, int grid_x, int grid_y);
 
     void setLandscapeTarget(Selectable<?> @NonNull [] selection, int grid_x, int grid_y, @NonNull Action action,
+            boolean aggressive);
+
+    /** Appends an order to each selected unit's queue instead of replacing the current one. */
+    void queueTarget(Selectable<?> @NonNull [] selection, @NonNull Target target, @NonNull Action action,
+            boolean aggressive);
+
+    void queueLandscapeTarget(Selectable<?> @NonNull [] selection, int grid_x, int grid_y, @NonNull Action action,
             boolean aggressive);
 
     void recallGatherers(@NonNull Building building, @NonNull Class<? extends Supply> supply_type, int amount);

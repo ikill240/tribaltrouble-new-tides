@@ -56,6 +56,11 @@ public final class ClientInfo implements GameServerInterface, ConnectionInterfac
     }
 
     @Override
+    public void setPlayerNames(String chief_name, String tribe_name) {
+        server.setPlayerNames(player_slot, chief_name, tribe_name);
+    }
+
+    @Override
     public void startServer() {
         server.startServer(player_slot);
     }
@@ -63,5 +68,25 @@ public final class ClientInfo implements GameServerInterface, ConnectionInterfac
     @Override
     public void chat(String chat) {
         server.chat(player_slot, chat);
+    }
+
+    @Override
+    public void requestCustomMap() {
+        server.requestCustomMap(player_slot);
+    }
+
+    @Override
+    public void customMapReady() {
+        server.customMapReady(player_slot);
+    }
+
+    @Override
+    public void customMapChunkReceived() {
+        server.customMapChunkReceived(player_slot);
+    }
+
+    @Override
+    public void reportBuild(String fingerprint) {
+        server.reportBuild(player_slot, fingerprint);
     }
 }

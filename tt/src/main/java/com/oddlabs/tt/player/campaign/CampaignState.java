@@ -16,13 +16,15 @@ public final class CampaignState implements Serializable {
     public static final int DIFFICULTY_NORMAL = 0; //Serializable defaults to 0
     public static final int DIFFICULTY_HARD = 2;
 
+    /** The enemy AI choice for the islands' own Easy/Normal/Hard AIs, adapting to the player. */
+    public static final int ENEMY_AI_ADAPTIVE = -1;
     public static final int ISLAND_AVAILABLE = 1;
     public static final int ISLAND_UNAVAILABLE = 2;
     public static final int ISLAND_COMPLETED = 3;
     public static final int ISLAND_SEMI_AVAILABLE = 4;
     public static final int ISLAND_HIDDEN = 5;
 
-    private final int @NonNull [] island_states;
+    private int @NonNull [] island_states; // not final, see restartIslands()
 
     private int prev_island;
     private int current_island = -1;
@@ -38,6 +40,10 @@ public final class CampaignState implements Serializable {
     private long date;
     private int race;
     private int difficulty;
+    // Which AI plays the campaign's computer opponents and allies: 0 = Standard (the original AdvancedAI tiers the
+    // islands ask for), otherwise a PlayerSlot.AI_* constant (Expert/Ultra/Fable/Gauntlet). Saves made before
+    // this field existed load it as 0, so existing campaigns play exactly as before.
+    private int enemy_ai;
 
     public CampaignState(int @NonNull [] initial_states) {
         island_states = new int[initial_states.length];
@@ -53,9 +59,9 @@ public final class CampaignState implements Serializable {
     }
 
     public int getIslandState(int index) {
-        /*		for (int i = 0; i < island_states.length; i++)
-        			island_states[i] = ISLAND_AVAILABLE;
-        		island_states[0] = ISLAND_COMPLETED;*/
+        /*        for (int i = 0; i < island_states.length; i++)
+                    island_states[i] = ISLAND_AVAILABLE;
+                island_states[0] = ISLAND_COMPLETED;*/
         return island_states[index];
     }
 
@@ -163,4 +169,13 @@ public final class CampaignState implements Serializable {
     public int getDifficulty() {
         return difficulty;
     }
+
+    public int getEnemyAI() {
+        return enemy_ai;
+    }
+
+    public void setEnemyAI(int enemy_ai) {
+        this.enemy_ai = enemy_ai;
+    }
+
 }

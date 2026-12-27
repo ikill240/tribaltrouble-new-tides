@@ -15,10 +15,12 @@ import com.oddlabs.tt.event.LocalEventQueue;
 import com.oddlabs.tt.global.Globals;
 import com.oddlabs.tt.model.RacesResources;
 import com.oddlabs.tt.player.PlayerInfo;
+import com.oddlabs.tt.resource.TransferableMap;
 import com.oddlabs.tt.resource.WorldGenerator;
 import com.oddlabs.tt.util.Utils;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
+import com.oddlabs.tt.landscape.WorldParameters; // host's game settings reach the joiners
 
 import java.io.IOException;
 import java.net.InetAddress;
@@ -44,6 +46,7 @@ public final class Server implements ConnectionListenerInterface {
     private final String[] ai_names;
     private final WorldGenerator generator;
     private final Game game;
+    private @Nullable WorldParameters world_params; // host's game settings reach the joiners
     private final @NonNull AbstractConnectionListener local_listener;
     private final Map<AbstractConnection, ClientConnection> connection_to_client = new LinkedHashMap<>();
     private final @NonNull Random random;
@@ -132,6 +135,11 @@ public final class Server implements ConnectionListenerInterface {
         unregister();
     }
 
+    /** The host's game settings, sent to every client that connects (see GameClientInterface.setWorldParameters). */
+    public void setWorldParameters(@Nullable WorldParameters world_params) { // host's game settings reach the joiners
+        this.world_params = world_params; // host's game settings reach the joiners
+    } // host's game settings reach the joiners
+
     public void close() {
         unregisterGame();
         closeConnections();
@@ -151,6 +159,12 @@ public final class Server implements ConnectionListenerInterface {
     @Override
     public void error(AbstractConnectionListener listener, IOException e) {
         IO.println("Listener failed: " + e);
+        // NetworkSelector's dispatch loop wraps any non-IOException as
+        // `new IOException("Unexpected error", e)`, preserving the real cause - but printing just
+        // e.toString() (as this line always did) never shows that cause, so whatever actually
+        // went wrong (e.g. an exception thrown while generating a custom map) was completely
+        // invisible in the log. printStackTrace() walks the full "Caused by:" chain.
+        e.printStackTrace();
         close();
     }
 
@@ -207,9 +221,25 @@ public final class Server implements ConnectionListenerInterface {
     public void startServer(@NonNull PlayerSlot slot) {
         if (!canControlSlot(slot, 0) || getNumReady() != getNumClients())// || PlayerSlot.getNumTeams(players) < 2)
             return;
+        if (!buildCheckPassed())
+            return;
+        if (!allPlayersHaveCustomMap(slot))
+            return;
         state = SYNCHRONIZING;
         unregisterGame();
         broadcastInits();
+    }
+
+    /** A player names their chieftain and tribe (TT2). */
+    public void setPlayerNames(@NonNull PlayerSlot client_slot, String chief_name, String tribe_name) {
+        PlayerSlot player_slot = players[client_slot.getSlot()];
+        PlayerInfo info = player_slot.getInfo();
+        if (info == null || player_slot.getType() != PlayerSlot.HUMAN)
+            return;
+        player_slot.setInfo(new PlayerInfo(info.getTeam(), info.getRaceChoice(), info.getName(), PlayerInfo.clean(
+                chief_name),
+                PlayerInfo.clean(tribe_name)));
+        broadcastPlayers(false);
     }
 
     public void setPlayerSlot(@NonNull PlayerSlot client_slot, int slot, int type, int race, int team, boolean ready,
@@ -219,7 +249,7 @@ public final class Server implements ConnectionListenerInterface {
         if (!canControlSlot(client_slot, slot) || (client_slot.getSlot() == slot && type != PlayerSlot.HUMAN))
             return;
         PlayerSlot player_slot = players[slot];
-//		PlayerInfo player_info = players[slot];
+//        PlayerInfo player_info = players[slot];
         ClientConnection player_client = locateClientForSlot(player_slot);
         if (player_client != null && type != PlayerSlot.HUMAN)
             disconnectClient(player_client);
@@ -229,7 +259,9 @@ public final class Server implements ConnectionListenerInterface {
         } else {
             name = player_slot.getInfo().getName();
         }
-        PlayerInfo player_info = new PlayerInfo(team, race, name);
+        PlayerInfo old = player_slot.getInfo(); // a human keeps the names they chose
+        PlayerInfo player_info = type == PlayerSlot.HUMAN && old != null ? new PlayerInfo(team, race, name,
+                old.getChiefName(), old.getTribeName()) : new PlayerInfo(team, race, name);
         boolean reset_ready = player_slot.getInfo() == null || type != player_slot.getType()
                 || ai_difficulty != player_slot.getAIDifficulty() || !player_info.equals(player_slot.getInfo());
         player_slot.setType(type);
@@ -339,8 +371,173 @@ public final class Server implements ConnectionListenerInterface {
         AbstractConnection conn = connection_listener.acceptConnection(client);
         ClientConnection client_conn = new ClientConnection(conn, client);
         connection_to_client.put(conn, client_conn);
+        if (world_params != null) // host's game settings reach the joiners
+            client_conn.getClientInterface().setWorldParameters(world_params); // host's game settings reach the joiners
         client_conn.getClientInterface().setWorldGeneratorAndPlayerSlot(game, generator, available_slot,
                 players.length);
         broadcastPlayers(true);
+    }
+
+    // ---------------- custom map transfer ----------------
+    // Every player needs the host's custom map file to build the same world. Players who don't have it get it from
+    // the host through the lobby connection: the host compresses the file once, then sends it in pieces of
+    // CUSTOM_MAP_CHUNK_BYTES, keeping at most CUSTOM_MAP_WINDOW pieces unacknowledged - the player confirms each
+    // piece (customMapChunkReceived) before another is sent. Each piece stays well under the 32KB per-message limit
+    // and the in-flight total under the 64KB connection buffer, so normal lobby messages keep flowing. Acknowledgement
+    // pacing (not writeBufferDrained) because internet lobbies run through the matchmaking tunnel, whose connection
+    // reports "drained" immediately from inside the send call - pacing on that would send the whole map at once.
+    // The host can't start the game until every player has reported an identical copy.
+    // Was 28KB. Internet lobbies are relayed by the matchmaking server, which re-packs every relayed message into a
+    // buffer that starts at 16382 bytes and (before the DefaultARMIArgumentWriter fix) didn't grow for relayed
+    // messages - a 28KB piece overflowed it and the relay dropped the host's connection. 12KB plus the relay's
+    // wrapping stays well under 16382, so this works even on a relay server that doesn't have that fix.
+    private static final int CUSTOM_MAP_CHUNK_BYTES = 12 * 1024;
+    private static final int CUSTOM_MAP_WINDOW = 2;
+    private byte @Nullable [] custom_map_data; // compressed map, built on the first request
+
+    void requestCustomMap(@NonNull PlayerSlot player_slot) {
+        ClientConnection client = locateClientForSlot(player_slot);
+        if (state != NEGOTIATING || client == null || client.has_custom_map || client.custom_map_offset >= 0
+                || TransferableMap.of(generator) == null)
+            return;
+        TransferableMap map = TransferableMap.of(generator);
+        if (custom_map_data == null) {
+            try {
+                custom_map_data = map.readCompressed();
+            } catch (IOException | RuntimeException e) {
+                IO.println("Couldn't read the custom map to send it: " + e);
+                client.getClientInterface().receiveCustomMapChunk(-1, new byte[0]);
+                return;
+            }
+        }
+        client.custom_map_offset = 0;
+        client.custom_map_in_flight = 0;
+        fillCustomMapWindow(client);
+    }
+
+    void customMapChunkReceived(@NonNull PlayerSlot player_slot) {
+        ClientConnection client = locateClientForSlot(player_slot);
+        if (state != NEGOTIATING || client == null || client.custom_map_offset < 0)
+            return;
+        client.custom_map_in_flight = Math.max(0, client.custom_map_in_flight - 1);
+        fillCustomMapWindow(client);
+    }
+
+    private void fillCustomMapWindow(@NonNull ClientConnection client) {
+        byte[] data = custom_map_data;
+        while (data != null && client.custom_map_in_flight < CUSTOM_MAP_WINDOW
+                && client.custom_map_offset < data.length)
+            sendNextCustomMapChunk(client);
+    }
+
+    private void sendNextCustomMapChunk(@NonNull ClientConnection client) {
+        byte[] data = custom_map_data;
+        if (data == null || client.custom_map_offset >= data.length)
+            return; // finished (or nothing to send)
+        int end = Math.min(client.custom_map_offset + CUSTOM_MAP_CHUNK_BYTES, data.length);
+        byte[] chunk = Arrays.copyOfRange(data, client.custom_map_offset, end);
+        client.custom_map_offset = end;
+        client.custom_map_in_flight++;
+        client.getClientInterface().receiveCustomMapChunk(data.length, chunk);
+    }
+
+    void customMapReady(@NonNull PlayerSlot player_slot) {
+        ClientConnection client = locateClientForSlot(player_slot);
+        if (client != null) {
+            client.has_custom_map = true;
+            client.custom_map_offset = -1;
+        }
+    }
+
+    // True unless this is a custom map game and a player (other than the host, who has the file) is missing it.
+    // If so, the host is told who is still downloading.
+    private boolean allPlayersHaveCustomMap(@NonNull PlayerSlot host_slot) {
+        if (TransferableMap.of(generator) == null)
+            return true;
+        StringBuilder waiting = new StringBuilder();
+        Iterator<ClientConnection> it = getClientIterator();
+        while (it.hasNext()) {
+            ClientConnection client = it.next();
+            PlayerSlot slot = client.getClient().getPlayerSlot();
+            if (slot == host_slot || client.has_custom_map)
+                continue;
+            if (waiting.length() > 0)
+                waiting.append(", ");
+            waiting.append(slot.getInfo() != null ? slot.getInfo().getName() : "a player");
+        }
+        if (waiting.isEmpty())
+            return true;
+        ClientConnection host = locateClientForSlot(host_slot);
+        if (host != null)
+            host.getClientInterface().customMapNotice("Can't start yet - still sending the map to: " + waiting);
+        return false;
+    }
+
+    // ---------------- build check ----------------
+    // Multiplayer is lockstep: every player's computer simulates the whole match, so different builds go out of sync
+    // (checksum mismatch) seconds into the game. Each joining player reports its BuildFingerprint; a different one is
+    // announced to that player and the host right away, and the host's first Start with a mismatch is held back with a
+    // warning - pressing Start again plays anyway (the fingerprint can differ harmlessly, e.g. a slightly different
+    // JDK compiled the same source).
+    private static final String BUILD_CHECK_LABEL = "Build check";
+    private boolean build_start_warned;
+
+    void reportBuild(@NonNull PlayerSlot player_slot, @Nullable String fingerprint) {
+        ClientConnection client = locateClientForSlot(player_slot);
+        if (state != NEGOTIATING || client == null || fingerprint == null)
+            return;
+        client.build_fingerprint = fingerprint.length() > 128 ? fingerprint.substring(0, 128) : fingerprint;
+        String mine = BuildFingerprint.get();
+        if (player_slot.getSlot() == 0 || BuildFingerprint.matches(mine, client.build_fingerprint))
+            return; // the host itself, or a matching build
+        build_start_warned = false; // a new mismatch gets its own warning at Start
+        String theirs = BuildFingerprint.shortForm(client.build_fingerprint);
+        String host = BuildFingerprint.shortForm(mine);
+        client.getClientInterface().lobbyNotice(BUILD_CHECK_LABEL,
+                "Your game build (" + theirs + ") is different from the host's (" + host + "). The match will almost certainly go out of sync -" + " use the exact same copy of the game as the host.");
+        ClientConnection host_client = hostClient();
+        if (host_client != null)
+            host_client.getClientInterface().lobbyNotice(BUILD_CHECK_LABEL, playerName(
+                    player_slot) + "'s game build (" + theirs + ") is different from yours (" + host + "). The match will almost certainly go out of sync.");
+    }
+
+    // False (and a warning to the host) the first time Start is pressed while a player's build differs or wasn't reported.
+    private boolean buildCheckPassed() {
+        String mine = BuildFingerprint.get();
+        StringBuilder mismatched = new StringBuilder();
+        Iterator<ClientConnection> it = getClientIterator();
+        while (it.hasNext()) {
+            ClientConnection client = it.next();
+            PlayerSlot slot = client.getClient().getPlayerSlot();
+            if (slot.getSlot() == 0 || (client.build_fingerprint != null
+                    && BuildFingerprint.matches(mine, client.build_fingerprint)))
+                continue;
+            if (!mismatched.isEmpty())
+                mismatched.append(", ");
+            mismatched.append(playerName(slot)).append(
+                    client.build_fingerprint == null ? " (didn't report a build - probably an older version)" : "");
+        }
+        if (mismatched.isEmpty() || build_start_warned)
+            return true;
+        build_start_warned = true;
+        ClientConnection host_client = hostClient();
+        if (host_client != null)
+            host_client.getClientInterface().lobbyNotice(BUILD_CHECK_LABEL,
+                    "Not started: these players are on a" + " different game build: " + mismatched + ". The match will likely go out of sync. Press Start" + " again to play anyway.");
+        return false;
+    }
+
+    private @Nullable ClientConnection hostClient() {
+        Iterator<ClientConnection> it = getClientIterator();
+        while (it.hasNext()) {
+            ClientConnection client = it.next();
+            if (client.getClient().getPlayerSlot().getSlot() == 0)
+                return client;
+        }
+        return null;
+    }
+
+    private static @NonNull String playerName(@NonNull PlayerSlot slot) {
+        return slot.getInfo() != null ? slot.getInfo().getName() : "A player";
     }
 }

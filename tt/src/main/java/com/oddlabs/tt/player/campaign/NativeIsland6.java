@@ -44,18 +44,18 @@ public final class NativeIsland6 extends Island {
                 true,
                 PlayerSlot.AI_NONE);
         game_network.getClient().setUnitInfo(0,
-                new UnitInfo(false, false, 0, true,
+                new UnitInfo(false, false, 0, 0, true,
                         getCampaign().getState().getNumPeons(),
                         getCampaign().getState().getNumRockWarriors(),
                         getCampaign().getState().getNumIronWarriors(),
-                        getCampaign().getState().getNumRubberWarriors()));
+                        getCampaign().getState().getNumRubberWarriors()));//
         game_network.getClient().getServerInterface().setPlayerSlot(1,
                 PlayerSlot.AI,
                 RacesResources.RACE_NATIVES,
                 0,
                 true,
                 PlayerSlot.AI_HARD);
-        game_network.getClient().setUnitInfo(1, new UnitInfo(true, true, 2, false, 1, 0, 2, 0));
+        game_network.getClient().setUnitInfo(1, new UnitInfo(true, true, 0, 2, false, 1, 0, 2, 0));//
 
         int ai_peons = switch (getCampaign().getState().getDifficulty()) {
             case CampaignState.DIFFICULTY_EASY -> 10;
@@ -69,14 +69,14 @@ public final class NativeIsland6 extends Island {
                 1,
                 true,
                 PlayerSlot.AI_HARD);
-        game_network.getClient().setUnitInfo(2, new UnitInfo(true, false, 1, false, ai_peons, 0, 0, 1));
+        game_network.getClient().setUnitInfo(2, new UnitInfo(true, false, 0, 1, false, ai_peons, 0, 0, 1));//
         game_network.getClient().getServerInterface().setPlayerSlot(3,
                 PlayerSlot.AI,
                 RacesResources.RACE_VIKINGS,
                 1,
                 true,
                 PlayerSlot.AI_HARD);
-        game_network.getClient().setUnitInfo(3, new UnitInfo(true, false, 1, false, ai_peons, 0, 0, 1));
+        game_network.getClient().setUnitInfo(3, new UnitInfo(true, false, 0, 1, false, ai_peons, 0, 0, 1));//
         game_network.getClient().getServerInterface().startServer();
     }
 

@@ -44,11 +44,11 @@ public final class VikingIsland11 extends Island {
                 true,
                 PlayerSlot.AI_NONE);
         game_network.getClient().setUnitInfo(0,
-                new UnitInfo(false, false, 0, true,
+                new UnitInfo(false, false, 0, 0, true,
                         getCampaign().getState().getNumPeons(),
                         getCampaign().getState().getNumRockWarriors(),
                         getCampaign().getState().getNumIronWarriors(),
-                        getCampaign().getState().getNumRubberWarriors()));
+                        getCampaign().getState().getNumRubberWarriors()));//
         int ai_peons = switch (getCampaign().getState().getDifficulty()) {
             case CampaignState.DIFFICULTY_EASY -> 10;
             case CampaignState.DIFFICULTY_NORMAL -> 25;
@@ -61,7 +61,7 @@ public final class VikingIsland11 extends Island {
                 1,
                 true,
                 PlayerSlot.AI_HARD);
-        game_network.getClient().setUnitInfo(2, new UnitInfo(true, false, 0, false, ai_peons, 0, 2, 0));
+        game_network.getClient().setUnitInfo(2, new UnitInfo(true, false, 0, 0, false, ai_peons, 0, 2, 0));//
         game_network.getClient().getServerInterface().startServer();
     }
 

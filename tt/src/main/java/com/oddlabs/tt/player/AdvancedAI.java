@@ -1031,7 +1031,7 @@ public final class AdvancedAI extends AI {
         List<? extends Target> target_list = filter.getResult();
         if (!target_list.isEmpty()) {
             Target target = target_list.getFirst();
-            getOwner().placeBuilding(selection, Race.BUILDING_SHIP, target.getGridX(), target.getGridY());
+            getOwner().placeBuilding(selection, Race.BUILDING_SHIP, target.getGridX(), target.getGridY(), false);
             return true;
         } else {
             return false;
@@ -1048,7 +1048,7 @@ public final class AdvancedAI extends AI {
         List<? extends Target> target_list = filter.getResult();
         if (!target_list.isEmpty()) {
             Target target = target_list.getFirst();
-            getOwner().placeBuilding(selection, building_type, target.getGridX(), target.getGridY());
+            getOwner().placeBuilding(selection, building_type, target.getGridX(), target.getGridY(), false);
             return true;
         } else {
             return false;
