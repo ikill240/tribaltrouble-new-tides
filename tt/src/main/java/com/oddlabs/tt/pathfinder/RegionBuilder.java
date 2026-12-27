@@ -20,6 +20,11 @@ public final class RegionBuilder {
 
     private static final Occupant unreachable_obj = new StaticOccupant();
 
+    /** What blocks a cell nobody can walk on (water, cliffs). */
+    public static @NonNull Occupant unreachable() {
+        return unreachable_obj;
+    }
+
     public static void buildRegions(@NonNull UnitGrid unit_grid, float start_x_f, float start_y_f) {
         boolean[][] access_grid = unit_grid.getHeightMap().getAccessGrid();
         int grid_size = access_grid.length;

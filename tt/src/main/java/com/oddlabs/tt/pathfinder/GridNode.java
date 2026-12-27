@@ -33,7 +33,7 @@ final class GridNode extends Node {
         dir_node_grid[2][2] = new DirectionNode(inv_sqrt_2, 1, 1);
     }
 
-    private static DirectionNode lookupDirectionNode(int dx, int dy) {
+    static DirectionNode lookupDirectionNode(int dx, int dy) {
         return dir_node_grid[dx + 1][dy + 1];
     }
 

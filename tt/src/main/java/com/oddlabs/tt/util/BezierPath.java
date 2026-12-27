@@ -36,7 +36,11 @@ public final class BezierPath {
     }
 
     public void computeCurvePoint(float speed) {
-        assert !isDone();
+        // Skip curve computation once the path is already finished, because a long frame stall can push
+        // t past the end of the curve and previously triggered the assertion crash instead of letting the
+        // unit remain at its last valid position.
+        if (isDone())
+            return;
         computeCurvePointFromTime(t, current_point, current_dir);
         t += dt * speed;
     }
@@ -89,7 +93,26 @@ public final class BezierPath {
     }
 
     public void init(float inv_length, float x1, float y1, float x2, float y2) {
-        assert x1 != x2 || y1 != y2 : x1 + " " + y1;
+        if (x1 == x2 && y1 == y2) {
+            // Zero-length movement requests can happen when a unit is already at its home tile or a
+            // redundant home-return command is sent. Treat that as a completed path and leave the unit
+            // standing in place instead of creating a broken Bezier curve.
+            points[PREVIOUS][0] = x1;
+            points[PREVIOUS][1] = y1;
+            points[START][0] = x1;
+            points[START][1] = y1;
+            points[END][0] = x1;
+            points[END][1] = y1;
+            points[NEXT][0] = x1;
+            points[NEXT][1] = y1;
+            current_point[0] = x1;
+            current_point[1] = y1;
+            current_dir[0] = 1f;
+            current_dir[1] = 0f;
+            t = 1f;
+            dt = inv_length;
+            return;
+        }
         float extrapolated_x = x1 + (x1 - x2);
         float extrapolated_y = y1 + (y1 - y2);
         points[PREVIOUS][0] = extrapolated_x;
@@ -105,11 +128,21 @@ public final class BezierPath {
     }
 
     public void nextPoint(float inv_length, float x, float y) {
-        assert x != points[NEXT][0] || y != points[NEXT][1] : x + " " + y;
+        if (x == points[NEXT][0] && y == points[NEXT][1]) {
+            // Ignore redundant end-of-path updates when the next waypoint is already the same point as the
+            // current endpoint; that can happen during repeated home-return or end-path calls and used to
+            // trigger the same BezierPath assertion crash.
+            dt = inv_length;
+            t = t - (float) Math.floor(t);
+            return;
+        }
         cyclePoints();
         points[NEXT][0] = x;
         points[NEXT][1] = y;
-        t -= 1f;
+        // Wrap t back into the [0, 1) range with modulo so a long stall cannot leave the Bezier path
+        // stuck above the finished threshold; the old subtraction-only logic could fail when t >= 2.0.
+        // This preserves the curve progress correctly and prevents the path from crashing later.
+        t = t - (float) Math.floor(t);
         dt = inv_length;
     }
 

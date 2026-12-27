@@ -207,6 +207,53 @@ public final class UnitGrid {
         layers[layer].occupants[grid_y][grid_x] = null;
     }
 
+    // ---- TT2 bridges (BridgeSpan): water cells a finished bridge has opened to walkers
+    private byte @org.jspecify.annotations.Nullable [] @org.jspecify.annotations.Nullable [] bridge_deck;
+
+    private byte @org.jspecify.annotations.Nullable [] @org.jspecify.annotations.Nullable [] span_block;
+
+    /** A bridge span (finished or not) stands over this water: ships cannot pass. */
+    public boolean isSpanBlocked(int grid_x, int grid_y) {
+        return span_block != null && grid_x >= 0 && grid_y >= 0 && grid_x < span_block.length
+                && grid_y < span_block.length
+                && span_block[grid_y][grid_x] != 0;
+    }
+
+    public void setSpanBlocked(int grid_x, int grid_y, boolean blocked) {
+        if (span_block == null) {
+            if (!blocked)
+                return;
+            span_block = new byte[getGridSize()][getGridSize()];
+        }
+        span_block[grid_y][grid_x] = (byte) (blocked ? 1 : 0);
+    }
+
+    /** A finished bridge's deck: walkable ground over water (towers may stand on it). */
+    public boolean isBridgeDeck(int grid_x, int grid_y) {
+        return bridge_deck != null && grid_x >= 0 && grid_y >= 0 && grid_x < bridge_deck.length
+                && grid_y < bridge_deck.length
+                && bridge_deck[grid_y][grid_x] != 0;
+    }
+
+    public void setBridgeDeck(int grid_x, int grid_y, boolean deck) {
+        if (bridge_deck == null) {
+            if (!deck)
+                return;
+            bridge_deck = new byte[getGridSize()][getGridSize()];
+        }
+        bridge_deck[grid_y][grid_x] = (byte) (deck ? 1 : 0);
+    }
+
+    /** Puts an occupant (or none) on a cell regardless of what was there (bridges open and close water cells). */
+    public void forceOccupant(int grid_x, int grid_y, @org.jspecify.annotations.Nullable Occupant occupant, int layer) {
+        layers[layer].occupants[grid_y][grid_x] = occupant;
+    }
+
+    /** Sets a cell's region regardless of what was there (null: none - the cell is water again). */
+    public void forceRegion(int grid_x, int grid_y, @org.jspecify.annotations.Nullable Region r, int layer) {
+        layers[layer].regions[grid_y][grid_x] = r;
+    }
+
     public void debugRenderRegions(float landscape_x, float landscape_y) {
         int RADIUS = 30;
         int center_x = toGridCoordinate(landscape_x);

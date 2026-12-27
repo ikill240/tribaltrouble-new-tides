@@ -7,12 +7,24 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 public final class Region extends Node {
     private final Map<Class<?>, List<?>> object_lists = new HashMap<>();
-    private final List<Region> neighbours = new ArrayList<>();
+    // Was ArrayList<Region>, making link()'s own r1.neighbours.contains(r2) check an O(n) linear
+    // scan - called for every 8-directional neighbor pair across the ENTIRE unit grid (16.7
+    // million cells x 8 = ~134 million calls at SIZE_UNREAL's 4096x4096 unit-grid resolution), so
+    // this cost compounded directly with both map size AND how many neighbors a given region
+    // happened to accumulate (worse on more fragmented/coastal terrain, which large maps produce
+    // more of). LinkedHashSet keeps the same "add, then iterate once, in roughly insertion order"
+    // usage this class already relies on (see the three plain for-each loops below), while making
+    // contains() O(1) instead of O(n) - this was likely a major, if not the primary, contributor
+    // to SIZE_UNREAL generation appearing to hang.
+    private final Set<Region> neighbours = new LinkedHashSet<>();
+    private final java.util.ArrayList<Region> neighbour_list = new java.util.ArrayList<>(); // the same regions in the same order, walked without an iterator by the path search
 
     private int center_x;
     private int center_y;
@@ -30,6 +42,7 @@ public final class Region extends Node {
     public void setPosition(int center_x, int center_y) {
         this.center_x = center_x;
         this.center_y = center_y;
+        graph_version++; // the search's estimates use the centres
     }
 
     @Override
@@ -58,16 +71,63 @@ public final class Region extends Node {
             return;
         r1.addNeighbour(r2);
         r2.addNeighbour(r1);
+        graph_version++; // cached region paths are out of date
+    }
+
+    // ---- region path cache (PathFinder.findPathRegion)
+    private static int graph_version;
+    private static final Region @NonNull [] NO_PATH = new Region[0];
+    private static final int MAX_CACHED_PATHS = 48; // per source region
+    private java.util.@Nullable HashMap<Region, Region[]> path_cache;
+    private int path_cache_version;
+
+    /** The path to dst found earlier (dst, its parent, ... this), NO_PATH if there is none, null if not known. */
+    Region @Nullable [] cachedPath(@NonNull Region dst) {
+        if (path_cache == null || path_cache_version != graph_version)
+            return null;
+        return path_cache.get(dst);
+    }
+
+    void cachePath(@NonNull Region dst, @Nullable Region end) {
+        if (path_cache == null)
+            path_cache = new java.util.HashMap<>();
+        if (path_cache_version != graph_version || path_cache.size() >= MAX_CACHED_PATHS) {
+            path_cache.clear();
+            path_cache_version = graph_version;
+        }
+        if (end == null) {
+            path_cache.put(dst, NO_PATH);
+            return;
+        }
+        int n = 0;
+        for (Node r = end; r != null; r = r.getParent())
+            n++;
+        Region[] chain = new Region[n];
+        int i = 0;
+        for (Node r = end; r != null; r = r.getParent())
+            chain[i++] = (Region) r;
+        path_cache.put(dst, chain);
+    }
+
+    /** The cached path's end, its parent chain set again exactly as the search left it; null for NO_PATH. */
+    static @Nullable Region restorePath(Region @NonNull [] chain) {
+        if (chain.length == 0)
+            return null;
+        for (int i = 0; i < chain.length; i++)
+            chain[i].restoreParent(i + 1 < chain.length ? chain[i + 1] : null);
+        return chain[0];
     }
 
     public <K> @NonNull List<K> getObjects(Class<? super K> key) {
-        @SuppressWarnings("unchecked") List<K> list = (List<K>) object_lists.computeIfAbsent(key,
-                k -> new ArrayList<>());
-        return list;
+        // Asking makes no list: one for every kind of thing in every region was a good part of the game's memory.
+        @SuppressWarnings("unchecked") List<K> list = (List<K>) object_lists.get(key);
+        return list != null ? list : List.of();
     }
 
     public <K> void registerObject(Class<? super K> key, K object) {
-        getObjects(key).add(object);
+        @SuppressWarnings("unchecked") List<K> list = (List<K>) object_lists.computeIfAbsent(key,
+                k -> new ArrayList<>(4));
+        list.add(object);
     }
 
     public <K> void unregisterObject(Class<? super K> key, K object) {
@@ -76,13 +136,26 @@ public final class Region extends Node {
         list.remove(object);
     }
 
+    /** Cuts this region off from every neighbour (a bridge's region when the bridge falls). */
+    public void unlinkAll() {
+        graph_version++;
+        for (Region n : neighbours) {
+            n.neighbours.remove(this);
+            n.neighbour_list.remove(this);
+        }
+        neighbours.clear();
+        neighbour_list.clear();
+    }
+
     private void addNeighbour(Region n) {
-        neighbours.add(n);
+        if (neighbours.add(n))
+            neighbour_list.add(n);
     }
 
     @Override
     public boolean addNeighbours(@NonNull PathFinderAlgorithm finder, UnitGrid unit_grid) {
-        for (Region neighbour : neighbours) {
+        for (int i = 0, n = neighbour_list.size(); i < n; i++) {
+            Region neighbour = neighbour_list.get(i);
             if (!neighbour.isVisited())
                 PathFinder.addToOpenList(finder, neighbour, this, estimateCost(neighbour.getGridX(),
                         neighbour.getGridY()));
