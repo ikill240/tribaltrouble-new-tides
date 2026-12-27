@@ -96,6 +96,7 @@ public final class ModeAndPresetsPanel extends Panel {
             mode_menu.addItem(new PulldownItem<>(i18n("regicide_title"), GameMode.REGICIDE));
             mode_menu.addItem(new PulldownItem<>(i18n("ctf_title"), GameMode.CAPTURE_THE_FLAG));
             mode_menu.addItem(new PulldownItem<>(i18n("rampage_title"), GameMode.MAGIC_RAMPAGE));
+            mode_menu.addItem(new PulldownItem<>(i18n("island_wars_title"), GameMode.ISLAND_WARS));
         }
         PulldownButton<GameMode> mode_button = new PulldownButton<>(gui_root, mode_menu, 0, MODE_PULLDOWN_WIDTH);
         mode_menu.addItemChosenListener((menu, index) -> {

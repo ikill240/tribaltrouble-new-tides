@@ -605,8 +605,66 @@ public final class Player implements PlayerInterface {
     }
 
     public @Nullable AI getAI() {
+        return ai_asleep ? null : ai; // a human in command of a tribe that has a stand-in AI
+    }
+
+    // Island Wars: a raided island's tribe always has an AI ready to defend it. While the islander commands it
+    // himself the AI sleeps; it wakes when he hands over, or when he has given no order for a while and the other
+    // side asks (he has left). Switched only by orders in the lockstep (islandWarsControl), the same tick on every
+    // computer.
+    private boolean ai_asleep;
+    private int last_order_tick = -1;
+
+    /** The stand-in AI, awake or not. */
+    public @Nullable AI getStandbyAI() {
         return ai;
     }
+
+    public boolean isAIAsleep() {
+        return ai_asleep;
+    }
+
+    public void setAIAsleep(boolean asleep) {
+        if (ai == null || asleep == ai_asleep)
+            return;
+        ai_asleep = asleep;
+        if (asleep)
+            ai.sleep();
+        else
+            ai.wake();
+        last_order_tick = world.getTick();
+    }
+
+    private void ordered() {
+        if (ai_asleep)
+            last_order_tick = world.getTick();
+    }
+
+    /** Seconds since the islander last gave an order while in command (for the take-over check). */
+    public float secondsSinceOrder() {
+        return last_order_tick < 0 ? Float.MAX_VALUE : (world.getTick() - last_order_tick) * com.oddlabs.tt.animation.AnimationManager.ANIMATION_SECONDS_PER_TICK;
+    }
+
+    /** What is ordered: 0 I take command, 1 my AI takes over, 100 + slot: the AI takes over that tribe (it left). */
+    @Override
+    public void islandWarsControl(int what) {
+        if (world.getGameMode() != com.oddlabs.matchmaking.GameMode.ISLAND_WARS)
+            return;
+        if (what == 0 || what == 1) {
+            setAIAsleep(what == 0);
+            return;
+        }
+        int slot = what - 100;
+        Player[] players = world.getPlayers();
+        if (slot < 0 || slot >= players.length || players[slot] == this)
+            return;
+        Player other = players[slot];
+        if (other.isAIAsleep() && other.secondsSinceOrder() >= TAKE_OVER_SILENCE)
+            other.setAIAsleep(false);
+    }
+
+    /** An islander who has given no order for this long may be taken over by his AI at the other side's asking. */
+    public static final float TAKE_OVER_SILENCE = 20f;
 
     // The Expert, Ultra and Fable AIs (integrated from the reference project) were written against the
     // reference's command rules: casting a spell clears the chieftain's order stack first, and a group
@@ -853,6 +911,7 @@ public final class Player implements PlayerInterface {
 
     @Override
     public void deployUnits(@NonNull Building building, @NonNull DeployType type, int num_units) {
+        ordered();
         if (num_units > 0 && !locked.isEmpty() && isLocked(com.oddlabs.tt.model.Unlocks.keyFor(type)))
             return; // not learned yet in the campaign
         if (isValid(building))
@@ -995,6 +1054,7 @@ public final class Player implements PlayerInterface {
     @Override
     public void placeBuilding(Selectable<?> @NonNull [] selection, int template_id, int placing_grid_x,
             int placing_grid_y, boolean queue) {
+        ordered();
         if (isLocked(com.oddlabs.tt.model.Unlocks.building(template_id)))
             return;
         if (world.isExtended() && !withinLimits(template_id)) // one ship, 40 buildings (upgradable)
@@ -1056,6 +1116,7 @@ public final class Player implements PlayerInterface {
     @Override
     public void setTarget(Selectable<?> @NonNull [] selection, @NonNull Target target, @NonNull Action action,
             boolean aggressive) {
+        ordered();
         // Unit.setTarget asserts the target is alive. Buildings can be destroyed between the moment
         // the AI picks them and the moment the order is issued (a construction site blown up while
         // builders are walking to it), which crashed the game. Drop the order instead.
@@ -1105,6 +1166,7 @@ public final class Player implements PlayerInterface {
     @Override
     public void setLandscapeTarget(Selectable<?> @NonNull [] selection, int grid_x, int grid_y, @NonNull Action action,
             boolean aggressive) {
+        ordered();
         if (selection.length == 0)
             return;
         int grid_size = world.getUnitGrid().getGridSize();

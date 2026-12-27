@@ -117,6 +117,8 @@ public final class WorldParameters implements Serializable {
     private final boolean weather_events; // natural disasters (New Tides)
     // Extended rules: new units (Champion, Scout) and buildings (Palisade, Shrine). Off by default.
     private final boolean extended;
+    // Island Wars: the game's islands and upgrades, as IslandWarsSetup text ("" when not an Island Wars game).
+    private @NonNull String island_wars; // set again in the lobby for an Island Wars match
     private final boolean ships;
     private final boolean night;
     private final byte precip;
@@ -186,6 +188,7 @@ public final class WorldParameters implements Serializable {
         this.free_form = b.free_form;
         this.weather_events = b.weather_events;
         this.extended = b.extended;
+        this.island_wars = b.island_wars;
         this.ships = b.ships;
         this.night = b.weather.isNight();
         this.precip = (byte) b.weather.getPrecip().ordinal();
@@ -327,6 +330,14 @@ public final class WorldParameters implements Serializable {
         return free_form;
     }
 
+    public @NonNull String getIslandWars() {
+        return island_wars == null ? "" : island_wars;
+    }
+
+    public void setIslandWars(@NonNull String setup) {
+        this.island_wars = setup;
+    }
+
     public boolean isExtended() {
         return extended;
     }
@@ -447,6 +458,7 @@ public final class WorldParameters implements Serializable {
         private boolean free_form = false;
         private boolean weather_events = false;
         private boolean extended = false;
+        private @NonNull String island_wars = "";
         // Defaults match Unit.java's original hardcoded MAX_MAGIC_ENERGY values exactly.
         private float magic1_cost = 40f;
         private float magic2_cost = 70f;
@@ -631,6 +643,11 @@ public final class WorldParameters implements Serializable {
 
         public @NonNull Builder freeForm(boolean v) {
             this.free_form = v;
+            return this;
+        }
+
+        public @NonNull Builder islandWars(@NonNull String v) {
+            this.island_wars = v;
             return this;
         }
 

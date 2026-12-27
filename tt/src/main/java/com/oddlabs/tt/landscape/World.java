@@ -84,6 +84,7 @@ public final class World {
 
     private @org.jspecify.annotations.Nullable Weather events;
     private final boolean extended;
+    private final @NonNull String island_wars;
     private final boolean ships;
     private @NonNull WeatherConditions weather;
     private final @NonNull NotificationListener notification_listener;
@@ -299,6 +300,7 @@ public final class World {
         this.weather_enabled = world_params.isWeather();
         this.terrain_type = terrain;
         this.extended = world_params.isExtended();
+        this.island_wars = world_params.getIslandWars();
         this.ships = world_params.isShipsEnabled();
         this.weather = world_params.getWeather();
         this.notification_listener = notification_listener;
@@ -579,6 +581,11 @@ public final class World {
 
     public boolean isFreeForm() {
         return free_form || isExtended(); // New Tides games have no grid at all - always free-form
+    }
+
+    /** Island Wars: the game's islands and upgrades (IslandWarsSetup text), "" otherwise. */
+    public @NonNull String getIslandWars() {
+        return island_wars;
     }
 
     /** Extended rules: new units (Champion, Scout) and buildings (Palisade, Shrine). */

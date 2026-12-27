@@ -76,6 +76,9 @@ public interface PlayerInterface {
 
     void changePreferredGamespeed(int delta);
 
+    /** Island Wars: who commands a raided island's tribe (see Player.islandWarsControl). */
+    void islandWarsControl(int what);
+
     void viewCamera(float target_x, float target_y, float target_z, float horiz_angle, float vert_angle);
 
     void viewCursor(float x, float y, boolean on_map);

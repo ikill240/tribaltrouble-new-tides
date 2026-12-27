@@ -111,6 +111,7 @@ public final class SelectGameMenu extends Form implements MatchmakingListener, T
 
     public SelectGameMenu(NetworkSelector network, @NonNull GUIRoot gui_root, @NonNull Menu main_menu,
             int panel_index) {
+        com.oddlabs.tt.islandwars.IslandWarsNet.setLobby(this, gui_root, network);
         this.main_menu = main_menu;
         this.gui_root = gui_root;
         this.network = network;
@@ -155,6 +156,14 @@ public final class SelectGameMenu extends Form implements MatchmakingListener, T
         update_list_button.place(game_list_box, BOTTOM_LEFT);
         create_button.place(update_list_button, RIGHT_MID);
         join_button.place(create_button, RIGHT_MID);
+        if (com.oddlabs.tt.global.Edition.new_tides) { // the home islands
+            HorizButton island_wars_button = new HorizButton(com.oddlabs.tt.islandwars.IslandWarsForm.title(),
+                    BUTTON_WIDTH_LONG);
+            game_list_panel.addChild(island_wars_button);
+            island_wars_button.addMouseClickListener((_, _, _, _) -> gui_root.addModalForm(
+                    new com.oddlabs.tt.islandwars.IslandWarsForm(gui_root, this, network)));
+            island_wars_button.place(join_button, RIGHT_MID);
+        }
 
         game_list_panel.compileCanvas();
         panels[PANEL_INDEX_GAME] = game_list_panel;
@@ -365,6 +374,11 @@ public final class SelectGameMenu extends Form implements MatchmakingListener, T
         setPanel(PANEL_INDEX_GAME, game_list_panel);
     }
 
+    /** In a game's lobby (Island Wars: an islander there can't be pulled into a raid). */
+    public boolean isInGameLobby() {
+        return game_panel != null && game_panel.getParent() != null;
+    }
+
     private void leaveGameMenu() {
         if (game_panel != null)
             game_panel.cancel();
@@ -520,6 +534,11 @@ public final class SelectGameMenu extends Form implements MatchmakingListener, T
             chat_panel.connectionLost();
         chat_panel = null;
         setPanel(PANEL_INDEX_CHAT, chat_room_list_panel);
+    }
+
+    /** Island Wars: join a raid on one's island (found by its name in the game list). */
+    public void joinIslandWarsGame(@NonNull GameHost host) {
+        joinGame(host);
     }
 
     public @NonNull Menu getMainMenu() {

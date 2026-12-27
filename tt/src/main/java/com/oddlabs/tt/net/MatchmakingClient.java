@@ -195,6 +195,8 @@ public final class MatchmakingClient implements MatchmakingClientInterface, Conn
 
     @Override
     public void updateList(int type, /*GameHost[]*/Object[] names) {
+        if (type == com.oddlabs.matchmaking.MatchmakingServerInterface.TYPE_GAME) // a raid to join
+            com.oddlabs.tt.islandwars.IslandWarsNet.gamesListed(names);
         MatchmakingListener listener = Network.getMatchmakingListener();
         if (listener != null)
             listener.receivedList(type, names);
@@ -250,6 +252,8 @@ public final class MatchmakingClient implements MatchmakingClientInterface, Conn
 
     @Override
     public void receivePrivateMessage(@NonNull String nick, @NonNull String msg) {
+        if (com.oddlabs.tt.islandwars.IslandWarsNet.privateMessage(nick, msg)) // its own messages, unseen
+            return;
         Network.getChatHub().chat(new ChatMessage(nick, msg, ChatMessage.Type.PRIVATE));
     }
 

@@ -408,6 +408,12 @@ public final class GameMenu extends Panel implements ConfigurationListener, Chat
         setReady(players[local_player_slot].isReady());
         setStartEnable(players);
         updating = false;
+        com.oddlabs.tt.islandwars.IslandWarsNet.lobby(this, game_network, players, local_player_slot);
+    }
+
+    /** Island Wars: ready at once (a raided islander joining). */
+    public void readyUp() {
+        setReady(true);
     }
 
     public @NonNull Game getGame() {
@@ -645,6 +651,7 @@ public final class GameMenu extends Panel implements ConfigurationListener, Chat
                 String err_msg = i18n("min_teams", Integer.toString(MIN_TEAMS));
                 gui_root.addModalForm(new MessageForm(err_msg));
             } else {
+                com.oddlabs.tt.islandwars.IslandWarsNet.beforeStart(game_network); // the tribes' upgrades
                 game_network.getClient().getServerInterface().startServer();
             }
         }

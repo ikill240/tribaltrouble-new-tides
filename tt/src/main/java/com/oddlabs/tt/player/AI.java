@@ -68,7 +68,7 @@ public abstract class AI implements Animated {
     // the AI's helpers, which run on game time (ExtendedAIPlan)
     private final java.util.List<com.oddlabs.tt.animation.Animated> helpers = new java.util.ArrayList<>();
 
-    /** The AI and its helpers stop until {@link #wake()}. */
+    /** Island Wars: the AI stops while the islander commands his tribe himself (Player.setAIAsleep). */
     public final void sleep() {
         // (the Expert, the Fable and the Gauntlet think in game time: put back where it was)
         thinks_in_game_time = owner.getWorld().getAnimationManagerGameTime().isRegistered(this);

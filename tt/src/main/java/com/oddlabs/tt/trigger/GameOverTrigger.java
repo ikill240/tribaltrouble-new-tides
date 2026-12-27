@@ -1,9 +1,11 @@
 package com.oddlabs.tt.trigger;
 
 import com.oddlabs.matchmaking.Game;
+import com.oddlabs.matchmaking.GameMode;
 import com.oddlabs.matchmaking.MatchmakingServerInterface;
 import com.oddlabs.tt.animation.Animated;
 import com.oddlabs.tt.gui.GUIRoot;
+import com.oddlabs.tt.islandwars.IslandWarsSetup;
 import com.oddlabs.tt.net.PeerHub;
 import com.oddlabs.tt.player.AdaptiveAIProfile;
 import com.oddlabs.tt.player.AdvancedAI;
@@ -32,10 +34,24 @@ public final class GameOverTrigger implements Animated {
 
     public GameOverTrigger(@NonNull WorldViewer viewer) {
         this.viewer = viewer;
+        // An Island Wars stay at home is the islander and his island's neutral folk on one team: nobody to beat, so
+        // the check below would call it won on the first frame and end the stay. It ends when the player leaves.
+        if (isHomeStay(viewer)) {
+            teams = new int[MatchmakingServerInterface.MAX_PLAYERS];
+            dead_tribes = new boolean[viewer.getWorld().getPlayers().length];
+            return;
+        }
         viewer.getWorld().getAnimationManagerRealTime().registerAnimation(this);
         teams = new int[MatchmakingServerInterface.MAX_PLAYERS];
         dead_tribes = new boolean[viewer.getWorld().getPlayers().length];
         Arrays.fill(dead_tribes, false);
+    }
+
+    private static boolean isHomeStay(@NonNull WorldViewer viewer) {
+        if (viewer.getWorld().getGameMode() != GameMode.ISLAND_WARS)
+            return false;
+        IslandWarsSetup s = IslandWarsSetup.decode(viewer.getWorld().getIslandWars());
+        return s != null && s.kind == IslandWarsSetup.HOME;
     }
 
     @Override
@@ -175,6 +191,7 @@ public final class GameOverTrigger implements Animated {
 
     private void doGameOver(int team_count) {
         recordAdaptiveAiResult(false);
+        com.oddlabs.tt.islandwars.IslandWarsClient.gameEnded(viewer, false);
         viewer.getPeerHub().leaveGame();
         if (team_count < 2) {
             createDelayTrigger(i18n("you_defeated_game_over"));
@@ -186,6 +203,7 @@ public final class GameOverTrigger implements Animated {
 
     private void doGameWon() {
         recordAdaptiveAiResult(true);
+        com.oddlabs.tt.islandwars.IslandWarsClient.gameEnded(viewer, true);
         viewer.getPeerHub().gameWon();
         createDelayTrigger(i18n("you_victorious"));
         disable();

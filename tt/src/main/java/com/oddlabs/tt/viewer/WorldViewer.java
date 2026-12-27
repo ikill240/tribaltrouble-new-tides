@@ -92,6 +92,7 @@ public final class WorldViewer implements Animated, AutoCloseable, com.oddlabs.t
             @NonNull WorldParameters world_params, @NonNull InGameInfo ingame_info, @NonNull WorldGenerator generator,
             PlayerSlot @NonNull [] player_slots, UnitInfo[] unit_infos, short player_slot, SessionID session_id,
             @NonNull Vector4fc @NonNull [] colors) {
+        open_viewers++;
         this.world_params = world_params;
         this.ingame_info = ingame_info;
         this.network = network;
@@ -312,12 +313,16 @@ public final class WorldViewer implements Animated, AutoCloseable, com.oddlabs.t
 
     @Override
     public void close() {
+        open_viewers = Math.max(0, open_viewers - 1);
         LocalEventQueue.getQueue().getManager().removeAnimation(this);
         peerhub.close();
         ingame_info.close(this);
         Renderer.getRenderer().setCheat(null);
         Globals.draw_hud = true;
     }
+
+    /** How many games are running on this computer (Island Wars: an islander in a game can't join a raid). */
+    public static int open_viewers;
 
     public @NonNull WorldParameters getParameters() {
         return world_params;

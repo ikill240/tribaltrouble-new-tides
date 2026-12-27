@@ -120,6 +120,16 @@ public final class Client implements ARMIEventBroker, GameClientInterface, Conne
             unit_infos[i] = new UnitInfo(false, false, 0, 0, false, peons,
                     rock_warriors, iron_warriors, rubber_warriors);
         }
+        // Island Wars: every tribe starts as its island's upgrades say, in place of the custom settings (the same on
+        // every computer: the setup travels with the world parameters)
+        if (world_params.getGameMode() == com.oddlabs.matchmaking.GameMode.ISLAND_WARS) {
+            com.oddlabs.tt.islandwars.IslandWarsSetup iw = com.oddlabs.tt.islandwars.IslandWarsSetup.decode(
+                    world_params.getIslandWars());
+            if (iw != null)
+                for (int i = 0; i < unit_infos.length; i++)
+                    if (iw.hasSlot(i) && !unit_info_set[i])
+                        unit_infos[i] = iw.unitInfo(i);
+        }
     }
 
     private ConfigurationListener getConfigurationListener() {
@@ -154,6 +164,9 @@ public final class Client implements ARMIEventBroker, GameClientInterface, Conne
 
     @Override
     public void chat(int player_slot, @Nullable String chat) {
+        if (chat != null && player_slot >= 0 && player_slot < player_slots.length
+                && com.oddlabs.tt.islandwars.IslandWarsNet.lobbyChat(player_slot, chat)) // its own messages, unseen
+            return;
         if (chat != null && player_slot >= 0 && player_slot < player_slots.length)
             Network.getChatHub().chat(new ChatMessage(player_slots[player_slot].getInfo().getName(), chat,
                     ChatMessage.Type.GAME_MENU));

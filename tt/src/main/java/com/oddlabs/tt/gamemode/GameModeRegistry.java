@@ -27,6 +27,7 @@ public final class GameModeRegistry {
         REGISTRY.put(GameMode.REGICIDE, new com.oddlabs.tt.gamemode.regicide.RegicideModeRules());
         REGISTRY.put(GameMode.CAPTURE_THE_FLAG, new com.oddlabs.tt.gamemode.ctf.CaptureTheFlagModeRules());
         REGISTRY.put(GameMode.MAGIC_RAMPAGE, new com.oddlabs.tt.gamemode.rampage.MagicRampageModeRules());
+        REGISTRY.put(GameMode.ISLAND_WARS, new com.oddlabs.tt.islandwars.IslandWarsRules());
     }
 
     private GameModeRegistry() {

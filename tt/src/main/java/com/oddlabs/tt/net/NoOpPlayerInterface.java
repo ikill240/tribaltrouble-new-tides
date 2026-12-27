@@ -118,6 +118,10 @@ public final class NoOpPlayerInterface implements PlayerInterface {
     }
 
     @Override
+    public void islandWarsControl(int what) {
+    }
+
+    @Override
     public void viewCamera(float target_x, float target_y, float target_z, float horiz_angle, float vert_angle) {
     }
 

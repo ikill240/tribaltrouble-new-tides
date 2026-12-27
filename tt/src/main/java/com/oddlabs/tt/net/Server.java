@@ -135,6 +135,17 @@ public final class Server implements ConnectionListenerInterface {
         unregister();
     }
 
+    /**
+     * Island Wars: the settings changed in the lobby (the tribes' upgrades are known once they have joined) - kept, and
+     * sent again to everyone already there, before the game is started.
+     */
+    public void updateWorldParameters(@NonNull WorldParameters params) {
+        this.world_params = params;
+        Iterator<ClientConnection> it = getClientIterator();
+        while (it.hasNext())
+            it.next().getClientInterface().setWorldParameters(params);
+    }
+
     /** The host's game settings, sent to every client that connects (see GameClientInterface.setWorldParameters). */
     public void setWorldParameters(@Nullable WorldParameters world_params) { // host's game settings reach the joiners
         this.world_params = world_params; // host's game settings reach the joiners
