@@ -25,7 +25,7 @@ public final class PlayerSlot implements Serializable {
     public static final int AI_GAUNTLET = 12;
 
     /** The AI difficulties offered in lobby menus, in the order the menus list them. */
-    private static final int[] MENU_DIFFICULTIES = {AI_EASY, AI_NORMAL, AI_HARD};
+    private static final int[] MENU_DIFFICULTIES = {AI_EASY, AI_NORMAL, AI_HARD, AI_EXPERT};
 
     /** The AI difficulty at a position (from 0) among the AI entries of a lobby menu. */
     public static int difficultyOfMenuEntry(int entry) {

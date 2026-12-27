@@ -65,7 +65,7 @@ public abstract class AI implements Animated {
     private int init_contact_y = -1;
     private float sleep_time;
 
-    // the AI's helpers, which run on game time (ExtendedAIPlan)
+    // the AI's helpers, which run on game time (ExtendedAIPlan, ExtendedTactics)
     private final java.util.List<com.oddlabs.tt.animation.Animated> helpers = new java.util.ArrayList<>();
 
     /** Island Wars: the AI stops while the islander commands his tribe himself (Player.setAIAsleep). */
@@ -210,6 +210,8 @@ public abstract class AI implements Animated {
         reset();
         if (owner.getWorld().isExtended() && !making_brain) // gold, crystal, herbs, coal, tiers, race hall and units
             helpers.add(new ExtendedAIPlan(owner)); // kept, to put to sleep
+        if (owner.getWorld().isExtended() && !making_brain && this instanceof com.oddlabs.tt.player.ai.ExpertAI) // patrols, towers, flanking, raids
+            helpers.add(new ExtendedTactics(owner, this, false));
 
         if (unit_info != null) {
             int grid_start_x = UnitGrid.toGridCoordinate(owner.getStartX());

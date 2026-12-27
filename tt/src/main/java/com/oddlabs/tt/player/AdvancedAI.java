@@ -2210,20 +2210,24 @@ public final class AdvancedAI extends AI {
     private float match_elapsed_seconds = 0f;
 
     // ---- Adaptive: how the tribe is doing against its strongest enemy, judged every few seconds, moves it a tier up
-    // or down. Tiers 0-3 are this AI's own play at Easy, Normal, Hard and Insane, so an adaptive AI started at Easy can climb as far as
-    // it is pushed. The higher the difficulty it started at, the sooner it judges and the less it takes to move it: it
+    // or down. Tiers 0-3 are this AI's own play at Easy, Normal, Hard and Insane; above them the tribe is handed to the
+    // Expert's play (4), so an adaptive AI started at Easy can climb as far as it is
+    // pushed. The higher the difficulty it started at, the sooner it judges and the less it takes to move it: it
     // learns faster.
+    public static final int TIER_EXPERT = 4;
     private static final float[] ADAPT_INTERVAL = {24f, 18f, 12f, 8f}; // seconds between judgements, by start
     private static final float[] ADAPT_UP = {1.45f, 1.35f, 1.25f, 1.15f}; // enemy / own power that moves it up
     private static final float ADAPT_DOWN = 1.6f; // and own / enemy power, times that, that moves it down
+    private static final float ADAPT_DOWN_BRAIN = 2.2f; // (from the Expert's play: a change of plan costs)
     private static final float[] ADAPT_DWELL = {150f, 120f, 90f, 60f}; // seconds at a tier before it may go down
     private static final int[] ADAPT_CONFIRM = {2, 2, 1, 1}; // judgements in a row behind before it moves up
     private int behind_count;
     private int tier;
     private int top_tier;
     private float tier_time;
+    private @Nullable AI expert_brain;
 
-    /** The tier the tribe is played at now (0-3, the DIFFICULTY_ constants). */
+    /** The tier the tribe is played at now (0-3 this AI at a difficulty, 4 the Expert's play). */
     public int getTier() {
         return tier;
     }
@@ -2238,9 +2242,9 @@ public final class AdvancedAI extends AI {
         return start_difficulty;
     }
 
-    /** Starts the game at a tier (headless). */
+    /** Starts the game at a tier (headless: the tiers above Insane played from the first minute). */
     public void startAtTier(int n) {
-        setTier(Math.clamp(n, DIFFICULTY_EASY, DIFFICULTY_INSANE));
+        setTier(Math.clamp(n, DIFFICULTY_EASY, TIER_EXPERT));
     }
 
     /** Where it went this game, for the headless runs ("tier@minute ..."; not part of the game state). */
@@ -2255,10 +2259,31 @@ public final class AdvancedAI extends AI {
         tier = n;
         tier_time = 0f;
         top_tier = Math.max(top_tier, n);
-        difficulty = n;
+        if (n <= DIFFICULTY_INSANE) {
+            difficulty = n;
+            relayTo(null, match_elapsed_seconds);
+        } else {
+            if (expert_brain == null)
+                expert_brain = makeBrain(() -> new com.oddlabs.tt.player.ai.ExpertAI(getOwner(), null));
+            relayTo(expert_brain, match_elapsed_seconds);
+        }
+        // the field craft (patrols, towers, flanking, raids) goes with the Expert's play
+        var manager = getOwner().getWorld().getAnimationManagerGameTime();
+        if (n > DIFFICULTY_INSANE && getOwner().getWorld().isExtended()) {
+            if (tactics == null) {
+                tactics = new ExtendedTactics(getOwner(), relay(), false);
+                tactics.lateStart(match_elapsed_seconds);
+            } else {
+                manager.registerAnimation(tactics);
+            }
+        } else if (tactics != null) {
+            manager.removeAnimation(tactics);
+        }
     }
 
-    private void nodeAdaptiveDifficulty(float t) {
+    private @Nullable ExtendedTactics tactics;
+
+    private void nodeAdaptiveDifficulty(float t) { // tiers above Insane
         if (!adaptive)
             return;
         time_since_adaptive_check += t;
@@ -2273,16 +2298,17 @@ public final class AdvancedAI extends AI {
             return; // too early in the match to judge anything yet
         float up = ADAPT_UP[sd];
         behind_count = enemy > own * up ? behind_count + 1 : 0;
-        if (behind_count >= ADAPT_CONFIRM[sd] && tier < DIFFICULTY_INSANE) {
+        if (behind_count >= ADAPT_CONFIRM[sd] && tier < TIER_EXPERT) {
             // getting crushed - toughen up to keep up (two tiers at once when far behind)
             behind_count = 0;
-            setTier(Math.min(DIFFICULTY_INSANE, tier + (enemy > own * up * up ? 2 : 1)));
-        } else if (own > enemy * up * ADAPT_DOWN && tier_time >= ADAPT_DWELL[sd]) {
-            int next = tier - 1; // dominating - ease off so the match stays competitive
-            // (no lower than a tier under the highest it found it needed: going back and forth between plays costs)
-            if (next >= Math.max(DIFFICULTY_EASY, top_tier - 1))
-                setTier(next);
-        }
+            setTier(Math.min(TIER_EXPERT, tier + (enemy > own * up * up ? 2 : 1)));
+        } else if (own > enemy * up * (tier > DIFFICULTY_INSANE ? ADAPT_DOWN_BRAIN : ADAPT_DOWN)
+                && tier_time >= ADAPT_DWELL[sd]) {
+                    int next = tier - 1; // dominating - ease off so the match stays competitive
+                    // (no lower than a tier under the highest it found it needed: going back and forth between plays costs)
+                    if (next >= Math.max(DIFFICULTY_EASY, top_tier - 1))
+                        setTier(next);
+                }
     }
 
     // Stage 1 of play-style-aware AI: keep PlayerStyleProfile fed with live data about the human

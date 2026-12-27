@@ -206,6 +206,12 @@ public class DefaultInGameInfo implements InGameInfo {
                     case 1 -> RosterTemplate.Fill.NORMAL_AI;
                     default -> RosterTemplate.Fill.HARD_AI; // "Insane" is no longer a selectable lobby tier (see RosterTemplate.Fill), so this default (any AdvancedAI difficulty above Normal) can only mean Hard now
                 };
+            } else if (player.getAI() instanceof com.oddlabs.tt.player.ai.ExpertAI) {
+                // Expert/Ultra/Fable are separate AI implementations, not AdvancedAI subclasses, so
+                // without their own branches here they fell through to the "else" below and got
+                // treated as an OPEN seat - silently dropping the selection on replay, the same bug
+                // already fixed once for Expert alone before Ultra/Fable existed.
+                fill = RosterTemplate.Fill.EXPERT_AI;
             } else {
                 // Not slot 0 and not AI - either another human (not present in a fresh SP replay
                 // lobby, so treated as an open seat) or some other non-AdvancedAI controller.
