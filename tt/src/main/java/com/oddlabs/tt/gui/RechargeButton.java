@@ -29,6 +29,11 @@ public class RechargeButton extends NonFocusIconButton {
     }
 
     @Override
+    protected boolean isHidden() { // a spell not learned yet
+        return unit != null && unit.getOwner().isLocked(com.oddlabs.tt.model.Unlocks.spell(magic_index));
+    }
+
+    @Override
     public final void mouseClicked(@NonNull MouseButton button, int x, int y, int clicks) {
         if (unit != null && unit.canDoMagic(magic_index))
             player_interface.doMagic(unit, magic_index);

@@ -9,6 +9,8 @@ import org.jspecify.annotations.Nullable;
  */
 public class PasswordLine extends EditLine {
     private @Nullable String password_digest;
+    /** The stars stand for a saved password: the first key typed starts a new password instead of adding to them. */
+    private boolean remembered;
 
     public PasswordLine(int width, int max_chars) {
         super(width, max_chars);
@@ -38,6 +40,11 @@ public class PasswordLine extends EditLine {
 
     @Override
     protected final boolean insert(int index, char key) {
+        if (remembered) {
+            remembered = false;
+            clear();
+            index = 0;
+        }
         boolean result = super.insert(index, key);
         updatePassword();
         return result;
@@ -46,6 +53,10 @@ public class PasswordLine extends EditLine {
 
     @Override
     protected final void delete(int index) {
+        if (remembered) { // backspace on a saved password clears it
+            forget();
+            return;
+        }
         super.delete(index);
         updatePassword();
     }
@@ -66,5 +77,20 @@ public class PasswordLine extends EditLine {
 
     public final void setPasswordDigest(@Nullable String password_digest) {
         this.password_digest = password_digest;
+    }
+
+    /** Shows a saved password (as stars) whose digest is sent unless the player types a new one. */
+    public final void setRemembered(@NonNull String digest) {
+        clear();
+        append("*************");
+        password_digest = digest;
+        remembered = true;
+    }
+
+    /** Empties the field (a saved password was refused, or the player cleared it). */
+    public final void forget() {
+        remembered = false;
+        clear();
+        password_digest = CryptUtils.digest("");
     }
 }

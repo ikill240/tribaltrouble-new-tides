@@ -1,6 +1,9 @@
 package com.oddlabs.tt.viewer;
 
+import com.oddlabs.matchmaking.Preset;
 import com.oddlabs.matchmaking.RosterTemplate;
+import com.oddlabs.matchmaking.StandardOptions;
+import com.oddlabs.matchmaking.WorldConfig;
 import com.oddlabs.tt.delegate.GameStatsDelegate;
 import com.oddlabs.tt.delegate.InGameMainMenu;
 import com.oddlabs.tt.delegate.Menu;
@@ -12,6 +15,7 @@ import com.oddlabs.tt.gui.Label;
 import com.oddlabs.tt.gui.ScrollableGroup;
 import com.oddlabs.tt.gui.Skin;
 import com.oddlabs.tt.model.RacesResources;
+import com.oddlabs.tt.player.AdvancedAI;
 import com.oddlabs.tt.player.Player;
 import com.oddlabs.tt.player.PlayerInfo;
 import com.oddlabs.tt.render.Renderer;
@@ -75,7 +79,11 @@ public class DefaultInGameInfo implements InGameInfo {
         });
         HorizButton button_observer = new HorizButton(GameStatsDelegate.i18n("observer_mode"), 150);
         button_observer.addMouseClickListener((_, _, _, _) -> {
-            delegate.getViewer().getDelegate().setObserverMode();
+            // a tribe still standing (the game won) plays on: its buildings and people still take orders; only a
+            // beaten tribe just watches
+            Player local = delegate.getViewer().getLocalPlayer();
+            if (local == null || !local.isAlive())
+                delegate.getViewer().getDelegate().setObserverMode();
             delegate.pop();
         });
 
@@ -101,7 +109,7 @@ public class DefaultInGameInfo implements InGameInfo {
         var nameLabels = new java.util.ArrayList<Label>();
         int largestLabel = 0;
         for (Player player : players) {
-            Label name = new Label(player.getPlayerInfo().getName(), Skin.getSkin().getHeadlineFont());
+            Label name = new Label(player.getPlayerInfo().getDisplayName(), Skin.getSkin().getHeadlineFont());
             nameLabels.add(name);
             if (name.getWidth() > largestLabel)
                 largestLabel = name.getWidth();
@@ -118,7 +126,7 @@ public class DefaultInGameInfo implements InGameInfo {
             name.setDim(largestLabel, name.getHeight());
             name.setColor(color);
 
-            String race_str = RacesResources.getRaceName(player_info.getRace());
+            String race_str = RacesResources.getRaceChoiceName(player_info.getRaceChoice());
             Label race = new Label(race_str, Skin.getSkin().getHeadlineFont()).setColor(color);
             String team_str = Utils.getBundleString(terrain_menu_bundle, "team", Integer.toString(
                     player_info.getTeam() + 1));
@@ -152,6 +160,21 @@ public class DefaultInGameInfo implements InGameInfo {
     public final void close(@NonNull WorldViewer viewer) {
         if (replay_island_flag) {
             TerrainMenu menu = new TerrainMenu(viewer.getNetwork(), viewer.getGUIRoot(), null, false, null);
+            // Was just parseMapcode() + startGame() - that restores the MAP (size, terrain type,
+            // hills/vegetation/supplies sliders, seed), but nothing about the player roster: player
+            // count, races, teams, and AI difficulties were always left at the fresh menu's
+            // defaults (2 players, both easy AI, no teams configured) regardless of what the just-
+            // ended game actually had. "Replay Island" only ever restored the island itself, never
+            // who was actually playing on it. Building a RosterTemplate from the just-ended game's
+            // live players and running it through the exact same applyPreset() the presets system
+            // already uses fixes this without duplicating that application logic.
+            menu.applyPreset(buildReplayPreset(viewer));
+            // parseMapcode() runs AFTER applyPreset() (not before) because applyPreset() also
+            // applies preset.getWorld() (map size/terrain/sliders) - since buildReplayPreset()
+            // below only supplies WorldConfig.defaults() for that part (the actual map is restored
+            // by mapcode, not by trying to reverse-engineer a WorldConfig from the live
+            // HeightMap), parseMapcode() needs the final say so its restored values aren't
+            // clobbered back to those defaults.
             menu.parseMapcode(viewer.getParameters().getMapcode());
             menu.applyWorldParameters(viewer.getParameters());
             if (roster != null)
@@ -159,6 +182,40 @@ public class DefaultInGameInfo implements InGameInfo {
             menu.startGame();
         } else
             Renderer.startMenu(viewer.getNetwork(), viewer.getGUIRoot().getGUI());
+    }
+
+    // Captures the just-ended game's player roster (race, team, and AI difficulty per player) as a
+    // Preset, so it can be re-applied to the fresh replay menu via the exact same applyPreset()
+    // mechanism the saved-presets system already uses. World/mode options are left at defaults
+    // deliberately - the map itself is restored separately via parseMapcode() in close() above,
+    // and mode-specific options beyond the roster aren't part of what "Replay Island" has ever
+    // claimed to restore.
+    private @NonNull Preset buildReplayPreset(@NonNull WorldViewer viewer) {
+        Player[] players = viewer.getWorld().getPlayers();
+        RosterTemplate.Slot[] slots = new RosterTemplate.Slot[players.length];
+        for (int i = 0; i < players.length; i++) {
+            Player player = players[i];
+            RosterTemplate.Fill fill;
+            if (i == 0) {
+                // Slot 0 is always the local human player's own seat, regardless of fill type -
+                // matches fillToDifficultyIndex()'s own special-case for slot 0 in TerrainMenu.
+                fill = RosterTemplate.Fill.HOST;
+            } else if (player.getAI() instanceof AdvancedAI ai) {
+                fill = switch (ai.getDifficulty()) {
+                    case 0 -> RosterTemplate.Fill.EASY_AI;
+                    case 1 -> RosterTemplate.Fill.NORMAL_AI;
+                    default -> RosterTemplate.Fill.HARD_AI; // "Insane" is no longer a selectable lobby tier (see RosterTemplate.Fill), so this default (any AdvancedAI difficulty above Normal) can only mean Hard now
+                };
+            } else {
+                // Not slot 0 and not AI - either another human (not present in a fresh SP replay
+                // lobby, so treated as an open seat) or some other non-AdvancedAI controller.
+                fill = RosterTemplate.Fill.OPEN;
+            }
+            slots[i] = new RosterTemplate.Slot(fill, player.getPlayerInfo().getRaceChoice(),
+                    player.getPlayerInfo().getTeam());
+        }
+        return new Preset("replay_island", "Replay Island", WorldConfig.defaults(),
+                StandardOptions.defaults(), new RosterTemplate(slots), false);
     }
 
     @Override

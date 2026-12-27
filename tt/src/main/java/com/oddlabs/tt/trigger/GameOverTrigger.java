@@ -42,23 +42,53 @@ public final class GameOverTrigger implements Animated {
         Player[] players = viewer.getWorld().getPlayers();
         Player local_player = viewer.getLocalPlayer();
         boolean enemy_alive = false;
+        // Whether ANYONE on the local player's own team (including themselves) is still alive
+        // in-game - see the loop below for how this and dead_tribes/defeat-message tracking now
+        // both use current.isAlive() directly (in-game state only) rather than
+        // viewer.getPeerHub().isAlive(current) (which also factored in connection status - see
+        // that comment for why that was wrong).
+        boolean team_alive = false;
 
         for (int i = 0; i < players.length; i++) {
             Player current = players[i];
             if (!dead_tribes[i]) {
-                if (!viewer.getPeerHub().isAlive(current)) {
-                    if (current == local_player) {
-                        doGameOver(countTeams(players));
-                        return;
-                    } else {
-                        dead_tribes[i] = true;
+                // Was viewer.getPeerHub().isAlive(current), which is
+                // "(nonhuman_players.contains(player) || locatePeerFromPlayer(player) != null) &&
+                // player.isAlive()" - the connection-status half meant a player who simply
+                // disconnected (locatePeerFromPlayer returning null the instant their peer
+                // connection drops) was immediately treated as DEFEATED here regardless of
+                // whether their base was still standing, firing the "defeat_message" for someone
+                // who had merely left rather than lost, and - if that player was a teammate -
+                // corrupting the team-alive count with a tribe that was never actually beaten.
+                // current.isAlive() alone reflects only the actual in-game state (does this
+                // player's Player object still have units/buildings, per the game mode's own
+                // isPlayerAlive() check), which is what a victory condition should be judging in
+                // the first place - a disconnected player's still-standing base should keep
+                // counting for exactly that reason: their team hasn't lost it.
+                if (!current.isAlive()) {
+                    dead_tribes[i] = true;
+                    if (current != local_player) {
                         String defeat_message = i18n("defeat_message", current.getPlayerInfo().getName());
                         viewer.getPeerHub().receiveChat(PeerHub.SYSTEM_NAME, defeat_message, false);
                     }
                 } else if (local_player.isEnemy(current)) {
                     enemy_alive = true;
+                } else {
+                    // Not an enemy and still alive - either the local player themselves, or a
+                    // living teammate. Was previously `if (current == local_player) { doGameOver
+                    // (...); return; }` right where this branch now sits - meaning the game ended
+                    // for the local player the INSTANT THEIR OWN base fell, without ever checking
+                    // whether any teammate was still fighting. Per an explicit request that a team
+                    // game shouldn't end until the whole team is dead, this now just marks the
+                    // team as having a survivor and keeps going; the actual game-over decision
+                    // below only fires once nobody on the team (local player included) is left.
+                    team_alive = true;
                 }
             }
+        }
+        if (!team_alive) {
+            doGameOver(countTeams(players));
+            return;
         }
         if (!enemy_alive) {
             tryUnlockAchievements(local_player, players);
@@ -117,7 +147,10 @@ public final class GameOverTrigger implements Animated {
         }
 
         for (Player current : players) {
-            if (viewer.getPeerHub().isAlive(current) && current.getPlayerInfo().getTeam() != PlayerInfo.TEAM_NEUTRAL)
+            // Was viewer.getPeerHub().isAlive(current) - same connection-status conflation as
+            // animate()'s own fix above; a disconnected-but-not-defeated player's team should
+            // still count as in the game.
+            if (current.isAlive() && current.getPlayerInfo().getTeam() != PlayerInfo.TEAM_NEUTRAL)
                 teams[current.getPlayerInfo().getTeam()]++;
         }
 

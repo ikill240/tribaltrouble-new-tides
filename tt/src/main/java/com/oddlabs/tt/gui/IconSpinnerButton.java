@@ -18,14 +18,16 @@ public final class IconSpinnerButton extends NonFocusIconButton {
 
     @Override
     public boolean hasToolTip() {
-        return isDisabled() ? owner.hasToolTip() : super.hasToolTip();
+        return owner.hasToolTip() || super.hasToolTip();
     }
 
     @Override
-    public void appendToolTip(@NonNull ToolTipBox tool_tip_box) {
-        if (isDisabled())
-            owner.appendToolTip(tool_tip_box);
-        else
-            super.appendToolTip(tool_tip_box);
+    public void appendToolTip(@NonNull ToolTipBox tool_tip_box) { // what it makes, then the key
+        owner.appendToolTip(tool_tip_box);
+        if (!isDisabled() && super.hasToolTip()) {
+            ToolTipBox own = new ToolTipBox();
+            super.appendToolTip(own);
+            tool_tip_box.append("\n" + own.getContents());
+        }
     }
 }

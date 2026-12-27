@@ -16,7 +16,7 @@ import com.oddlabs.tt.model.Abilities;
 import com.oddlabs.tt.model.Action;
 import com.oddlabs.tt.model.Army;
 import com.oddlabs.tt.model.Building;
-import com.oddlabs.tt.model.Ship;
+import com.oddlabs.tt.model.MountUnitContainer;
 import com.oddlabs.tt.model.Unit;
 import com.oddlabs.tt.model.ModelToolTip;
 import com.oddlabs.tt.model.MountUnitContainer;
@@ -111,10 +111,24 @@ public final class Picker implements Updatable<TimerAnimation> {
         return respond_manager;
     }
 
+    private boolean prefer_units; // (TT2) selecting and hovering: a unit beats the building behind it
+
+    private <T extends Target> @Nullable T getNearestUnitFirst(@NonNull List<? extends T> pick_list,
+            @NonNull Class<?> filter) {
+        prefer_units = true;
+        try {
+            return getNearestPick(pick_list, filter);
+        } finally {
+            prefer_units = false;
+        }
+    }
+
     private <T extends Target> @Nullable T getNearestPick(@NonNull List<? extends T> pick_list,
             @NonNull Class<?> filter) {
         T nearest_pickable = null;
         float nearest_squared_distance = Float.POSITIVE_INFINITY;
+        T nearest_unit = null;
+        float nearest_unit_distance = Float.POSITIVE_INFINITY;
         for (int i = 0; i < pick_list.size(); i++) {
             T pickable = pick_list.get(i);
             pick_list.set(i, null);
@@ -124,7 +138,16 @@ public final class Picker implements Updatable<TimerAnimation> {
                 nearest_squared_distance = squared_distance;
                 nearest_pickable = pickable;
             }
+            if (filter.isInstance(pickable) && pickable instanceof com.oddlabs.tt.model.Unit
+                    && squared_distance < nearest_unit_distance) {
+                nearest_unit_distance = squared_distance;
+                nearest_unit = pickable;
+            }
         }
+        // TT2: a unit under the cursor wins over the building (or tree) it stands by - a building's box covers the
+        // ground around it, and units beside one were nearly impossible to click
+        if (nearest_unit != null && prefer_units && local_player.getWorld().isExtended())
+            return nearest_unit;
         return nearest_pickable;
     }
 
@@ -156,33 +179,44 @@ public final class Picker implements Updatable<TimerAnimation> {
 
     public void pickTarget(@NonNull Army selected_army, @NonNull CameraState camera,
             @NonNull PlayerInterface player_interface, int x, int y, @NonNull Action action) {
+        pickTarget(selected_army, camera, player_interface, x, y, action, false);
+    }
+
+    /** When queue is true the order is appended to each unit's order queue (shift + right click). */
+    public void pickTarget(@NonNull Army selected_army, @NonNull CameraState camera,
+            @NonNull PlayerInterface player_interface, int x, int y, @NonNull Action action, boolean queue) {
         float scale = getScale();
         setupPicking(camera, x * scale, y * scale, PICK_SIZE, PICK_SIZE);
         pickObjects();
         Target nearest_pickable = getNearestPick(element_pick_list, Target.class);
         Selectable<?>[] selection = selected_army.filter(Abilities.TARGET);
+        boolean aggressive = Settings.getSettings().aggressive_units;
         if (nearest_pickable != null) {
             if (!(nearest_pickable instanceof SceneryModel) || ((SceneryModel) nearest_pickable).isOccupying())
                 respond_manager.addResponder(nearest_pickable);
-            if (isNewSetTarget(selection, nearest_pickable, action, Settings.getSettings().aggressive_units))
-                player_interface.setTarget(selection, nearest_pickable, action,
-                        Settings.getSettings().aggressive_units);
+            if (queue)
+                player_interface.queueTarget(selection, nearest_pickable, action, aggressive);
+            else if (isNewSetTarget(selection, nearest_pickable, action, aggressive))
+                player_interface.setTarget(selection, nearest_pickable, action, aggressive);
         } else {
             pickResources();
             final TreeSupply supply = getNearestPick(tree_pick_list, Target.class);
             if (supply != null) {
-                //	Target target = (Target)supply;
+                //    Target target = (Target)supply;
                 respond_manager.addResponder(supply, () -> supply.changeRespondingTrees(-1));
                 supply.changeRespondingTrees(1);
-                if (isNewSetTarget(selection, supply, action, Settings.getSettings().aggressive_units))
-                    player_interface.setTarget(selection, supply, action, Settings.getSettings().aggressive_units);
+                if (queue)
+                    player_interface.queueTarget(selection, supply, action, aggressive);
+                else if (isNewSetTarget(selection, supply, action, aggressive))
+                    player_interface.setTarget(selection, supply, action, aggressive);
             } else if (nearestLandscape(Math.round(x * scale), Math.round(y * scale))) {
                 new LandscapeTargetRespond(local_player.getWorld(), patch_hit_x, patch_hit_y);
                 int grid_x = UnitGrid.toGridCoordinate(patch_hit_x);
                 int grid_y = UnitGrid.toGridCoordinate(patch_hit_y);
-                if (isNewLandscapeTarget(selection, grid_x, grid_y, action, Settings.getSettings().aggressive_units))
-                    player_interface.setLandscapeTarget(selection, grid_x, grid_y, action,
-                            Settings.getSettings().aggressive_units);
+                if (queue)
+                    player_interface.queueLandscapeTarget(selection, grid_x, grid_y, action, aggressive);
+                else if (isNewLandscapeTarget(selection, grid_x, grid_y, action, aggressive))
+                    player_interface.setLandscapeTarget(selection, grid_x, grid_y, action, aggressive);
             }
         }
     }
@@ -285,6 +319,12 @@ public final class Picker implements Updatable<TimerAnimation> {
 
     public @NonNull Selectable<?> @NonNull [] pickBoxed(@NonNull CameraState camera, int x1, int y1, int x2, int y2,
             int clicks) {
+        return pickBoxed(camera, x1, y1, x2, y2, clicks, false);
+    }
+
+    /** by_type: ctrl + double click selects every visible unit of the exact same type. */
+    public @NonNull Selectable<?> @NonNull [] pickBoxed(@NonNull CameraState camera, int x1, int y1, int x2, int y2,
+            int clicks, boolean by_type) {
         float scale = gui_root.getGlobalScale();
         float sx1 = x1 * scale;
         float sy1 = y1 * scale;
@@ -300,27 +340,62 @@ public final class Picker implements Updatable<TimerAnimation> {
         setupPicking(camera, cx, cy, width, height);
         pickObjects();
         return Math.abs(x1 - x2) < SELECTION_THRESHOLD && Math.abs(y1 - y2) < SELECTION_THRESHOLD ? createSinglePick(
-                camera, clicks) : createBoxedPick();
+                camera, clicks, by_type) : createBoxedPick();
     }
 
-    private @NonNull Selectable<?> @NonNull [] createSinglePick(@NonNull CameraState camera, int clicks) {
-        var nearest = (Selectable<?>) getNearestPick(element_pick_list, Selectable.class);
+    private @Nullable Selectable<?> last_single_pick;
+
+    /** What the last single click picked (before any select-all expansion), or null. */
+    public @Nullable Selectable<?> getLastSinglePick() {
+        return last_single_pick;
+    }
+
+    private @NonNull Selectable<?> @NonNull [] createSinglePick(@NonNull CameraState camera, int clicks,
+            boolean by_type) {
+        var nearest = (Selectable<?>) getNearestUnitFirst(element_pick_list, Selectable.class);
+        last_single_pick = nearest;
         if (nearest != null) {
-            if (nearest instanceof Unit) {
-                if (clicks > 1) {
-                    if (nearest.getAbilities().hasAbilities(Abilities.THROW)) {
-                        return pickAll(camera, Abilities.THROW, nearest.getIslandId());
-                    } else if (nearest.getAbilities().hasAbilities(Abilities.HARVEST)) {
-                        return pickAll(camera, Abilities.HARVEST, nearest.getIslandId());
-                    } else {
-                        return Selectable.newArray(nearest);
-                    }
-                } else {
-                    return Selectable.newArray(nearest);
+            if (by_type && clicks > 1 && nearest instanceof Unit && !nearest.isDead()) {
+                return pickAllOfSameType(camera, nearest);
+            }
+            // Plain double-click (no shift needed) on a chieftain selects every chieftain belonging to
+            // the same player. Chieftains have neither Abilities.THROW nor Abilities.HARVEST, so
+            // without this they always fell through to selecting just themselves below, unlike
+            // warriors/peons which already get a broader same-ability selection.
+            if (clicks > 1 && nearest instanceof Unit && !nearest.isDead()
+                    && nearest.getAbilities().hasAbilities(Abilities.MAGIC)) {
+                return pickAllOfSameType(camera, nearest);
+            }
+            // Plain double-click on a tower with a unit currently mounted in it unmounts that
+            // unit, taking priority over "select all buildings of this type" below - the general
+            // select-all-buildings behavior for towers still applies to an EMPTY tower (nothing to
+            // unmount), only diverging when there's actually a mounted unit to act on. Returns
+            // just the one tower (not expanded to every tower like the branch below) so
+            // SelectionDelegate can detect this specific case and issue the exitTower command
+            // instead of a normal selection change - ownership isn't checked here (Picker doesn't
+            // check ownership for the building branch below either), that happens in
+            // SelectionDelegate before any command is issued.
+            if (clicks > 1 && nearest instanceof Building tower && !tower.isDead()
+                    && tower.getUnitContainer() instanceof MountUnitContainer mount_container
+                    && mount_container.getUnit() != null) {
+                return new Selectable<?>[]{tower};
+            }
+            // Plain double-click (no shift needed) on a building selects every building of the same
+            // template belonging to the same player (e.g. every Quarters, every Tower). Buildings
+            // previously had no double-click-select-all behavior at all - the by_type branch above
+            // explicitly excludes them (nearest instanceof Unit), and they have neither THROW nor
+            // HARVEST abilities to fall into the branches below either.
+            if (clicks > 1 && nearest instanceof Building && !nearest.isDead()) {
+                return pickAllOfSameBuildingType(camera, nearest);
+            }
+            if (clicks > 1) {
+                if (nearest.getAbilities().hasAbilities(Abilities.MELEE)) { // all the melee warriors
+                    return pickAll(camera, Abilities.MELEE, nearest.getIslandId(), nearest);
                 }
-            } else if (nearest instanceof Ship) {
-                if (clicks > 1) {
-                    return pickAll(camera, Abilities.SAIL, -1);
+                if (nearest.getAbilities().hasAbilities(Abilities.THROW)) {
+                    return pickAll(camera, Abilities.THROW, nearest.getIslandId(), nearest); // now also filters by nearest's owner; see pickAll()'s own comment
+                } else if (nearest.getAbilities().hasAbilities(Abilities.HARVEST)) {
+                    return pickAll(camera, Abilities.HARVEST, nearest.getIslandId(), nearest);
                 } else {
                     return Selectable.newArray(nearest);
                 }
@@ -331,6 +406,24 @@ public final class Picker implements Updatable<TimerAnimation> {
         return Selectable.newArray(0);
     }
 
+    // Same matching approach as isSameType() below, but for buildings: same template, same owner, same
+    // island - no job-splitting needed since buildings don't have peon-style jobs.
+    private @NonNull Selectable<?> @NonNull [] pickAllOfSameBuildingType(@NonNull CameraState camera,
+            @NonNull Selectable<?> reference) {
+        Selectable<?>[] complete_list = pickBoxed(camera, 0, 0, gui_root.getWidth() - 1, gui_root.getHeight() - 1, 1,
+                false);
+        int island = reference.getIslandId();
+        List<Selectable<?>> matches = new ArrayList<>();
+        for (Selectable<?> s : complete_list) {
+            if (s != null && !s.isDead() && s instanceof Building && s.getIslandId() == island
+                    && s.getOwnerNoCheck() == reference.getOwnerNoCheck() && s.getTemplate() == reference.getTemplate())
+                matches.add(s);
+        }
+        if (matches.isEmpty())
+            return Selectable.newArray(reference);
+        return matches.toArray(Selectable::newArray);
+    }
+
     private @NonNull Selectable<?> @NonNull [] createBoxedPick() {
         var array = element_pick_list.stream().filter(element -> element instanceof Selectable).toArray(
                 Selectable::newArray);
@@ -338,10 +431,56 @@ public final class Picker implements Updatable<TimerAnimation> {
         return array;
     }
 
-    private @NonNull Selectable<?> @NonNull [] pickAll(@NonNull CameraState camera, int ability_filter, int island) {
-        Selectable<?>[] complete_list = pickBoxed(camera, 0, 0, gui_root.getWidth() - 1, gui_root.getHeight() - 1, 2);
+    /**
+     * Every visible unit that is the same kind as the reference: same unit template (rock, iron or
+     * rubber warrior, chieftain, peon) and, for peons, the same job - gatherers of the same resource
+     * or builders working on the same building.
+     */
+    private @NonNull Selectable<?> @NonNull [] pickAllOfSameType(@NonNull CameraState camera,
+            @NonNull Selectable<?> reference) {
+        Selectable<?>[] complete_list = pickBoxed(camera, 0, 0, gui_root.getWidth() - 1, gui_root.getHeight() - 1, 1,
+                false);
+        int island = reference.getIslandId();
+        List<Selectable<?>> matches = new ArrayList<>();
+        for (Selectable<?> s : complete_list) {
+            if (s != null && !s.isDead() && s.getIslandId() == island && isSameType(reference, s))
+                matches.add(s);
+        }
+        if (matches.isEmpty())
+            return Selectable.newArray(reference);
+        return matches.toArray(Selectable::newArray);
+    }
+
+    private static boolean isSameType(@NonNull Selectable<?> reference, @NonNull Selectable<?> other) {
+        if (!(other instanceof Unit))
+            return false;
+        if (other.getOwnerNoCheck() != reference.getOwnerNoCheck())
+            return false;
+        if (other.getTemplate() != reference.getTemplate()) // rock / iron / rubber warrior, peon, chieftain
+            return false;
+        if (!reference.getAbilities().hasAbilities(Abilities.BUILD))
+            return true; // warriors and chieftains: the template alone identifies the type
+        // Peons: split them by what they are doing (gathered resource, or the building they work on).
+        return other.getPrimaryController().getKey().equals(reference.getPrimaryController().getKey());
+    }
+
+    // Was filtered only by ability + island, with no ownership check at all - a plain double-click
+    // on the local player's own warrior (this is the common, no-shift double-click path, distinct
+    // from pickAllOfSameType()'s shift+double-click-by-exact-type, which already DID filter by
+    // owner) would select every unit with the same ability on the island regardless of owner,
+    // including an ally's units once those became selectable at all (see the ally-unit selection
+    // support). Per an explicit request that a plain click or double-click on your own units
+    // should never also grab an ally's, this now filters to the SAME owner as the unit that was
+    // actually double-clicked (reference) - so double-clicking your own warrior selects only your
+    // own warriors, while double-clicking one of an ally's warriors (now itself selectable)
+    // correctly selects only that ally's warriors of the same type, never a mix of both.
+    private @NonNull Selectable<?> @NonNull [] pickAll(@NonNull CameraState camera, int ability_filter, int island,
+            @NonNull Selectable<?> reference) {
+        Selectable<?>[] complete_list = pickBoxed(camera, 0, 0, gui_root.getWidth() - 1, gui_root.getHeight() - 1, 2,
+                false);
         return Arrays.stream(complete_list).filter(s -> s.getAbilities().hasAbilities(ability_filter)
-                && (s.getIslandId() == island || island == -1)).toArray(
+                && (s.getIslandId() == island || island == -1)
+                && s.getOwnerNoCheck() == reference.getOwnerNoCheck()).toArray(
                         Selectable::newArray);
     }
 
@@ -534,7 +673,7 @@ public final class Picker implements Updatable<TimerAnimation> {
     public void pickHoverPhysical(@NonNull CameraState camera, int physical_x, int physical_y) {
         setupPicking(camera, physical_x, physical_y, PICK_SIZE, PICK_SIZE);
         pickObjects();
-        Target nearest = getNearestPick(element_pick_list, Target.class);
+        Target nearest = getNearestUnitFirst(element_pick_list, Target.class);
         Target new_current_hovered;
         if (nearest != null) {
             new_current_hovered = nearest;
@@ -565,7 +704,7 @@ public final class Picker implements Updatable<TimerAnimation> {
         float scale = gui_root.getGlobalScale();
         setupPicking(camera, x * scale, y * scale, PICK_SIZE, PICK_SIZE);
         pickObjects();
-        Target nearest = getNearestPick(element_pick_list, Target.class);
+        Target nearest = getNearestUnitFirst(element_pick_list, Target.class);
         Target new_current_hovered;
         if (nearest != null) {
             new_current_hovered = nearest;

@@ -88,7 +88,7 @@ public final class LWJGL3Window implements Window {
     private static final int GL_MINOR_VERSION = 1;
 
     private long windowHandle = MemoryUtil.NULL;
-    private @NonNull String title = "Tribal Trouble";
+    private @NonNull String title = com.oddlabs.tt.global.Edition.TITLE;
     private static final AtomicBoolean initialized = new AtomicBoolean(false);
     private boolean resized;
     private boolean closeRequested;

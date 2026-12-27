@@ -31,7 +31,7 @@ final class ToolTipAdapter implements ToolTip {
     }
 
     private void visitPlayer(@NonNull ToolTipBox tool_tip, @NonNull Player player) {
-        tool_tip.append(player.getPlayerInfo().getName());
+        tool_tip.append(player.getPlayerInfo().getDisplayName());
         tool_tip.append(" - ");
         //      tool_tip.append(team_tip);
         //      tool_tip.append(" ");
@@ -46,9 +46,9 @@ final class ToolTipAdapter implements ToolTip {
         assert !selectable.isDead();
         visitPlayer(tool_tip, selectable.getOwner());
         /*      if (Settings.getSettings().developer_mode) {
-        		if (getCurrentBehaviour() instanceof WalkBehaviour)
-        		((WalkBehaviour)getCurrentBehaviour()).appendToolTip(tool_tip);
-        		else*/
+                if (getCurrentBehaviour() instanceof WalkBehaviour)
+                ((WalkBehaviour)getCurrentBehaviour()).appendToolTip(tool_tip);
+                else*/
         //tool_tip.append(getPrimaryController().getClass().getName());
         //}
     }
@@ -79,7 +79,14 @@ final class ToolTipAdapter implements ToolTip {
     private void visitBuilding(@NonNull ToolTipBox tool_tip, @NonNull Building building) {
         visitSelectable(tool_tip, building);
         tool_tip.append(building.getTemplate().getName());
-        var health = (float) building.getHitPoints() / building.getTemplate().getMaxHitPoints();
+        // Was building.getTemplate().getMaxHitPoints() - the raw, unscaled template value. With
+        // Building Health set above 100% (see TerrainMenu's building_health_mult slider),
+        // building.getHitPoints() can legitimately exceed that raw template max, since the actual
+        // cap used everywhere else is LandBuilding.getEffectiveMaxHitPoints() (template max * the
+        // multiplier). Dividing by the un-multiplied template max then produced a ratio above 1.0,
+        // and GUIIcons.getWatch() indexes its icon array with (int) (progress * (length - 1))
+        // without clamping - straight out of bounds.
+        var health = (float) building.getHitPoints() / building.getEffectiveMaxHitPoints();
         var watch = List.of(GUIIcons.getIcons().getWatch(health));
         tool_tip.append(watch);
         //      if (getUnitContainer() != null && Settings.getSettings().developer_mode) {
@@ -95,13 +102,18 @@ final class ToolTipAdapter implements ToolTip {
         tool_tip.append(Objects.requireNonNullElseGet(name, () -> unit.getTemplate().getName()));
         Controller c = unit.getPrimaryController();
         if (unit.getAbilities().hasAbilities(Abilities.MAGIC)) {
-            var health = (float) unit.getHitPoints() / unit.getTemplate().getMaxHitPoints();
+            // Same bug and same fix as visitBuilding() above - units with the MAGIC ability are
+            // chieftains, whose max HP is scaled by the viking/native chief health multiplier via
+            // Unit.getEffectiveMaxHitPoints(), not the raw template value.
+            var health = (float) unit.getHitPoints() / unit.getEffectiveMaxHitPoints();
             tool_tip.append(List.of(GUIIcons.getIcons().getWatch(health)));
         } else if (unit.getOwner() == local_player && c instanceof GatherController<?> gc) {
             tool_tip.append(GUIIcons.getIcons().getToolTipIcon(gc.getSupplyType()));
         }
+        if (unit.getOwner().getWorld().isExtended()) // its health, stats and counters
+            tool_tip.append("\n" + com.oddlabs.tt.gui.UnitInfoText.forUnit(unit));
         /*      if (getCurrentBehaviour() instanceof WalkBehaviour)
-        		((WalkBehaviour)getCurrentBehaviour()).appendToolTip(tool_tip);*/
+                ((WalkBehaviour)getCurrentBehaviour()).appendToolTip(tool_tip);*/
 
     }
 }

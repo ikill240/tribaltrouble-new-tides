@@ -68,13 +68,18 @@ public class GUIIcons {
                 Renderer.getLocalInput().getInputManager().getBindingString(GameAction.MAGIC_1));
         Supplier<String> rr_caption = () -> i18n("ravaging_roar",
                 Renderer.getLocalInput().getInputManager().getBindingString(GameAction.MAGIC_2));
+        Supplier<String> vc_caption = () -> i18n("viking_convert",
+                Renderer.getLocalInput().getInputManager().getBindingString(GameAction.MAGIC_3));
         Supplier<String> ss_caption = () -> i18n("stinking_stew",
                 Renderer.getLocalInput().getInputManager().getBindingString(GameAction.MAGIC_1));
         Supplier<String> cc_caption = () -> i18n("crackling_cloud",
                 Renderer.getLocalInput().getInputManager().getBindingString(GameAction.MAGIC_2));
+        Supplier<String> nc_caption = () -> i18n("native_convert",
+                Renderer.getLocalInput().getInputManager().getBindingString(GameAction.MAGIC_3));
 
-        viking_icons = GUIIcons.parseRaceIcons(root, "vikings", tt_caption, rr_caption, texture);
-        native_icons = GUIIcons.parseRaceIcons(root, "natives", ss_caption, cc_caption, texture);
+        viking_icons = GUIIcons.parseRaceIcons(root, "vikings", tt_caption, rr_caption, vc_caption, texture);
+        native_icons = GUIIcons.parseRaceIcons(root, "natives", ss_caption, cc_caption, nc_caption, texture);
+
         watch = generateWatchIcons();
         infinite = Icons.getNamedIconQuad(root, "infinite", texture);
         notify_arrow_data = GUIIcons.parseNotifyArrowData(root, texture);
@@ -87,7 +92,7 @@ public class GUIIcons {
 
     private static @NonNull RaceIcons parseRaceIcons(@NonNull Node n, @NonNull String head,
             @NonNull Supplier<@NonNull String> magic1_desc, @NonNull Supplier<@NonNull String> magic2_desc,
-            @NonNull Texture texture) {
+            @NonNull Supplier<@NonNull String> magic3_desc, @NonNull Texture texture) {
         return new RaceIcons(Icons.getNamedIconQuad(n, head + "_unit_status_icon", texture),
                 Icons.getNamedIconQuad(n, head + "_weapon_rock_status_icon", texture),
                 Icons.getNamedIconQuad(n, head + "_weapon_iron_status_icon", texture),
@@ -115,7 +120,15 @@ public class GUIIcons {
                 magic1_desc,
                 Icons.getNamedIconQuads(n, head + "_magic2_icon", texture),
                 magic2_desc,
+                convertIcon(n, head, texture), // changed (extended): its own icon
+                magic3_desc,
                 Icons.getNamedIconQuads(n, head + "_ship_icon", texture));
+    }
+
+    /** The Convert spell's own icon (icons_extended), or the old stand-in. */
+    private static @NonNull ModeIconQuads convertIcon(@NonNull Node n, @NonNull String head, @NonNull Texture texture) {
+        ModeIconQuads own = ExtendedIcons.getIcons().find(head + "_convert_icon");
+        return own != null ? own : Icons.getNamedIconQuads(n, head + "_magic3_icon", texture);
     }
 
     private static @NonNull IconQuad @NonNull [] generateWatchIcons() {
@@ -252,7 +265,11 @@ public class GUIIcons {
     }
 
     public @Nullable List<@NonNull IconQuad> getToolTipIcon(@NonNull Class<?> key) {
-        return tool_tip_icons.get(key);
+        List<IconQuad> list = tool_tip_icons.get(key);
+        int rare = com.oddlabs.tt.model.ExtendedResources.rareIndex(key);
+        if (list == null && rare >= 0)
+            list = List.of(ExtendedIcons.getIcons().getRareStatus(rare));
+        return list;
     }
 
     public final @NonNull RaceIcons getVikingIcons() {
@@ -304,7 +321,11 @@ public class GUIIcons {
     }
 
     public final @NonNull IconQuad getWatch(float progress) {
-        return watch[(int) (progress * (watch.length - 1))];
+        // Defensively clamp rather than trust every caller to pre-clamp its own progress value -
+        // this exact array indexed straight off an un-clamped ratio > 1.0 (from a health multiplier
+        // elsewhere dividing by the wrong denominator) and threw ArrayIndexOutOfBoundsException.
+        float clamped = Math.clamp(progress, 0f, 1f);
+        return watch[(int) (clamped * (watch.length - 1))];
     }
 
     public final @NonNull IconQuad getInfinite() {

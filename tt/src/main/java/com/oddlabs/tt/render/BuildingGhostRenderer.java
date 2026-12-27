@@ -12,6 +12,8 @@ import com.oddlabs.tt.render.state.BlendMode;
 import com.oddlabs.tt.render.state.CullMode;
 import com.oddlabs.tt.render.state.DepthMode;
 import com.oddlabs.tt.render.state.RenderContext;
+import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 import org.jspecify.annotations.NullMarked;
 
 import java.util.List;
@@ -27,6 +29,16 @@ public final class BuildingGhostRenderer {
     public void render(World world, Player owner, BuildingTemplate template, int placing_center_grid_x,
             int placing_center_grid_y, LandscapeRenderer renderer, RenderQueues queues,
             MatrixStack modelViewStack, MatrixStack projectionStack) {
+        render(world, owner, template, placing_center_grid_x, placing_center_grid_y, null, renderer, queues,
+                modelViewStack, projectionStack);
+    }
+
+    /**
+     * As above with {@code posts} (x, y, and 1 where it may stand) drawn instead of one building: a wall or a bridge.
+     */
+    public void render(World world, Player owner, BuildingTemplate template, int placing_center_grid_x,
+            int placing_center_grid_y, int @Nullable [] @NonNull [] posts, LandscapeRenderer renderer,
+            RenderQueues queues, MatrixStack modelViewStack, MatrixStack projectionStack) {
         UnitGrid unit_grid = world.getUnitGrid();
         int placing_grid_x = placing_center_grid_x - (template.getPlacingSize() - 1);
         int placing_grid_y = placing_center_grid_y - (template.getPlacingSize() - 1);
@@ -39,8 +51,9 @@ public final class BuildingGhostRenderer {
         List<LandscapeTarget> target_list = filter.getResult();
 
         RenderContext context = Renderer.getRenderer().getRenderContext();
-        site_renderer.renderSites(context, renderer, modelViewStack, projectionStack, target_list, center_x, center_y,
-                2 * GRID_RADIUS);
+        if (!world.isFreeForm()) // no grid of sites when buildings are placed freely
+            site_renderer.renderSites(context, renderer, modelViewStack, projectionStack, target_list, center_x,
+                    center_y, 2 * GRID_RADIUS);
         com.oddlabs.tt.util.GLUtils.checkGLError("Placing: After renderSites");
 
         SpriteRenderer built_renderer = queues.getRenderer(template.getBuiltRenderer());
@@ -53,38 +66,50 @@ public final class BuildingGhostRenderer {
             spriteShader.setUniform(SpriteShader.Uniforms.MODULATE_COLOR, true);
             spriteShader.setUniform(SpriteShader.Uniforms.ALPHA_TEST_VALUE, 0.5f);
 
-            if (template.isPlacingLegal(owner, placing_center_grid_x, placing_center_grid_y))
-                spriteShader.setUniform(SpriteShader.Uniforms.COLOR, 1f, 1f, 1f, .8f);
-            else
-                spriteShader.setUniform(SpriteShader.Uniforms.COLOR, 1f, 0f, 0f, .8f);
+            if (posts == null) {
+                boolean legal = template.isPlacingLegal(owner, placing_center_grid_x, placing_center_grid_y);
+                renderGhost(world, context, built_renderer, sprite, center_x, center_y, legal, modelViewStack);
+            } else {
+                for (int[] post : posts)
+                    renderGhost(world, context, built_renderer, sprite,
+                            HeightMap.METERS_PER_UNIT_GRID * (post[0] + .5f),
+                            HeightMap.METERS_PER_UNIT_GRID * (post[1] + .5f), post[2] != 0, modelViewStack);
+            }
+            spriteShader.setUniform(SpriteShader.Uniforms.DESATURATE, 0.0f);
+            spriteShader.setUniform(SpriteShader.Uniforms.MODULATE_COLOR, false);
+            spriteShader.setUniform(SpriteShader.Uniforms.ALPHA_TEST_VALUE, 0.3f);
+        }
+    }
 
-            float z = world.getHeightMap().getNearestHeight(center_x, center_y);
+    private void renderGhost(World world, RenderContext context, SpriteRenderer built_renderer, Sprite sprite,
+            float center_x, float center_y, boolean legal, MatrixStack modelViewStack) {
+        if (legal)
+            spriteShader.setUniform(SpriteShader.Uniforms.COLOR, 1f, 1f, 1f, .8f);
+        else
+            spriteShader.setUniform(SpriteShader.Uniforms.COLOR, 1f, 0f, 0f, .8f);
 
-            modelViewStack.push();
-            modelViewStack.translate(center_x, center_y, z);
-            spriteShader.setUniformMatrix4(SpriteShader.Uniforms.MODEL_VIEW_MATRIX, false, modelViewStack.current());
+        float z = world.getHeightMap().getNearestHeight(center_x, center_y);
 
-            try (var _ = context.withCullMode(CullMode.BACK)) {
-                // Pass 1: Depth Prime (Write Depth, No Color)
-                try (var _ = context.withDepthMode(DepthMode.READ_WRITE); var _ = context.withColorMask(false, false,
-                        false, false); var _ = context.withBlendMode(BlendMode.NONE)) {
+        modelViewStack.push();
+        modelViewStack.translate(center_x, center_y, z);
+        spriteShader.setUniformMatrix4(SpriteShader.Uniforms.MODEL_VIEW_MATRIX, false, modelViewStack.current());
 
-                    sprite.renderShader(spriteShader, 0, 0f, built_renderer.getSpriteList());
-                }
+        try (var _ = context.withCullMode(CullMode.BACK)) {
+            // Pass 1: Depth Prime (Write Depth, No Color)
+            try (var _ = context.withDepthMode(DepthMode.READ_WRITE); var _ = context.withColorMask(false, false,
+                    false, false); var _ = context.withBlendMode(BlendMode.NONE)) {
 
-                // Pass 2: Color Render (No Depth Write, Equal Depth)
-                try (var _ = context.withDepthMode(DepthMode.READ_ONLY); var _ = context.withColorMask(true, true, true,
-                        true); var _ = context.withBlendMode(BlendMode.ALPHA)) {
-
-                    sprite.renderShader(spriteShader, 0, 0f, built_renderer.getSpriteList());
-                }
-            } finally {
-                spriteShader.setUniform(SpriteShader.Uniforms.DESATURATE, 0.0f);
-                spriteShader.setUniform(SpriteShader.Uniforms.MODULATE_COLOR, false);
-                spriteShader.setUniform(SpriteShader.Uniforms.ALPHA_TEST_VALUE, 0.3f);
+                sprite.renderShader(spriteShader, 0, 0f, built_renderer.getSpriteList());
             }
 
-            modelViewStack.pop();
+            // Pass 2: Color Render (No Depth Write, Equal Depth)
+            try (var _ = context.withDepthMode(DepthMode.READ_ONLY); var _ = context.withColorMask(true, true, true,
+                    true); var _ = context.withBlendMode(BlendMode.ALPHA)) {
+
+                sprite.renderShader(spriteShader, 0, 0f, built_renderer.getSpriteList());
+            }
         }
+
+        modelViewStack.pop();
     }
 }

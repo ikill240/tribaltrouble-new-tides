@@ -31,5 +31,7 @@ public record RaceIcons(@NonNull IconQuad unitStatusIcon,
                         @NonNull Supplier<@NonNull String> magic1Desc,
                         @NonNull ModeIconQuads magic2Icon,
                         @NonNull Supplier<@NonNull String> magic2Desc,
+                        @NonNull ModeIconQuads magic3Icon,
+                        @NonNull Supplier<@NonNull String> magic3Desc,
                         @NonNull ModeIconQuads shipIcon) {
 }

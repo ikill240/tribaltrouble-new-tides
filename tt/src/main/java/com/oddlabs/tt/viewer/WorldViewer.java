@@ -15,6 +15,7 @@ import com.oddlabs.tt.delegate.InGameMainMenu;
 import com.oddlabs.tt.delegate.SelectionDelegate;
 import com.oddlabs.tt.event.LocalEventQueue;
 import com.oddlabs.tt.global.Globals;
+import com.oddlabs.tt.global.Settings;
 import com.oddlabs.tt.gui.ActionButtonPanel;
 import com.oddlabs.tt.gui.GUIRoot;
 import com.oddlabs.tt.gui.Group;
@@ -63,7 +64,7 @@ import java.util.List;
 import java.util.ResourceBundle;
 import java.util.stream.Collectors;
 
-public final class WorldViewer implements Animated, AutoCloseable {
+public final class WorldViewer implements Animated, AutoCloseable, com.oddlabs.tt.camera.CameraHost {
 
     private static final String[] GAMESPEED_STRINGS = new String[]{"paused", "slow", "normal", "fast", "ludicrous"};
 
@@ -236,8 +237,28 @@ public final class WorldViewer implements Animated, AutoCloseable {
             }
         };
         PlayerInfo[] player_infos = Arrays.stream(player_slots).map(PlayerSlot::getInfo).toArray(PlayerInfo[]::new);
+        // Was: World.java assigned colors via a sequential iterator over team_colours, purely by
+        // POSITION in player_infos. WorldStarter/ReplayWorldStarter compact out closed slots before
+        // player_slots ever reaches here, which shifts every later player's position in the compacted
+        // array - so closing one slot could silently reassign a completely different color to every
+        // player after it (e.g. "AI supposed to be red turns blue when the slot before it is closed").
+        // Each PlayerSlot object survives compaction unchanged (only the array is filtered, not the
+        // objects), so getSlot() still returns each player's ORIGINAL lobby slot index - using that to
+        // look up their color keeps it correct regardless of which slots are closed.
+        Vector4fc[] team_colours = Settings.getSettings().team_colours;
+        Vector4fc[] player_colors = new Vector4fc[player_slots.length];
+        for (int i = 0; i < player_slots.length; i++) {
+            player_colors[i] = team_colours[player_slots[i].getSlot()];
+        }
+        // player_infos is already indexed the same way generate()'s resulting start positions
+        // will be, so this is a direct, correctly-aligned per-player team lookup - see
+        // WorldGenerator.generate()'s own comment for how it's used.
+        int[] player_teams = new int[player_infos.length];
+        for (int i = 0; i < player_infos.length; i++) {
+            player_teams[i] = player_infos[i].getTeam();
+        }
         WorldInfo world_info = generator.generate(player_infos.length, world_params.getInitialUnitCount(),
-                ingame_info.getRandomStartPosition());
+                ingame_info.getRandomStartPosition(), world_params.isTeamTogether(), player_teams);
         this.world = World.newWorld(audio_impl, landscape_resources, races_resources, listener, world_params,
                 world_info, generator.getTerrainType(), player_infos, worldFog, colors);
         this.local_player = world.getPlayers()[player_slot];
@@ -327,9 +348,10 @@ public final class WorldViewer implements Animated, AutoCloseable {
             @NonNull Player player, @NonNull UnitInfo unit_info, int initial_gamespeed) {
         if (slot.getType() == PlayerSlot.AI) {
             AI ai = null;
-            switch (slot.getAIDifficulty()) {
+            switch (ingame_info.resolveAIDifficulty(slot.getAIDifficulty())) { // campaign: chosen enemy AI
                 case PlayerSlot.AI_NORMAL -> ai = new AdvancedAI(player, unit_info, AdvancedAI.DIFFICULTY_NORMAL);
-                case PlayerSlot.AI_HARD -> ai = new AdvancedAI(player, unit_info, AdvancedAI.DIFFICULTY_HARD);
+                case PlayerSlot.AI_HARD, PlayerSlot.AI_EXPERT, PlayerSlot.AI_ULTRA, PlayerSlot.AI_FABLE,
+                        PlayerSlot.AI_GAUNTLET -> ai = new AdvancedAI(player, unit_info, AdvancedAI.DIFFICULTY_HARD);
                 case PlayerSlot.AI_EASY -> ai = new AdvancedAI(player, unit_info, AdvancedAI.DIFFICULTY_EASY);
                 case PlayerSlot.AI_BATTLE_TUTORIAL -> ai = new PassiveAI(player, unit_info, true);
                 case PlayerSlot.AI_TOWER_TUTORIAL -> {
@@ -346,7 +368,9 @@ public final class WorldViewer implements Animated, AutoCloseable {
             player.setAI(ai);
         } else {
             player.setPreferredGamespeed(initial_gamespeed);
-            boolean archipelago = world_params.getMapSize() == Game.SIZE_ARCHIPELAGO;
+            // more units than start cells: they share them
+            int slots = Math.max(1, starting_location.length / 2);
+            boolean archipelago = world_params.getMapSize() == Game.SIZE_ARCHIPELAGO && !world.isExtended(); // (New Tides starts ashore)
             List<Ship> ships = null;
             if (archipelago) {
                 int x = UnitGrid.toGridCoordinate(starting_location[0]);
@@ -355,28 +379,32 @@ public final class WorldViewer implements Animated, AutoCloseable {
             }
             int i = 0;
             for (int j = 0; j < unit_info.numPeons(); j++, i++) {
-                Unit unit = new Unit(player, starting_location[2 * i], starting_location[2 * i + 1], null,
+                Unit unit = new Unit(player, starting_location[2 * (i % slots)], starting_location[2 * (i % slots) + 1],
+                        null,
                         player.getRace().getUnitTemplate(Race.UNIT_PEON));
                 if (ships != null) {
                     Ship.board(ships, unit);
                 }
             }
             for (int j = 0; j < unit_info.numRockWarriors(); j++, i++) {
-                Unit unit = new Unit(player, starting_location[2 * i], starting_location[2 * i + 1], null,
+                Unit unit = new Unit(player, starting_location[2 * (i % slots)], starting_location[2 * (i % slots) + 1],
+                        null,
                         player.getRace().getUnitTemplate(Race.UNIT_WARRIOR_ROCK));
                 if (ships != null) {
                     Ship.board(ships, unit);
                 }
             }
             for (int j = 0; j < unit_info.numIronWarriors(); j++, i++) {
-                Unit unit = new Unit(player, starting_location[2 * i], starting_location[2 * i + 1], null,
+                Unit unit = new Unit(player, starting_location[2 * (i % slots)], starting_location[2 * (i % slots) + 1],
+                        null,
                         player.getRace().getUnitTemplate(Race.UNIT_WARRIOR_IRON));
                 if (ships != null) {
                     Ship.board(ships, unit);
                 }
             }
             for (int j = 0; j < unit_info.numRubberWarriors(); j++, i++) {
-                Unit unit = new Unit(player, starting_location[2 * i], starting_location[2 * i + 1], null,
+                Unit unit = new Unit(player, starting_location[2 * (i % slots)], starting_location[2 * (i % slots) + 1],
+                        null,
                         player.getRace().getUnitTemplate(Race.UNIT_WARRIOR_RUBBER));
                 if (ships != null) {
                     Ship.board(ships, unit);
@@ -384,13 +412,22 @@ public final class WorldViewer implements Animated, AutoCloseable {
             }
             if (unit_info.hasChieftain()) {
                 Unit chieftain;
+                // the name the player chose (sent with their slot; their own setting alone) or the game's own
+                String chosen = player.getPlayerInfo().getChiefName();
+                if (chosen.isEmpty() && !ingame_info.isMultiplayer() && player == local_player)
+                    chosen = com.oddlabs.tt.player.PlayerInfo.clean(
+                            com.oddlabs.tt.global.Settings.getSettings().chief_name);
                 if (player.getRace().getChieftainAI() instanceof VikingChieftainAI)
-                    chieftain = new Unit(player, starting_location[2 * i], starting_location[2 * i + 1], null,
-                            player.getRace().getUnitTemplate(Race.UNIT_CHIEFTAIN), Utils.getBundleString(bundle,
+                    chieftain = new Unit(player, starting_location[2 * (i % slots)],
+                            starting_location[2 * (i % slots) + 1], null,
+                            player.getRace().getUnitTemplate(Race.UNIT_CHIEFTAIN),
+                            !chosen.isEmpty() ? chosen : Utils.getBundleString(bundle,
                                     "chieftain_name"), false);
                 else if (player.getRace().getChieftainAI() instanceof NativeChieftainAI)
-                    chieftain = new Unit(player, starting_location[2 * i], starting_location[2 * i + 1], null,
-                            player.getRace().getUnitTemplate(Race.UNIT_CHIEFTAIN), Utils.getBundleString(bundle,
+                    chieftain = new Unit(player, starting_location[2 * (i % slots)],
+                            starting_location[2 * (i % slots) + 1], null,
+                            player.getRace().getUnitTemplate(Race.UNIT_CHIEFTAIN),
+                            !chosen.isEmpty() ? chosen : Utils.getBundleString(bundle,
                                     "native_chieftain_name"), false);
                 else
                     throw new RuntimeException("Unknown chieftain AI");
@@ -476,5 +513,9 @@ public final class WorldViewer implements Animated, AutoCloseable {
 
     public @NonNull SelectionDelegate getDelegate() {
         return delegate;
+    }
+
+    public @NonNull InGameInfo getInGameInfo() {
+        return ingame_info;
     }
 }

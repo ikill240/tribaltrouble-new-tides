@@ -6,6 +6,7 @@ import com.oddlabs.tt.model.DeployType;
 import com.oddlabs.tt.input.GameAction;
 import com.oddlabs.tt.model.Supply;
 import com.oddlabs.tt.model.Ship;
+import com.oddlabs.tt.model.SupplyContainer;
 import com.oddlabs.tt.player.Player;
 import com.oddlabs.tt.player.PlayerInterface;
 import com.oddlabs.tt.viewer.WorldViewer;
@@ -40,7 +41,7 @@ public final class DeploySpinner extends IconSpinner {
         this.current_building = current_building;
         this.deploy_type = deploy_type;
         this.supply_type = supply_type;
-        if (!current_building.isDead())
+        if (!current_building.isDead() && current_building.getDeployContainer(deploy_type) != null) // may have none
             num_orders = current_building.getDeployContainer(deploy_type).getNumOrders();
     }
 
@@ -57,6 +58,8 @@ public final class DeploySpinner extends IconSpinner {
     public int computeCount() {
         if (current_building != null && !current_building.isDead()) {
             DeployContainer deploy_container = current_building.getDeployContainer(deploy_type);
+            if (deploy_container == null)
+                return 0;
             return Math.min(deploy_container.getMaxSupplyCount(),
                     Math.max(0, deploy_container.getNumSupplies() + getOrderDiff()));
         } else
@@ -69,7 +72,8 @@ public final class DeploySpinner extends IconSpinner {
     }
 
     public int getOrderDiff() {
-        if (current_building != null && !current_building.isDead()) {
+        if (current_building != null && !current_building.isDead() && current_building.getDeployContainer(
+                deploy_type) != null) {
             return num_orders - current_building.getDeployContainer(deploy_type).getNumOrders();
         } else {
             return 0;
@@ -77,19 +81,24 @@ public final class DeploySpinner extends IconSpinner {
     }
 
     private void order(int num) {
-        if (!current_building.isDead())
+        if (current_building != null && !current_building.isDead() && num != 0
+                && current_building.getDeployContainer(deploy_type) != null)
             player_interface.deployUnits(current_building, deploy_type, num);
     }
 
     @Override
     protected void increase(int amount) {
-        if (current_building.isDead()) {
+        if (current_building == null || current_building.isDead()) { // no building (yet)
             return;
         }
 
+        if (current_building.getDeployContainer(deploy_type) == null) // a building (a ship) that can't deploy this
+            return;
         if (current_building instanceof Ship ship) {
             // Handle ships case
             var hr = ship.getShipHR();
+            if (hr == null) // a ship not yet built
+                return;
             int num_units;
             switch (deploy_type) {
                 case DeployType.ROCK_WARRIOR, DeployType.IRON_WARRIOR, DeployType.RUBBER_WARRIOR -> {
@@ -100,7 +109,8 @@ public final class DeploySpinner extends IconSpinner {
                     num_units = hr.countPeons();
                 }
                 default -> {
-                    num_units = Math.min(hr.countPeons(), ship.getSupplyContainer(supply_type).getNumSupplies());
+                    SupplyContainer held = ship.getSupplyContainer(supply_type); // none for New Tides' stores
+                    num_units = held == null ? 0 : Math.min(hr.countPeons(), held.getNumSupplies());
                 }
             }
             num_units -= ship.getDeployContainer(deploy_type).getNumSupplies();
@@ -114,7 +124,8 @@ public final class DeploySpinner extends IconSpinner {
             int num_units = current_building.getUnitContainer().getNumSupplies();
             int num_supplies = Integer.MAX_VALUE;
             if (supply_type != null) {
-                num_supplies = current_building.getSupplyContainer(supply_type).getNumSupplies();
+                SupplyContainer held = current_building.getSupplyContainer(supply_type); // may be missing
+                num_supplies = held == null ? 0 : held.getNumSupplies();
             }
 
             if (num_units > getOrderDiff() && num_supplies > getOrderDiff()) {
@@ -132,7 +143,8 @@ public final class DeploySpinner extends IconSpinner {
 
     @Override
     protected void decrease(int amount) {
-        if (current_building.isDead()) return;
+        if (current_building == null || current_building.isDead() || current_building.getDeployContainer(
+                deploy_type) == null) return;
 
         if (computeCount() > 0) {
             int num_units = current_building.getDeployContainer(deploy_type).getNumSupplies();
@@ -164,9 +176,31 @@ public final class DeploySpinner extends IconSpinner {
 
     @Override
     protected float getProgress() {
-        if (!current_building.isDead())
+        if (current_building != null && !current_building.isDead() && current_building.getDeployContainer(
+                deploy_type) != null)
             return current_building.getDeployContainer(deploy_type).getBuildProgress();
         else
             return 0;
+    }
+
+    @Override
+    protected boolean isLocked() {
+        return deploy_type != null && viewer.getLocalPlayer().isLocked(com.oddlabs.tt.model.Unlocks.keyFor(
+                deploy_type));
+    }
+
+    @Override
+    public boolean hasToolTip() { // a locked one still says what it is
+        return true;
+    }
+
+    @Override
+    public void appendToolTip(@NonNull ToolTipBox tool_tip_box) { // the unit card under the tip
+        super.appendToolTip(tool_tip_box);
+        if (isLocked())
+            tool_tip_box.append(" - " + UnitInfoText.locked());
+        int unit = UnitInfoText.unitFor(deploy_type);
+        if (unit >= 0 && viewer.getWorld().isExtended())
+            tool_tip_box.append("\n" + UnitInfoText.forTraining(viewer.getLocalPlayer(), unit));
     }
 }

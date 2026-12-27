@@ -9,7 +9,7 @@ import java.util.function.Supplier;
 
 /** a click-able button represented by an icon */
 public class IconButton extends ButtonObject {
-    private final @NonNull ModeIconQuads icon;
+    private @NonNull ModeIconQuads icon;
     private @Nullable IconDisabler icon_disabler;
 
     public IconButton(@NonNull ModeIconQuads icon, @Nullable Supplier<@NonNull String> tool_tip) {
@@ -26,6 +26,29 @@ public class IconButton extends ButtonObject {
 
     public final void setIconDisabler(@Nullable IconDisabler icon_disabler) {
         this.icon_disabler = icon_disabler;
+    }
+
+    private @Nullable IconDisabler hider;
+
+    /** Hides the button while the condition holds (something the tribe hasn't learned yet). */
+    public final void setHider(@Nullable IconDisabler hider) {
+        this.hider = hider;
+    }
+
+    @Override
+    protected boolean isHidden() {
+        return hider != null && hider.isDisabled();
+    }
+
+    // Lets a button's icon be swapped after construction - needed for a magic button whose icon
+    // should reflect whichever race the currently-selected chieftain is ACTUALLY casting with
+    // (see Unit.getMagicRaceOverride()), rather than being permanently fixed to whichever race the
+    // button happened to be built for. Re-applies setDim() too, in case the new icon has different
+    // dimensions than the one it's replacing.
+    public final void setIcon(@NonNull ModeIconQuads icon) {
+        this.icon = icon;
+        var normal = icon.quad(ModeIconQuads.Mode.NORMAL);
+        setDim(normal.getWidth(), normal.getHeight());
     }
 
     public final void doUpdate() {

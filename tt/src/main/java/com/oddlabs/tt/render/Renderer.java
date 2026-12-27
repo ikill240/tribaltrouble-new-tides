@@ -21,6 +21,7 @@ import com.oddlabs.tt.form.WarningForm;
 import com.oddlabs.tt.global.Globals;
 import com.oddlabs.tt.global.GlobalsInit;
 import com.oddlabs.tt.global.Settings;
+import org.joml.Vector4fc;
 import com.oddlabs.tt.gui.GUI;
 import com.oddlabs.tt.gui.GUIRoot;
 import com.oddlabs.tt.gui.Languages;
@@ -407,7 +408,7 @@ public final class Renderer implements AutoCloseable {
             if (os_name.contains("mac")) {
                 if (userHome != null) {
                     Path appSupport = userHome.resolve("Library/Application Support/" + Globals.GAME_NAME);
-                    Path config = userHome.resolve(".config/tribaltrouble");
+                    Path config = userHome.resolve(".config/" + com.oddlabs.tt.global.Edition.DIR_NAME);
 
                     if (isUsable(appSupport)) existing = appSupport;
                     else if (isUsable(config)) existing = config;
@@ -416,15 +417,16 @@ public final class Renderer implements AutoCloseable {
                     fallback = config;
                 }
             } else if (os_name.contains("linux") || os_name.contains("unix")) {
-                Path legacyDot = userHome != null ? userHome.resolve(".tribaltrouble") : null;
+                Path legacyDot = userHome != null ? userHome.resolve(
+                        "." + com.oddlabs.tt.global.Edition.DIR_NAME) : null;
                 Path omarDot = userHome != null ? userHome.resolve("." + Globals.GAME_NAME) : null;
-                Path currentDot = Path.of(".tribaltrouble");
+                Path currentDot = Path.of("." + com.oddlabs.tt.global.Edition.DIR_NAME);
 
                 Path xdg;
                 if (xdgConfigHome != null && !xdgConfigHome.isEmpty()) {
-                    xdg = Path.of(xdgConfigHome).resolve("tribaltrouble");
+                    xdg = Path.of(xdgConfigHome).resolve(com.oddlabs.tt.global.Edition.DIR_NAME);
                 } else if (userHome != null) {
-                    xdg = userHome.resolve(".config/tribaltrouble");
+                    xdg = userHome.resolve(".config/" + com.oddlabs.tt.global.Edition.DIR_NAME);
                 } else {
                     xdg = null;
                 }
@@ -480,7 +482,7 @@ public final class Renderer implements AutoCloseable {
             Path preferredLog = null;
             if (os_name.contains("mac")) {
                 if (userHome != null) {
-                    preferredLog = userHome.resolve("Library/Logs/TribalTrouble");
+                    preferredLog = userHome.resolve("Library/Logs/" + Globals.GAME_NAME);
                 }
             } else if (os_name.contains("linux") || os_name.contains("unix")) {
                 String xdgStateHome = null;
@@ -490,9 +492,9 @@ public final class Renderer implements AutoCloseable {
                 }
 
                 if (xdgStateHome != null && !xdgStateHome.isEmpty()) {
-                    preferredLog = Path.of(xdgStateHome).resolve("tribaltrouble/logs");
+                    preferredLog = Path.of(xdgStateHome).resolve(com.oddlabs.tt.global.Edition.DIR_NAME + "/logs");
                 } else if (userHome != null) {
-                    preferredLog = userHome.resolve(".local/state/tribaltrouble/logs");
+                    preferredLog = userHome.resolve(".local/state/" + com.oddlabs.tt.global.Edition.DIR_NAME + "/logs");
                 }
             } else {
                 // Windows
@@ -503,7 +505,7 @@ public final class Renderer implements AutoCloseable {
                 }
 
                 if (localAppData != null) {
-                    preferredLog = Path.of(localAppData).resolve("TribalTrouble\\logs");
+                    preferredLog = Path.of(localAppData).resolve(Globals.GAME_NAME + "\\logs");
                 }
             }
 
@@ -575,7 +577,7 @@ public final class Renderer implements AutoCloseable {
                     zipped ? "event.log.gz" : "event.log");
             logger.info("last_event_log_path = " + last_event_log_path);
             // Only use when anal debugging
-//			ChecksumLogger.initLogging();
+//            ChecksumLogger.initLogging();
             LocalEventQueue.getQueue().loadEvents(last_event_log_path, zipped);
             SteamManager.detach();
         }
@@ -775,12 +777,17 @@ public final class Renderer implements AutoCloseable {
                                 GeometryRegistry.isEventActive(
                                         GeometryRegistry.HALLOWEEN), WeatherConditions.Precip.NONE)).build();
         PlayerInfo[] players = new PlayerInfo[]{player_info};
-        WorldInfo world_info = generator.generate(players.length, world_params.getInitialUnitCount(), 0f);
+        WorldInfo world_info = generator.generate(players.length, world_params.getInitialUnitCount(), 0f, false,
+                null); // decorative single-player background world, no real teams to group
         FogInfo fog_info = generator.getFogInfo();
         RenderQueues render_queues = new RenderQueues();
         LandscapeResources landscape_resources = World.loadCommon(render_queues);
+        // This is the decorative main-menu background world (a single dummy player), so any color
+        // works - using team_colours[0] to match what the old always-fresh iterator would have
+        // produced for a single-element array anyway.
+        Vector4fc[] player_colors = new Vector4fc[]{Settings.getSettings().team_colours[0]};
         World world = World.newWorld(AudioManager.getManager(), landscape_resources, null, new NotificationListener() {
-        }, world_params, world_info, generator.getTerrainType(), players, fog_info);
+        }, world_params, world_info, generator.getTerrainType(), players, fog_info, player_colors);
         AnimationManager manager = new AnimationManager();
         LandscapeRenderer landscape_renderer = new LandscapeRenderer(world, world_info, manager);
         Player local_player = world.getPlayers()[0];
@@ -804,7 +811,7 @@ public final class Renderer implements AutoCloseable {
                     "sound_not_available_message")));
         }
         if (!initNetwork(network)) {
-//			if (true) {
+//            if (true) {
             ResourceBundle bundle = ResourceBundle.getBundle(Renderer.class.getName());
             gui_root.addModalForm(new MessageForm(i18n("network_not_available_caption"),
                     i18n("network_not_available_message"),
@@ -812,11 +819,11 @@ public final class Renderer implements AutoCloseable {
         }
         // We'll leave out the reporting, since checksum errors can happen when a peer is disconnected halfway through it's EOT
         // broadcast
-        /*		if (Globals.checksum_error_in_last_game) {
-        		Globals.checksum_error_in_last_game = false;
-        		ResourceBundle bundle = ResourceBundle.getBundle(Renderer.class.getName());
-        		GUIRoot.getGUIRoot().addModalForm(new QuestionForm(i18n("checksum_error_message"), new BugReportListener()));
-        		}*/
+        /*        if (Globals.checksum_error_in_last_game) {
+                Globals.checksum_error_in_last_game = false;
+                ResourceBundle bundle = ResourceBundle.getBundle(Renderer.class.getName());
+                GUIRoot.getGUIRoot().addModalForm(new QuestionForm(i18n("checksum_error_message"), new BugReportListener()));
+                }*/
         return renderer;
     }
 
@@ -962,7 +969,7 @@ public final class Renderer implements AutoCloseable {
             } catch (Exception _) {
             } // ignore if not created
 
-            window.setTitle("Tribal Trouble");
+            window.setTitle(com.oddlabs.tt.global.Edition.TITLE);
             // Fullscreen handled in create
 
             SerializableDisplayMode target_mode;

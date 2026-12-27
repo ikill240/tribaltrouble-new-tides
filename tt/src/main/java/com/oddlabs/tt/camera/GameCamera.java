@@ -9,28 +9,27 @@ import com.oddlabs.tt.input.InputPhase;
 import com.oddlabs.tt.landscape.World;
 import com.oddlabs.tt.render.Renderer;
 import com.oddlabs.tt.util.Target;
-import com.oddlabs.tt.viewer.WorldViewer;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
-public class GameCamera extends Camera {
+public class GameCamera extends Camera { // not final: the map editor's camera extends it
     public static final int SCROLL_BUFFER = 5;
     private static final float INIT_DISTANCE = 50;
     private static final float ANGLE_DELTA = (float) (Math.PI / 2);
-    public static final float MAX_Z = 100f;
+    public static final float MAX_Z = 1500f;//og 100
     private static final float GROUND_CLEARANCE = 1.0f;
     private static final float ZOOM_Z_DIR_MIN = -(float) Math.tan(Math.PI / 6);
     private static final float SCROLL_ACCELERATION_SECONDS_MAX = 1f;
     private static final float SCROLL_ACCELERATION_FACTOR = 2.5f;
-    private static final float SCROLL_START_MAX_SPEED = 60f;
+    private static final float SCROLL_START_MAX_SPEED = 80f;//og 60
     private static final float ROTATE_PICKING_ANGLE_MAX = (-(Globals.FOV) - 10) * ((float) Math.PI / 180) * .5f;
-    private static final float ZOOM_SPEED = 50f;
+    private static final float ZOOM_SPEED = 40f;
     public static final float CINEMATIC_MAX_Z = 300f;
     private static final float CINEMATIC_SMOOTHNESS_FACTOR = 4f;
     private static final float ORBIT_SPEED = (float) (Math.PI / 8);
     private static final float AUTO_PAN_SPEED = 25f;
 
-    private final @NonNull WorldViewer viewer;
+    private final @NonNull CameraHost viewer;
 
     private float left_dir_x;
     private float left_dir_y;
@@ -58,7 +57,7 @@ public class GameCamera extends Camera {
     private float orbit_x;
     private float orbit_y;
 
-    public GameCamera(@NonNull WorldViewer viewer, @NonNull CameraState camera) {
+    public GameCamera(@NonNull CameraHost viewer, @NonNull CameraState camera) {
         super(viewer.getWorld().getHeightMap(), camera);
         this.default_rotate_radius = viewer.getWorld().getHeightMap().getMetersPerWorld() / 4f;
         this.viewer = viewer;

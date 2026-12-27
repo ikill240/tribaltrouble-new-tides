@@ -44,6 +44,13 @@ public final class InGameMainMenu extends Menu {
         abort.addMouseClickListener(new AbortListener());
     }
 
+    /** A button of the game's own (the New Tides campaign's "Set sail" at home). */
+    public void addButton(@NonNull String text, @NonNull Runnable action) {
+        MenuButton button = new MenuButton(text, COLOR_NORMAL, COLOR_ACTIVE);
+        addChild(button);
+        button.addMouseClickListener((_, _, _, _) -> action.run());
+    }
+
     @Override
     protected void addButtons() {
         addResumeButton();

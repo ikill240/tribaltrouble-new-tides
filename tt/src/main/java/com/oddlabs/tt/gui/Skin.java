@@ -64,7 +64,9 @@ public final class Skin {
 
     private Skin(@NonNull String xml_file) {
         Node root = Icons.loadFile(xml_file, new GUIErrorHandler());
-        Texture texture = Icons.loadTexture(root);
+        Texture texture = UiStyle.modern // the same layout, recoloured
+                ? Icons.loadTexture(root.getAttributes().getNamedItem(
+                        "texture").getNodeValue() + "_modern") : Icons.loadTexture(root);
         edit_font = parseEditFont(root);
         button_font = parseButtonFont(root);
         headline_font = parseHeadlineFont(root);

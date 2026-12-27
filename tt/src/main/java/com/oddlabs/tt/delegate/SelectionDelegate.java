@@ -23,12 +23,14 @@ import com.oddlabs.tt.model.Abilities;
 import com.oddlabs.tt.model.Action;
 import com.oddlabs.tt.model.Army;
 import com.oddlabs.tt.model.Building;
+import com.oddlabs.tt.model.MountUnitContainer;
 import com.oddlabs.tt.model.LandBuilding;
 import com.oddlabs.tt.model.BuildingTemplate;
 import com.oddlabs.tt.model.Selectable;
 import com.oddlabs.tt.model.Ship;
 import com.oddlabs.tt.model.Unit;
 import com.oddlabs.tt.model.UnitTemplate;
+import com.oddlabs.tt.player.Formation;
 import com.oddlabs.tt.model.behaviour.IdleController;
 import com.oddlabs.tt.render.CompassRenderer;
 import com.oddlabs.tt.render.GUIRenderer;
@@ -46,13 +48,16 @@ import java.util.List;
 import java.util.function.BooleanSupplier;
 import java.util.ResourceBundle;
 
-public final class SelectionDelegate extends ControllableCameraDelegate {
+public final class SelectionDelegate extends ControllableCameraDelegate implements com.oddlabs.tt.camera.MapCameraOwner { // MapCamera now takes any MapCameraOwner (the map editor uses it too)
     private static final ResourceBundle bundle = ResourceBundle.getBundle(SelectionDelegate.class.getName());
     private static final Vector4fc SELECTION_COLOR = Color.argb4v(0xFF_4C_FF_00);
     private static final GameAction[] ARMY_CREATES = new GameAction[]{GameAction.ARMY_CREATE_0, GameAction.ARMY_CREATE_1, GameAction.ARMY_CREATE_2, GameAction.ARMY_CREATE_3, GameAction.ARMY_CREATE_4, GameAction.ARMY_CREATE_5, GameAction.ARMY_CREATE_6, GameAction.ARMY_CREATE_7, GameAction.ARMY_CREATE_8, GameAction.ARMY_CREATE_9,
     };
     private static final GameAction[] ARMY_SELECTS = new GameAction[]{GameAction.ARMY_SELECT_0, GameAction.ARMY_SELECT_1, GameAction.ARMY_SELECT_2, GameAction.ARMY_SELECT_3, GameAction.ARMY_SELECT_4, GameAction.ARMY_SELECT_5, GameAction.ARMY_SELECT_6, GameAction.ARMY_SELECT_7, GameAction.ARMY_SELECT_8, GameAction.ARMY_SELECT_9
     };
+    // Parallel arrays: FORMATION_ACTIONS[i] is the keybind that switches to FORMATIONS[i].
+    private static final GameAction[] FORMATION_ACTIONS = new GameAction[]{GameAction.FORMATION_SQUARE, GameAction.FORMATION_DIAMOND, GameAction.FORMATION_CIRCLE, GameAction.FORMATION_TIGHT, GameAction.FORMATION_LOOSE, GameAction.FORMATION_BY_TYPE, GameAction.FORMATION_DEFAULT, GameAction.FORMATION_STAR};
+    private static final Formation[] FORMATIONS = new Formation[]{Formation.SQUARE, Formation.DIAMOND, Formation.CIRCLE, Formation.TIGHT, Formation.LOOSE, Formation.BY_TYPE, Formation.DEFAULT, Formation.STAR};
     private final @NonNull InGameChatForm chat_form;
     private static final int SPECTATOR_MARGIN = 10;
     private final List<Label> spectator_labels = new ArrayList<>();
@@ -241,6 +246,43 @@ public final class SelectionDelegate extends ControllableCameraDelegate {
                         event.consume();
                         return;
                     }
+                }
+
+                // Formations - Alt+1 through Alt+8.
+                for (int i = 0; i < FORMATIONS.length; i++) {
+                    if (event.consumeAction(FORMATION_ACTIONS[i])) {
+                        if (!map_mode && !observer) {
+                            // Was Player.setFormation(Formation) with no selection - a single,
+                            // global setting applied to every future order for every unit
+                            // regardless of what was actually selected. Now applies only to the
+                            // units in the CURRENT SELECTION at the moment this shortcut is
+                            // pressed (filtered to Abilities.TARGET, matching how Picker.
+                            // pickTarget() itself selects which units in an Army an order actually
+                            // applies to), per an explicit request that formations be a property
+                            // of the selected units, not a universal player-wide mode.
+                            Selectable<?>[] selection = getViewer().getSelection().getCurrentSelection().filter(
+                                    Abilities.TARGET);
+                            getViewer().getLocalPlayer().setFormation(selection, FORMATIONS[i]);
+                            getGUIRoot().getInfoPrinter().print(Utils.getBundleString(
+                                    ResourceBundle.getBundle(SelectionDelegate.class.getName()),
+                                    "formation_" + FORMATIONS[i].name().toLowerCase()));
+                        }
+                        event.consume();
+                        return;
+                    }
+                }
+
+                // Stand Ground - "Y", applies to whatever's currently selected. Goes through
+                // PlayerInterface.standGround(...) (network-safe, same as every other unit
+                // command here) rather than calling Unit.standGround() directly on each selected
+                // unit from this input-handling code.
+                if (event.consumeAction(GameAction.STAND_GROUND)) {
+                    if (!map_mode && !observer) {
+                        var set = getViewer().getSelection().getCurrentSelection().getSet();
+                        getViewer().getPeerHub().getPlayerInterface().standGround(set.toArray(new Selectable<?>[0]));
+                    }
+                    event.consume();
+                    return;
                 }
 
                 if (event.consumeAction(GameAction.GLOBAL_CHAT)) {
@@ -545,9 +587,49 @@ public final class SelectionDelegate extends ControllableCameraDelegate {
         if (button == MouseButton.LEFT && !map_mode && !observer) {
             if (selection) {
                 selection = false;
+                boolean shift_down = Renderer.getLocalInput().isShiftDownCurrently();
+                // Ctrl + double click: select every visible unit of the exact same type (was Shift). Shift + double
+                // click adds the double-clicked group to what is already selected.
+                boolean select_by_type = Renderer.getLocalInput().isControlDownCurrently() && clicks > 1;
                 Selectable<?>[] picked = getViewer().getPicker().pickBoxed(
                         getViewer().getGUIRoot().getDelegate().getCamera().getState(), selection_x1, selection_y1,
-                        selection_x2, selection_y2, clicks);
+                        selection_x2, selection_y2, clicks, select_by_type);
+                // Double click on one of your own empty towers: everyone up in your towers on that island comes down
+                // (a double click on a manned tower still brings just that one down, below).
+                Selectable<?> clicked = getViewer().getPicker().getLastSinglePick();
+                if (clicks > 1 && clicked instanceof Building empty_tower && !empty_tower.isDead()
+                        && empty_tower.getOwner() == getViewer().getLocalPlayer()
+                        && empty_tower.getUnitContainer() instanceof MountUnitContainer empty_mount
+                        && empty_mount.getUnit() == null) {
+                    boolean any = false;
+                    for (Selectable<?> s : getViewer().getLocalPlayer().getUnits().getSet())
+                        if (s instanceof Building other && !other.isDead()
+                                && other.getIslandId() == empty_tower.getIslandId()
+                                && other.getUnitContainer() instanceof MountUnitContainer m && m.getUnit() != null) {
+                                    getViewer().getPeerHub().getPlayerInterface().exitTower(other);
+                                    any = true;
+                                }
+                    if (any) {
+                        pick_done = true;
+                        return;
+                    }
+                }
+                // Picker returns a single-element array specifically (not the normal
+                // select-all-of-type expansion) when double-clicking a tower with a unit currently
+                // mounted in it - see Picker.createSinglePick()'s comment. Ownership is checked
+                // here, not in Picker, matching how the existing building-select-all branch also
+                // defers ownership checks to this loop rather than Picker itself - you shouldn't
+                // be able to unmount an enemy's tower this way. Issues the exact same
+                // exitTower(...) command the "Exit Tower" action button already calls (see
+                // ActionButtonPanel.java), so this is a network-safe shortcut, not a separate
+                // action path.
+                if (clicks > 1 && picked.length == 1 && picked[0] instanceof Building tower
+                        && tower.getOwner() == getViewer().getLocalPlayer()
+                        && tower.getUnitContainer() instanceof MountUnitContainer mount_container
+                        && mount_container.getUnit() != null) {
+                    getViewer().getPeerHub().getPlayerInterface().exitTower(tower);
+                    return;
+                }
                 List<Selectable<UnitTemplate>> friendly_units = new ArrayList<>();
                 List<Ship> friendly_ships = new ArrayList<>();
                 Selectable<BuildingTemplate> friendly_building = null;
@@ -564,12 +646,39 @@ public final class SelectionDelegate extends ControllableCameraDelegate {
                             } else {
                                 throw new RuntimeException();
                             }
-                        } else {
-                            enemy = selectable;
-                        }
+                        } else if (selectable instanceof LandBuilding ally_building
+                                && !getViewer().getLocalPlayer().isEnemy(selectable.getOwner())) {
+                                    // An ally-owned building (not the local player's own, but not an enemy's
+                                    // either) was previously funneled into the plain "enemy" catch-all below,
+                                    // meaning it could only ever be targeted for attack, never selected as
+                                    // something to control. Routes it into friendly_building instead - the
+                                    // same slot the local player's own building uses - so it gets added to
+                                    // the selection and ActionButtonPanel shows the same building controls
+                                    // for it. Nothing downstream (SelectionArmy, Picker.pickTarget,
+                                    // Player.isValid()) checks ownership beyond "not an enemy" any more (see
+                                    // Player.isValid()'s own comment for the matching engine-side fix) - they
+                                    // operate on whatever's actually in the selection, so getting an ally's
+                                    // building into that selection is the entire fix needed here.
+                                    friendly_building = ally_building;
+                                } else if (selectable instanceof Ship ally_ship
+                                        && !getViewer().getLocalPlayer().isEnemy(selectable.getOwner())) {
+                                            // Same reasoning as the ally building case above, extended to units
+                                            // (ships and land units both) per an explicit follow-up request - was
+                                            // scoped to buildings only at first, but Player.isValid() (the actual
+                                            // engine-side gate every order-issuing method funnels through) was
+                                            // relaxed for any non-enemy owner regardless of type, so restricting
+                                            // selection to buildings only here was leaving that already-safe
+                                            // capability inaccessible for units specifically.
+                                            friendly_ships.add(ally_ship);
+                                        } else if (selectable instanceof Unit ally_unit
+                                                && !getViewer().getLocalPlayer().isEnemy(selectable.getOwner())) {
+                                                    friendly_units.add(ally_unit);
+                                                } else {
+                                                    enemy = selectable;
+                                                }
                     }
                 }
-                if (Renderer.getLocalInput().isShiftDownCurrently()
+                if (shift_down && !select_by_type // a shift double click adds the group too
                         && getViewer().getSelection().getCurrentSelection().size() > 0)
                     updateSelection(friendly_units, friendly_ships, friendly_building, enemy);
                 else
@@ -634,6 +743,8 @@ public final class SelectionDelegate extends ControllableCameraDelegate {
                         break;
                     case RIGHT: {
                         Army selection = getViewer().getSelection().getCurrentSelection();
+                        // Shift + right click queues the order instead of replacing the current one.
+                        boolean queue_order = Renderer.getLocalInput().isShiftDownCurrently();
                         if (selection.size() > 0) {
                             if (selection.containsAbility(Abilities.SAIL)) {
                                 getViewer().getPicker().pickSailingTarget(selection,
@@ -642,7 +753,8 @@ public final class SelectionDelegate extends ControllableCameraDelegate {
                             } else if (selection.containsAbility(Abilities.TARGET)) {
                                 getViewer().getPicker().pickTarget(selection,
                                         getViewer().getGUIRoot().getDelegate().getCamera().getState(),
-                                        getViewer().getPeerHub().getPlayerInterface(), x, y, Action.DEFAULT);
+                                        getViewer().getPeerHub().getPlayerInterface(), x, y, Action.DEFAULT,
+                                        queue_order);
                             }
                         }
                         break;

@@ -122,6 +122,8 @@ public abstract class Renderable<R extends Renderable<R>> extends ListElementImp
      */
     protected void render(@NonNull GUIRenderer renderer, float clip_left, float clip_right, float clip_bottom,
             float clip_top) {
+        if (isHidden()) // not drawn, not clickable
+            return;
         if (this instanceof Clipped) {
             IntBuffer scissor_box;
             if (GL11.glIsEnabled(GL11.GL_SCISSOR_TEST)) {
@@ -217,7 +219,14 @@ public abstract class Renderable<R extends Renderable<R>> extends ListElementImp
         return y - getY();
     }
 
+    /** Hidden objects are neither drawn nor picked (New Tides campaign: what isn't learned yet). */
+    protected boolean isHidden() {
+        return false;
+    }
+
     protected @Nullable R pick(float x, float y) {
+        if (isHidden())
+            return null;
         float trans_x = transformX(x);
         float trans_y = transformY(y);
         if (isFocusable() && trans_x >= 0 && trans_y >= 0 && trans_x < getWidth() && trans_y < getHeight()) {

@@ -16,29 +16,31 @@ import org.jspecify.annotations.NonNull;
  */
 public final class CompassRenderer {
 
-    private static final float RADIUS = 30f;
-    private static final float MARGIN = 50f;
-    private static final float BG_RADIUS = 32f;
-    private static final int BG_SEGMENTS = 32;
-    private static final float OUTLINE_RADIUS = 30f;
-    private static final float OUTLINE_THICKNESS = 1.5f;
-    private static final int OUTLINE_SEGMENTS = 30;
-    private static final float TICK_LENGTH = 6f;
-    private static final float NORTH_TICK_WIDTH = 2.5f;
-    private static final float TICK_WIDTH = 1.5f;
-    private static final float NEEDLE_LENGTH = 17f;
-    private static final float NEEDLE_WIDTH = 4f;
-    private static final float NEEDLE_START = 3f;
-    private static final float LABEL_OFFSET = 14f;
+    // Small, top-left (TT2 look): a dark disc with a gold rim, a tapered two-tone needle, N in red.
+    private static final float RADIUS = 18f;
+    private static final float MARGIN = 14f;
+    private static final float BG_RADIUS = 20f;
+    private static final int BG_SEGMENTS = 40;
+    private static final float OUTLINE_RADIUS = 19f;
+    private static final float OUTLINE_THICKNESS = 1.6f;
+    private static final int OUTLINE_SEGMENTS = 40;
+    private static final float TICK_LENGTH = 4f;
+    private static final float NORTH_TICK_WIDTH = 2f;
+    private static final float TICK_WIDTH = 1.2f;
+    private static final float NEEDLE_LENGTH = 13f;
+    private static final float NEEDLE_WIDTH = 5f;
+    private static final float NEEDLE_START = 0f;
+    private static final float LABEL_OFFSET = 9f;
     private static final float CENTER_DOT_SIZE = 3f;
 
-    private static final Vector4fc BG_COLOR = new Vector4f(0f, 0f, 0f, 0.4f);
-    private static final Vector4fc OUTLINE_COLOR = new Vector4f(0.7f, 0.7f, 0.7f, 0.6f);
-    private static final Vector4fc NORTH_COLOR = new Vector4f(0.9f, 0.2f, 0.2f, 0.85f);
-    private static final Vector4fc TICK_COLOR = new Vector4f(0.7f, 0.7f, 0.7f, 0.6f);
-    private static final Vector4fc CENTER_COLOR = new Vector4f(0.5f, 0.5f, 0.5f, 0.5f);
-    private static final Vector4fc LABEL_COLOR = new Vector4f(0.9f, 0.9f, 0.9f, 1f);
-    private static final Vector4fc NORTH_LABEL_COLOR = new Vector4f(1f, 0.3f, 0.3f, 1f);
+    private static final Vector4fc BG_COLOR = new Vector4f(.06f, .05f, .04f, 0.62f);
+    private static final Vector4fc OUTLINE_COLOR = new Vector4f(.86f, .68f, .32f, 0.9f);
+    private static final Vector4fc NORTH_COLOR = new Vector4f(0.92f, 0.22f, 0.18f, 0.95f);
+    private static final Vector4fc SOUTH_COLOR = new Vector4f(0.92f, 0.9f, 0.85f, 0.85f);
+    private static final Vector4fc TICK_COLOR = new Vector4f(.86f, .68f, .32f, 0.7f);
+    private static final Vector4fc CENTER_COLOR = new Vector4f(.86f, .68f, .32f, 1f);
+    private static final Vector4fc LABEL_COLOR = new Vector4f(0.9f, 0.9f, 0.9f, 0f); // (only N is labelled)
+    private static final Vector4fc NORTH_LABEL_COLOR = new Vector4f(1f, 0.35f, 0.3f, 1f);
 
     // Cardinal direction angles in world space (North = +Y = PI/2)
     private static final float NORTH_ANGLE = (float) (Math.PI / 2);
@@ -51,33 +53,21 @@ public final class CompassRenderer {
 
     public static void render(@NonNull GUIRenderer renderer, @NonNull Font font,
             float horizAngle, int screenWidth, int screenHeight) {
-        float cx = screenWidth - RADIUS - MARGIN;
-        float cy = RADIUS + MARGIN;
+        float cx = BG_RADIUS + MARGIN; // top left
+        float cy = screenHeight - BG_RADIUS - MARGIN - LABEL_OFFSET;
 
-        // Background circle (approximated with wedge quads)
         drawCircle(renderer, cx, cy, BG_RADIUS, BG_SEGMENTS, BG_COLOR);
-
-        // Circle outline (ring of thin quads)
         drawRing(renderer, cx, cy, OUTLINE_RADIUS, OUTLINE_THICKNESS, OUTLINE_SEGMENTS, OUTLINE_COLOR);
 
-        // Center dot
-        renderer.drawColoredQuad(cx - CENTER_DOT_SIZE / 2, cy - CENTER_DOT_SIZE / 2,
-                CENTER_DOT_SIZE, CENTER_DOT_SIZE, CENTER_COLOR);
-
-        // Cardinal tick marks — use matrix rotation for proper orientation
-        drawTick(renderer, cx, cy, horizAngle, NORTH_ANGLE, NORTH_TICK_WIDTH, NORTH_COLOR);
         drawTick(renderer, cx, cy, horizAngle, EAST_ANGLE, TICK_WIDTH, TICK_COLOR);
         drawTick(renderer, cx, cy, horizAngle, SOUTH_ANGLE, TICK_WIDTH, TICK_COLOR);
         drawTick(renderer, cx, cy, horizAngle, WEST_ANGLE, TICK_WIDTH, TICK_COLOR);
 
-        // North needle
         drawNeedle(renderer, cx, cy, horizAngle);
+        renderer.drawColoredQuad(cx - CENTER_DOT_SIZE / 2, cy - CENTER_DOT_SIZE / 2,
+                CENTER_DOT_SIZE, CENTER_DOT_SIZE, CENTER_COLOR);
 
-        // Cardinal labels
         drawLabel(renderer, font, cx, cy, horizAngle, NORTH_ANGLE, "N", NORTH_LABEL_COLOR);
-        drawLabel(renderer, font, cx, cy, horizAngle, EAST_ANGLE, "E", LABEL_COLOR);
-        drawLabel(renderer, font, cx, cy, horizAngle, SOUTH_ANGLE, "S", LABEL_COLOR);
-        drawLabel(renderer, font, cx, cy, horizAngle, WEST_ANGLE, "W", LABEL_COLOR);
     }
 
     /**
@@ -148,8 +138,14 @@ public final class CompassRenderer {
         stack.push();
         stack.translate(cx, cy, 0);
         stack.rotate(angleDeg, 0, 0, 1);
-        // Needle along +Y from NEEDLE_START to NEEDLE_START + NEEDLE_LENGTH
-        renderer.drawColoredQuad(-NEEDLE_WIDTH / 2, NEEDLE_START, NEEDLE_WIDTH, NEEDLE_LENGTH, NORTH_COLOR);
+        // a tapered blade: wide at the middle, a point at each end (red to the north, pale to the south)
+        int slices = 8;
+        float step = NEEDLE_LENGTH / slices;
+        for (int i = 0; i < slices; i++) {
+            float w = NEEDLE_WIDTH * (1f - (i + .5f) / slices);
+            renderer.drawColoredQuad(-w / 2, NEEDLE_START + i * step, w, step + .3f, NORTH_COLOR);
+            renderer.drawColoredQuad(-w / 2, -NEEDLE_START - (i + 1) * step, w, step + .3f, SOUTH_COLOR);
+        }
         stack.pop();
     }
 
