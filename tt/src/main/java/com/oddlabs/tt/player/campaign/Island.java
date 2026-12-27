@@ -76,13 +76,14 @@ public abstract class Island {
         WorldInitAction init_action = (@NonNull WorldViewer viewer) -> {
             world_viewer = viewer;
             Menu.completeGameSetupHack(world_viewer);
-            if (!campaign.getState().hasRubberWeapons()) {
+            boolean saga = campaign.getState().isSaga(); // the saga's own unlocks decide, not these
+            if (!saga && !campaign.getState().hasRubberWeapons()) {
                 viewer.getLocalPlayer().enableRubber(false);
             }
-            if (!campaign.getState().hasMagic0()) {
+            if (!saga && !campaign.getState().hasMagic0()) {
                 viewer.getLocalPlayer().enableMagic(0, false);
             }
-            if (!campaign.getState().hasMagic1()) {
+            if (!saga && !campaign.getState().hasMagic1()) {
                 viewer.getLocalPlayer().enableMagic(1, false);
             }
             Player[] players = viewer.getWorld().getPlayers();

@@ -88,8 +88,8 @@ public final class LoadCampaignBox extends GUIObject implements DeterministicSer
         Box box = Skin.getSkin().getMultiColumnComboBoxData().box();
         for (CampaignState campaign_state : campaign_states) {
             String race = switch (campaign_state.getRace()) {
-                case CampaignState.RACE_VIKINGS -> i18n("vikings");
-                case CampaignState.RACE_NATIVES -> i18n("natives");
+                case CampaignState.RACE_VIKINGS -> i18n(campaign_state.isSaga() ? "saga_vikings" : "vikings");
+                case CampaignState.RACE_NATIVES -> i18n(campaign_state.isSaga() ? "saga_natives" : "natives");
                 default -> throw new IllegalArgumentException("invalid race");
             };
             String difficulty = switch (campaign_state.getDifficulty()) {

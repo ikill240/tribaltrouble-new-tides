@@ -26,6 +26,7 @@ import com.oddlabs.tt.guievent.MouseClickListener;
 import com.oddlabs.tt.player.campaign.Campaign;
 import com.oddlabs.tt.player.campaign.CampaignState;
 import com.oddlabs.tt.player.campaign.NativeCampaign;
+import com.oddlabs.tt.player.campaign.SagaCampaign;
 import com.oddlabs.tt.player.campaign.VikingCampaign;
 import com.oddlabs.tt.util.Utils;
 import com.oddlabs.util.DeterministicSerializerLoopbackInterface;
@@ -47,6 +48,8 @@ public final class NewCampaignForm extends Form implements DeterministicSerializ
 
     private static final int INDEX_VIKINGS = 0;
     private static final int INDEX_NATIVES = 1;
+    private static final int INDEX_SAGA_VIKINGS = 2;
+    private static final int INDEX_SAGA_NATIVES = 3;
 
     private final @NonNull Menu main_menu;
     private final @NonNull CampaignForm campaign_form;
@@ -89,9 +92,13 @@ public final class NewCampaignForm extends Form implements DeterministicSerializ
         race_pulldown = new PulldownMenu<>();
         race_pulldown.addItem(new PulldownItem<>(i18n("vikings")));
         race_pulldown.addItem(new PulldownItem<>(i18n("natives")));
+        if (com.oddlabs.tt.global.Edition.new_tides) { // The Rising Tide, the New Tides campaign
+            race_pulldown.addItem(new PulldownItem<>(i18n("saga_vikings")));
+            race_pulldown.addItem(new PulldownItem<>(i18n("saga_natives")));
+        }
         race_pulldown.addItemChosenListener(new RaceListener());
         PulldownButton<Void> race_pb = new PulldownButton<>(gui_root, race_pulldown,
-                INDEX_VIKINGS,
+                com.oddlabs.tt.global.Edition.new_tides ? INDEX_SAGA_VIKINGS : INDEX_VIKINGS,
                 com.oddlabs.tt.global.Edition.new_tides ? 230 : 100);
         group.addChild(race_label);
         group.addChild(race_pb);
@@ -200,6 +207,12 @@ public final class NewCampaignForm extends Form implements DeterministicSerializ
             case 1:
                 campaign = new NativeCampaign(network, gui_root);
                 campaign.getState().setRace(CampaignState.RACE_NATIVES);
+                break;
+            case INDEX_SAGA_VIKINGS:
+                campaign = new SagaCampaign(network, gui_root, CampaignState.RACE_VIKINGS);
+                break;
+            case INDEX_SAGA_NATIVES:
+                campaign = new SagaCampaign(network, gui_root, CampaignState.RACE_NATIVES);
                 break;
             default:
                 throw new IllegalArgumentException();

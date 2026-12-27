@@ -100,6 +100,7 @@ public final class Settings implements Serializable {
     public float ui_scale = 0.0f; // 0.0 = 100% (Scale 1.0), 1.0 = Max Scale
     private final boolean developer_mode = Boolean.getBoolean("com.oddlabs.tt.developer");
     public boolean has_native_campaign = developer_mode;
+    public boolean saga_rift_open; // the Natives' New Tides campaign has finished its first two chapters
 
     public final boolean save_event_log = true;
     public boolean generate_dummy_worlds = false;
@@ -243,6 +244,7 @@ public final class Settings implements Serializable {
         setProperty(props, "crashed", crashed, defaults.crashed);
         setProperty(props, "username", username, defaults.username);
         setProperty(props, "chief_name", chief_name, defaults.chief_name);
+        setProperty(props, "saga_rift_open", saga_rift_open, defaults.saga_rift_open);
         setProperty(props, "tribe_name", tribe_name, defaults.tribe_name);
         setProperty(props, "pw_digest", pw_digest, defaults.pw_digest);
         setProperty(props, "remember_login", remember_login, defaults.remember_login);
@@ -322,6 +324,7 @@ public final class Settings implements Serializable {
         crashed = getBoolean(props, "crashed", crashed);
         username = props.getProperty("username", username);
         chief_name = props.getProperty("chief_name", chief_name);
+        saga_rift_open = getBoolean(props, "saga_rift_open", saga_rift_open);
         tribe_name = props.getProperty("tribe_name", tribe_name);
         pw_digest = props.getProperty("pw_digest", pw_digest);
         remember_login = getBoolean(props, "remember_login", remember_login);

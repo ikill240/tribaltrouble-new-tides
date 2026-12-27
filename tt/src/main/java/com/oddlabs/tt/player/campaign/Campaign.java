@@ -43,16 +43,30 @@ public abstract class Campaign {
         GUIRoot gui_root = viewer.getGUIRoot();
         new GameOverDelayTrigger(viewer, gui_root.getDelegate().getCamera(), game_over_message);
         doDefeated();
+        if (state.isSaga()) // (the New Tides campaign keeps what a lost island cost)
+            save(gui_root);
     }
 
     public final void doDefeated() {
+        onDefeated();
         state.setCurrentIsland(state.getPrevIsland());
+    }
+
+    /** An island was lost or given up (before the current island goes back to the last one). */
+    protected void onDefeated() {
     }
 
     public final void victory(final @NonNull WorldViewer viewer) {
         GUIRoot gui_root = viewer.getGUIRoot();
         new GameOverDelayTrigger(viewer, gui_root.getDelegate().getCamera(), i18n("island_complete"));
         save(gui_root);
+    }
+
+    /** Leaves the island without winning or losing it (the New Tides home island), saving the campaign. */
+    public final void leave(final @NonNull WorldViewer viewer, @NonNull String message) {
+        save(viewer.getGUIRoot());
+        viewer.getGUIRoot().pushDelegate(new com.oddlabs.tt.delegate.GameStatsDelegate(viewer,
+                viewer.getGUIRoot().getDelegate().getCamera(), message));
     }
 
     /** Saves the campaign among the others in the savegames file. */

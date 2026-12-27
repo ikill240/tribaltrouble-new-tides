@@ -120,8 +120,9 @@ public final class CampaignForm extends Form implements DeterministicSerializerL
     }
 
     public void load(@NonNull CampaignState campaign_state) {
-        Campaign campaign = campaign_state.getRace() == CampaignState.RACE_VIKINGS ? new VikingCampaign(network,
-                gui_root, campaign_state) : new NativeCampaign(network, gui_root, campaign_state);
+        Campaign campaign = campaign_state.isSaga() ? new com.oddlabs.tt.player.campaign.SagaCampaign(network, gui_root,
+                campaign_state) : campaign_state.getRace() == CampaignState.RACE_VIKINGS ? new VikingCampaign(network,
+                        gui_root, campaign_state) : new NativeCampaign(network, gui_root, campaign_state);
         setDisabled(true);
         if (campaign_state.getIslandState(0) == CampaignState.ISLAND_COMPLETED) {
             campaign.pushDelegate(network, gui_root.getGUI());

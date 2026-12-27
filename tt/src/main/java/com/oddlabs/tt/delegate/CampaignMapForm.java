@@ -21,6 +21,7 @@ import com.oddlabs.tt.input.InputEvent;
 import com.oddlabs.tt.input.InputPhase;
 import com.oddlabs.tt.player.campaign.Campaign;
 import com.oddlabs.tt.player.campaign.CampaignState;
+import com.oddlabs.tt.player.campaign.SagaCampaign;
 import com.oddlabs.tt.render.GUIRenderer;
 import com.oddlabs.tt.render.Renderer;
 import com.oddlabs.tt.steam.SteamAchievementNames;
@@ -63,7 +64,44 @@ public final class CampaignMapForm extends CameraDelegate<StaticCamera> implemen
         this.scale_x = gui_root.getWidth() / BASE_WIDTH;
         this.scale_y = gui_root.getHeight() / BASE_HEIGHT;
 
-        switch (campaign.getState().getRace()) {
+        if (campaign.getState().isSaga() && campaign instanceof SagaCampaign saga) { // the sea chart's pages
+            String news = saga.chapterNews(); // (a chapter just finished: the chart turns to the next page)
+            int shown = saga.getPage();
+            // the hidden crossings, once both their islands are known
+            if (campaign.getIcons() instanceof com.oddlabs.tt.gui.SagaCampaignIcons icons)
+                for (int i = 0; i < icons.getNumRoutes(); i++) {
+                    int[] r = icons.getRouteEnds(i);
+                    if (campaign.getState().getIslandState(r[0]) != CampaignState.ISLAND_HIDDEN
+                            && campaign.getState().getIslandState(r[1]) != CampaignState.ISLAND_HIDDEN)
+                        addChild(icons.getRoute(i));
+                }
+            // a tab for each page the tribe knows
+            int tab_x = 330;
+            for (int p = 0; p < SagaCampaign.NUM_PAGES; p++) {
+                if (!saga.pageOpen(p) && p != shown)
+                    continue;
+                final int page_index = p;
+                com.oddlabs.tt.gui.HorizButton tab = new com.oddlabs.tt.gui.HorizButton(
+                        saga.pageName(p), 150);
+                tab.addMouseClickListener((_, _, _, _) -> {
+                    if (page_index == saga.getPage())
+                        return;
+                    saga.setPage(page_index);
+                    gui_root.removeDelegate(this);
+                    gui_root.pushDelegate(new CampaignMapForm(network, gui_root, campaign));
+                });
+                addChild(tab);
+                tab.setPos(tab_x, 560);
+                if (p == shown)
+                    tab.setDisabled(true);
+                tab_x += 154;
+            }
+            if (news != null)
+                gui_root.addModalForm(new CampaignDialogForm(i18n("saga_header"), news,
+                        campaign.getIcons().getFaces()[0], Origin.AT_START, () -> {
+                        }));
+        } else
+            switch (campaign.getState().getRace()) {
             case CampaignState.RACE_VIKINGS -> {
                 if (campaign.getState().getIslandState(10) != CampaignState.ISLAND_HIDDEN) {
                     addChild(campaign.getIcons().getHiddenRoutes()[0]);
@@ -117,12 +155,65 @@ public final class CampaignMapForm extends CameraDelegate<StaticCamera> implemen
                     gui_root.addModalForm(dialog);
                 }
             }
-        }
+            }
 
         // Islands
         for (int i = 0; i < campaign.getIcons().getNumIslands(); i++) {
             MapIslandData data = campaign.getIcons().getMapIslandData(i);
+            if (data == null) // an island on another page of the chart
+                continue;
             int state = campaign.getState().getIslandState(i);
+            if (campaign.getState().isSaga()
+                    && campaign.getIcons() instanceof com.oddlabs.tt.gui.SagaCampaignIcons saga_icons
+                    && (state == CampaignState.ISLAND_AVAILABLE || state == CampaignState.ISLAND_SEMI_AVAILABLE
+                            || state == CampaignState.ISLAND_COMPLETED && campaign.getState().isAllyIsle(i))) {
+                // (saga) pins: red on an island still to win, green on an allied tribe's island
+                boolean ally = state == CampaignState.ISLAND_COMPLETED;
+                GUIIcon pin = new GUIIcon(saga_icons.getPin(ally ? 2 : 1));
+                pin.setPos(data.pinX(), data.pinY());
+                if (ally) {
+                    final int index = i;
+                    MapIslandButton button = new MapIslandButton(data.button(), index);
+                    button.addMouseClickListener((_, _, _, _) -> campaign.islandChosen(network, getGUIRoot(), index));
+                    addChild(button);
+                    islandButtons.add(button);
+                    button.setPos(data.x(), data.y());
+                    addChild(pin);
+                    continue;
+                }
+                if (state == CampaignState.ISLAND_AVAILABLE) {
+                    final int index = i;
+                    MapIslandButton button = new MapIslandButton(data.button(), index);
+                    button.addMouseClickListener((_, _, _, _) -> campaign.islandChosen(network, getGUIRoot(), index));
+                    addChild(button);
+                    islandButtons.add(button);
+                    if (campaign.getState().getCurrentIsland() == i)
+                        button.setFocus();
+                    button.setPos(data.x(), data.y());
+                } else {
+                    GUIObject icon = new GUIIcon(data.button().quad(ModeIconQuads.Mode.DISABLED));
+                    addChild(icon);
+                    icon.setPos(data.x(), data.y());
+                }
+                addChild(pin);
+                continue;
+            }
+            if (campaign.getState().isSaga() && state == CampaignState.ISLAND_COMPLETED) {
+                // (saga) a claimed island (the home among them): always open to sail back to, with a flag (or the
+                // boat when there)
+                final int index = i;
+                MapIslandButton button = new MapIslandButton(data.button(), index);
+                button.addMouseClickListener((_, _, _, _) -> campaign.islandChosen(network, getGUIRoot(), index));
+                addChild(button);
+                islandButtons.add(button);
+                button.setPos(data.x(), data.y());
+                GUIIcon pin = new GUIIcon(campaign.getState().getCurrentIsland() == i ? data.boat() : data.flag());
+                pin.setPos(data.pinX(), data.pinY());
+                addChild(pin);
+                if (campaign.getState().getCurrentIsland() == i)
+                    button.setFocus();
+                continue;
+            }
             GUIObject island = switch (state) {
                 case CampaignState.ISLAND_AVAILABLE -> {
                     final int index = i;
@@ -162,6 +253,8 @@ public final class CampaignMapForm extends CameraDelegate<StaticCamera> implemen
         }
 
         setFocus();
+        if (campaign instanceof SagaCampaign saga) // a raid under way asks what to do
+            saga.onChart(network, gui_root);
     }
 
     @Override

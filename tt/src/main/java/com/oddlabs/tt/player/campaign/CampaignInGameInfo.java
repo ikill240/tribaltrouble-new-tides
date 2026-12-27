@@ -60,6 +60,13 @@ final class CampaignInGameInfo implements InGameInfo {
 
     @Override
     public void addGUI(@NonNull WorldViewer viewer, @NonNull InGameMainMenu menu, @NonNull Group game_infos) {
+        if (campaign instanceof SagaCampaign saga && saga.canSetSail()) // back to the sea chart from a claimed island
+            menu.addButton(saga.setSailText(), () -> saga.setSail(viewer));
+        if (campaign instanceof SagaCampaign saga && saga.canSendForSupplies()) // the Market sends home
+            menu.addButton(SagaIsland.i18n("market_send"), () -> {
+                saga.sendForSupplies();
+                viewer.getGUIRoot().getDelegate().pop();
+            });
         menu.addAbortButton(Menu.i18n("end_game"));
         int screen_width = viewer.getGUIRoot().getWidth();
         LabelBox label_objective = new LabelBox(Menu.i18n("objective"), Skin.getSkin().getEditFont(), screen_width / 2);
@@ -84,7 +91,7 @@ final class CampaignInGameInfo implements InGameInfo {
 
     @Override
     public void close(@NonNull WorldViewer viewer) {
-        if (campaign.getState().getIslandState(0) != CampaignState.ISLAND_COMPLETED) {
+        if (campaign.getState().getIslandState(0) != CampaignState.ISLAND_COMPLETED && !campaign.getState().isSaga()) {
             Renderer.startMenu(viewer.getNetwork(), viewer.getGUIRoot().getGUI());
         } else {
             campaign.pushDelegate(viewer.getNetwork(), viewer.getGUIRoot().getGUI());
@@ -97,6 +104,8 @@ final class CampaignInGameInfo implements InGameInfo {
         viewer.getGUIRoot().pushDelegate(new GameStatsDelegate(viewer, viewer.getGUIRoot().getDelegate().getCamera(),
                 Menu.i18n("game_aborted")));
         campaign.doDefeated();
+        if (campaign.getState().isSaga()) // what was given up stays given up
+            campaign.save(viewer.getGUIRoot());
     }
 
     @Override
