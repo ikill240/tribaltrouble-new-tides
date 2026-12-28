@@ -13,29 +13,46 @@ those off, units, buildings, costs and combat are the original game's.
 - **Resources.** Gold, coal, herbs, crystal and diamond, and weapon tiers made from them.
 - **Magic.** Three more magics for each chieftain, several chieftains for one tribe, and gods to call upon: Jaguar Spirit
   and Great Tiki, Valkyrie and Thunder Lord.
-- **Counters.** Every unit is strong against some kinds and weak against others.
+- **Counters.** Every unit has a role: throwers, light and heavy infantry, chargers, chicken warriors, spellcasters,
+  chieftains, elites and gods. Chicken warriors beat light troops and lose to heavy ones, magic is good against
+  chieftains, and all-rounders have neither (`model/Counters.java`).
+- **Elemental tribes.** Frostborn, Emberkin, Stormkin, Tidefolk and Stoneborn, to choose in the setup and to meet in the
+  campaign, each with units, spells, costs and names of its own. Fire beats ice, water beats fire, lightning beats water,
+  earth beats lightning and ice beats earth (`model/ElementalTribe.java`, `model/Elements.java`).
+- **Home ground.** A tribe hits a little harder on its own kind of island, by its own hour (day or night, as the match was
+  set) and, if it is elemental, in its own weather.
+- **Limits.** Buildings, walls, ships and people have limits of their own, and an upgrade for each.
 
 ## The world
 
 - **Free-form building and movement**, without the grid.
 - **Weather**: storms, earthquakes, wildfires, tsunamis and tornadoes.
 - **The Rift**, a third kind of island, and a map size above Enormous.
-- **Ships** beside the new rules: fleets, landings and computer players that sail.
+- **Ships** beside the new rules: fleets, landings and computer players that sail. A ship at a shore can put its chieftain
+  or its whole crew ashore, and its crew fights.
+- **Transfers.** Peons sent off with supplies from an armory or a ship without a rally point take them to the nearest other
+  one. When a store is lost, its gatherers work for the next closest.
+- **Burning buildings.** A badly damaged building burns until it is mended.
+- **Fog of war** (off, normal, or over an explored island), also for the computer players. In New Tides units among trees
+  are hard to see, and Far Sight, the last upgrade of the race hall, shows every enemy (`fog/FogOfWar.java`).
 
 ## Ways to play
 
 - **Game modes**: King of the Hill, King of the Island, Survival, Zombies, Regicide, Capture the Flag, Magic Rampage and
   Island Wars. The code is in `gamemode/` and `islandwars/`.
-- **The New Tides campaign**: three sagas for both tribes (`player/campaign/Saga*`).
+- **The New Tides campaign**: three sagas for both tribes (`player/campaign/Saga*`), with allies who each have a name, a
+  chief and a friendship of their own, and a home that can move to another island.
 - **Computer players**: Expert (`player/ai`), Ultra (`player/ultra`), Fable (`player/fable`) and Gauntlet
-  (`player/gauntlet`), and an adaptive difficulty.
+  (`player/gauntlet`), and an adaptive difficulty. Under the New Tides rules all of them mix their army by what the enemy
+  has, use the new buildings and spells, put towers and walls where the paths are, build bridges and grow their camp into
+  a city (`player/Ai*.java`).
 - **Map editors**: the 2D editor and the 3D editor in the game (`mapeditor/`), with maps the host sends to those who join.
 - **Game options**: starting units, magic costs, health, unit range, resource caps and presets of all of them.
 
 ## Playing matches without a window
 
 `com.oddlabs.tt.player.ai.sim.AIMatchRunner` plays computer players against each other as fast as the simulation runs.
-Its header lists the options.
+Its header lists the options; `--races ef` plays Emberkin against Frostborn and `--fog 1` turns the fog of war on.
 
 ## Where the switches are
 
