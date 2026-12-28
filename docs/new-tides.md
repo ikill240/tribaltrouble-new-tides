@@ -19,6 +19,11 @@ those off, units, buildings, costs and combat are the original game's.
 - **Elemental tribes.** Frostborn, Emberkin, Stormkin, Tidefolk and Stoneborn, to choose in the setup and to meet in the
   campaign, each with units, spells, costs and names of its own. Fire beats ice, water beats fire, lightning beats water,
   earth beats lightning and ice beats earth (`model/ElementalTribe.java`, `model/Elements.java`).
+- **Courage.** While the Chief's Courage lasts, a native chief throws lightning and a viking chief blows a blast of wind,
+  either on up to three enemies, and melee fighters throw their weapons or break the ground open
+  (`model/weapon/CourageAttacks.java`).
+- **High ground and missed shots.** From above a throw is surer and longer and a blow harder, from below a little less so.
+  A weapon that misses strikes whoever stands behind, a building, the ground or the water.
 - **Home ground.** A tribe hits a little harder on its own kind of island, by its own hour (day or night, as the match was
   set) and, if it is elemental, in its own weather.
 - **Limits.** Buildings, walls, ships and people have limits of their own, and an upgrade for each.
@@ -30,6 +35,11 @@ those off, units, buildings, costs and combat are the original game's.
 - **The Rift**, a third kind of island, and a map size above Enormous.
 - **Ships** beside the new rules: fleets, landings and computer players that sail. A ship at a shore can put its chieftain
   or its whole crew ashore, and its crew fights.
+- **Hills.** Every slope can be walked; buildings need level ground as ever. Climbing takes up to 70 percent off the
+  speed, the steeper the more, and the way finders count it (`landscape/Hills.java`).
+- **Sailing.** Ships plan their way over the deep water, berth beside each other and give way
+  (`pathfinder/SeaRoute.java`). Computer tribes load a fleet, sail together, land near the enemy's houses and mend their
+  ships at home (`player/NavalCommander.java`).
 - **Transfers.** Peons sent off with supplies from an armory or a ship without a rally point take them to the nearest other
   one. When a store is lost, its gatherers work for the next closest.
 - **Burning buildings.** A badly damaged building burns until it is mended.
