@@ -1,1 +1,2 @@
-Put impact.ttf and tahoma.ttf here
+The original look needs tahoma.ttf and impact.ttf. The build takes them from here or from Windows or macOS itself.
+Without them the game uses Inter.
