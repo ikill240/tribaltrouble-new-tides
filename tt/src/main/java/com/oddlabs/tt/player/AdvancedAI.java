@@ -4698,6 +4698,19 @@ public final class AdvancedAI extends AI {
                 // the whole army goes ashore (was at most EXPLORE_WARRIOR_BATCH, the rest sailed home with the ship),
                 // asked for by weapon so each type's count is what is really aboard
                 var hr = ship.getShipHR();
+                if (getOwner().getWorld().isExtended() && ship.atShore()) {
+                    // the New Tides kinds, the elites and the chief go ashore too, straight at the enemy
+                    Selectable<?> near = findEnemyOnIsland(target.island_id());
+                    if (near != null) {
+                        ship.setRallyPoint(new LandscapeTarget(near.getGridX(), near.getGridY()));
+                    }
+                    for (Unit u : new ArrayList<>(hr.crew())) {
+                        if (!u.isDead() && !u.getAbilities().hasAbilities(Abilities.BUILD)) {
+                            ship.landUnit(u);
+                        }
+                    }
+                    return;
+                }
                 int rock = hr.countUnitsOfType(com.oddlabs.tt.model.weapon.RockAxeWeapon.class);
                 int iron = hr.countUnitsOfType(com.oddlabs.tt.model.weapon.IronAxeWeapon.class);
                 int rubber = hr.countUnitsOfType(com.oddlabs.tt.model.weapon.RubberAxeWeapon.class);

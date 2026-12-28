@@ -7,7 +7,6 @@ import com.oddlabs.tt.model.weapon.RockSpearWeapon;
 import com.oddlabs.tt.model.weapon.RubberAxeWeapon;
 import com.oddlabs.tt.model.weapon.RubberSpearWeapon;
 
-
 import org.joml.Vector2f;
 import org.joml.Vector3f;
 import java.util.HashMap;
@@ -117,7 +116,6 @@ public final class ShipHR {
         public int countRowers() {
             return 0;
         }
-
 
         @Override
         public boolean empty() {
@@ -233,7 +231,6 @@ public final class ShipHR {
             int required = (left_rower ? 1 : 0) + (right_rower ? 1 : 0);
             return Math.min(peons.size(), required);
         }
-
 
         private void reassign() {
             used = 0.0f;
@@ -479,7 +476,6 @@ public final class ShipHR {
         public int countRowers() {
             return 0;
         }
-
 
         @Override
         public boolean empty() {

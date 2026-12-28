@@ -210,7 +210,7 @@ public final class ShipTrajectory {
     }
 
     private final List<ShipTrajectorySegment> createTrajectory(List<ShipTrajectoryPoint> path) {
-        List result = new ArrayList<ShipTrajectorySegment>();
+        List<ShipTrajectorySegment> result = new ArrayList<>();
         if (path == null || path.size() < 2) {
             return result;
         }

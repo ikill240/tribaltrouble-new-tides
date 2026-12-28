@@ -1,6 +1,7 @@
 package com.oddlabs.tt.render;
 
 import com.oddlabs.tt.gui.GUIIcons;
+import com.oddlabs.tt.gui.ToolTip;
 import com.oddlabs.tt.gui.ToolTipBox;
 import com.oddlabs.tt.model.Abilities;
 import com.oddlabs.tt.model.Building;
@@ -12,7 +13,6 @@ import com.oddlabs.tt.model.Unit;
 import com.oddlabs.tt.model.behaviour.Controller;
 import com.oddlabs.tt.model.behaviour.GatherController;
 import com.oddlabs.tt.player.Player;
-import com.oddlabs.tt.gui.ToolTip;
 import org.jspecify.annotations.NonNull;
 
 import java.util.List;
@@ -109,7 +109,13 @@ final class ToolTipAdapter implements ToolTip {
             tool_tip.append(List.of(GUIIcons.getIcons().getWatch(health)));
         } else if (unit.getOwner() == local_player && c instanceof GatherController<?> gc) {
             tool_tip.append(GUIIcons.getIcons().getToolTipIcon(gc.getSupplyType()));
-        }
+        } else if (unit.getOwner().getWorld().isExtended() && unit.getOwner() == local_player
+                && unit.getAbilities().hasAbilities(Abilities.BUILD) && unit.getSupplyContainer() != null
+                && unit.getSupplyContainer().getSupplyType() != null
+                && unit.getSupplyContainer().getNumSupplies() > 0) {
+                    // a peon that was called away still carries something
+                    tool_tip.append(GUIIcons.getIcons().getToolTipIcon(unit.getSupplyContainer().getSupplyType()));
+                }
         if (unit.getOwner().getWorld().isExtended()) // its health, stats and counters
             tool_tip.append("\n" + com.oddlabs.tt.gui.UnitInfoText.forUnit(unit));
         /*      if (getCurrentBehaviour() instanceof WalkBehaviour)

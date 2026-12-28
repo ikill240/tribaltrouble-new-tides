@@ -51,7 +51,7 @@ public final class RepairController extends Controller {
      * underneath this one) goes on to the nearest of the tribe's buildings still to be built or repaired, if one is
      * within 40 m. Nearest first, then by grid position: deterministic.
      */
-    private boolean nextSite() {
+    public boolean nextSite() {
         if (!unit.getOwner().getWorld().isExtended() || unit.getQueuedOrderCount() > 0
                 || unit.getPrimaryController() != this)
             return false;

@@ -102,7 +102,8 @@ public abstract class SupplyModel extends Model implements Supply, Target, Model
             unit_grid.freeGrid(grid_x, grid_y, this);
             getWorld().getNotificationListener().unregisterTarget(this);
             Region region = unit_grid.getRegion(grid_x, grid_y);
-            region.unregisterObject((Class<SupplyModel>) getClass(), this);
+            if (region != null) // (a chicken on a bridge that was destroyed)
+                region.unregisterObject((Class<SupplyModel>) getClass(), this);
             remove();
             getWorld().getSupplyManager(getClass()).emptySupply(this);
         }
@@ -197,7 +198,8 @@ public abstract class SupplyModel extends Model implements Supply, Target, Model
         unit_grid.freeGrid(grid_x, grid_y, this);
         getWorld().getNotificationListener().unregisterTarget(this);
         Region region = unit_grid.getRegion(grid_x, grid_y);
-        region.unregisterObject((Class<SupplyModel>) getClass(), this);
+        if (region != null) // (a chicken on a bridge that was destroyed)
+            region.unregisterObject((Class<SupplyModel>) getClass(), this);
         remove();
     }
 }

@@ -1026,6 +1026,9 @@ public final class LandBuilding extends Building {
         if (isBridge())
             return !isDead() && getOwner().canBuild(getTemplate().getTemplateID())
                     && BridgeSpan.isPlacingLegal(getUnitGrid(), getGridX(), getGridY());
+        if (roundFootprint()) // all the cells it will take, not the smaller square
+            return !isDead() && getOwner().canBuild(getTemplate().getTemplateID())
+                    && isPlacingLegal(getOwner(), getUnitGrid(), getTemplate(), getGridX(), getGridY());
         return !isDead() && getOwner().canBuild(getTemplate().getTemplateID()) &&
                 doIsPlacingLegal(getOwner(), getUnitGrid(), getGridX(), getGridY(),
                         getTemplate().getPlacingSize() - PLACING_BORDER);
@@ -1302,7 +1305,7 @@ public final class LandBuilding extends Building {
                 Unit unit = ((MountUnitContainer) getUnitContainer()).getUnit();
                 boolean kill_friendly = action == Action.ATTACK;
                 if (unit != null && unit.canAttack(target, kill_friendly))
-                    unit.pushGivenOrder(new AttackController(unit, (Selectable<?>) target));
+                    unit.pushGivenOrder(new AttackController(unit, (Selectable<?>) target).ordered());
             }
         } else {
             setRallyPoint(target);

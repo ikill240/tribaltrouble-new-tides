@@ -5,16 +5,16 @@ import com.oddlabs.tt.audio.AudioParameters;
 import com.oddlabs.tt.audio.AudioPlayer;
 import com.oddlabs.tt.landscape.LandscapeTarget;
 import com.oddlabs.tt.model.behaviour.DefendController;
-import com.oddlabs.tt.model.behaviour.GuardController;
-import com.oddlabs.tt.model.behaviour.PatrolController;
 import com.oddlabs.tt.model.behaviour.DieBehaviour;
 import com.oddlabs.tt.model.behaviour.DieController;
 import com.oddlabs.tt.model.behaviour.EnterController;
 import com.oddlabs.tt.model.behaviour.FollowController;
 import com.oddlabs.tt.model.behaviour.GatherController;
+import com.oddlabs.tt.model.behaviour.GuardController;
 import com.oddlabs.tt.model.behaviour.HuntController;
 import com.oddlabs.tt.model.behaviour.IdleController;
 import com.oddlabs.tt.model.behaviour.MagicController;
+import com.oddlabs.tt.model.behaviour.PatrolController;
 import com.oddlabs.tt.model.behaviour.PlaceBuildingController;
 import com.oddlabs.tt.model.behaviour.RepairController;
 import com.oddlabs.tt.model.behaviour.ShipAttackController;
@@ -251,6 +251,17 @@ public class Unit extends Selectable<UnitTemplate> implements Occupant, Movable 
      * the current override state rather than whatever was true at spawn time.
      */
     /** This unit's row of New Tides stats (NewTidesStats), null in classic games. */
+    private @Nullable Player killed_by;
+
+    /** Whose blow ended it, null while it lives or when nobody's did. */
+    public @Nullable Player getKilledBy() {
+        return killed_by;
+    }
+
+    public @Nullable Building getMountedBuilding() {
+        return mounted_building;
+    }
+
     public final float @Nullable [] newTidesRow() {
         if (!nt_known) {
             nt_known = true;
@@ -258,6 +269,26 @@ public class Unit extends Selectable<UnitTemplate> implements Occupant, Movable 
                 nt_row = NewTidesStats.lookup(getOwner().getWorld().getRacesResources(), getTemplate());
         }
         return nt_row;
+    }
+
+    // for the Zombies mode: was the last blow an ordinary one? Those struck down by a chieftain, a god, a special
+    // unit or weapon, or by magic (fire and poison too) stay down. Only an ordinary blow sets plain_blow, and only while it lands.
+    public static boolean plain_blow;
+    public boolean felled_plainly;
+
+    public boolean felledPlainly() {
+        return felled_plainly;
+    }
+
+    public boolean strikesPlainly() {
+        if (getGodKind() != GodPowers.NONE) {
+            return false;
+        }
+        Race race = getOwner().getRace();
+        Object t = getTemplate();
+        return (t == race.getUnitTemplate(Race.UNIT_PEON)) || (t == race.getUnitTemplate(Race.UNIT_WARRIOR_ROCK))
+                || (t == race.getUnitTemplate(Race.UNIT_WARRIOR_IRON)) || (t == race.getUnitTemplate(
+                        Race.UNIT_WARRIOR_RUBBER));
     }
 
     public final int getEffectiveMaxHitPoints() {
@@ -457,7 +488,7 @@ public class Unit extends Selectable<UnitTemplate> implements Occupant, Movable 
             return;
         }
         if (getOwner().usesReferenceCommandRules() && !(getPrimaryController() instanceof GatherController<?>)) {
-            if (getOwner().getWorld().isExtended() && arrivedInCrowd(t))
+            if (getOwner().getWorld().isExtended() && (arrivedInCrowd(t) || lateForSite(t) || nothingToRepair(t)))
                 return;
             stuck_time = 0f;
             stuck_check_x = Float.NaN;
@@ -494,6 +525,59 @@ public class Unit extends Selectable<UnitTemplate> implements Occupant, Movable 
             stuck_check_y = y;
             stuck_time = 0f;
         }
+    }
+
+    // New Tides: on his way to lay a building that somebody else has laid in the meantime, or where
+    // another one stands by now. It stands where he wants to
+    // go, so he never got there and stood beside it for the rest of the match; now he helps to build it.
+    public boolean lateForSite(float t) {
+        if (!(getPrimaryController() instanceof PlaceBuildingController pc) || getCurrentController() != pc
+                || pc.getBuilding().isDead())
+            return false;
+        float x = getPositionX();
+        float y = getPositionY();
+        if (Float.isNaN(stuck_check_x) || x != stuck_check_x || y != stuck_check_y) {
+            stuck_check_x = x;
+            stuck_check_y = y;
+            stuck_time = 0f;
+            return true;
+        }
+        stuck_time += t;
+        if (pc.getBuilding().isPlaced() ? stuck_time > 1.5f : stuck_time > 6f) {
+            stuck_time = 0f;
+            stuck_check_x = Float.NaN;
+            if (pc.getBuilding().isPlaced()) {
+                swapController(new RepairController(this, pc.getBuilding()));
+            } else if (!pc.getBuilding().isPlacingLegal()) {
+                popController();   // (something else stands there now)
+            }
+        }
+        return true;
+    }
+
+    // New Tides: the building he can't get to for the crowd is done, or (computer tribes) has more than enough hands
+    public boolean nothingToRepair(float t) {
+        if (!(getPrimaryController() instanceof RepairController rc) || getCurrentController() != rc || !isMoving()
+                || rc.getBuilding().isDead())
+            return false;
+        float x = getPositionX();
+        float y = getPositionY();
+        if (Float.isNaN(stuck_check_x) || x != stuck_check_x || y != stuck_check_y) {
+            stuck_check_x = x;
+            stuck_check_y = y;
+            stuck_time = 0f;
+            return true;
+        }
+        stuck_time += t;
+        boolean done = rc.getBuilding().isComplete() && !rc.getBuilding().isDamaged();
+        if (stuck_time > (done ? 1.5f : 8f) && (done || getOwner().getAI() != null)) {
+            stuck_time = 0f;
+            stuck_check_x = Float.NaN;
+            if (getOwner().getAI() != null || !rc.nextSite()) {
+                popController();
+            }
+        }
+        return true;
     }
 
     /**
@@ -535,8 +619,19 @@ public class Unit extends Selectable<UnitTemplate> implements Occupant, Movable 
     private static final float CROWD_ARRIVAL_DIST = 10f;
     private static final float CROWD_ARRIVAL_SECONDS = 3f;
 
+    /**
+     * A quarters takes its peons in before they start mending it (what the walls lack, the ones inside don't notice).
+     */
+    private boolean goesInFirst(@NonNull Target target) {
+        return target instanceof LandBuilding b && b.getUnitContainer() != null
+                && b.getAbilities().hasAbilities(Abilities.REPRODUCE) && canEnter(target);
+    }
+
     /** Steps aside to the nearest free cell (New Tides: a building goes up where it stands). */
     public void reposition() {
+        if (path_tracker != null && getOwner().getWorld().isExtended()) {
+            path_tracker.clearPath();   // (it stands somewhere else now: the way it was walking starts anew from there)
+        }
         Target spot = getUnitGrid().findGridTargets(UnitGrid.toGridCoordinate(getPositionX()),
                 UnitGrid.toGridCoordinate(getPositionY()), 1, true)[0];
         if (spot != null) {
@@ -1287,6 +1382,8 @@ public class Unit extends Selectable<UnitTemplate> implements Occupant, Movable 
         } else if (!isDead()) {
             hit_points = Math.clamp(hit_points - damage, 0, getEffectiveMaxHitPoints());
             if (hit_points == 0) {
+                killed_by = owner;
+                felled_plainly = plain_blow;
                 owner.unitKilled();
                 if (mounted_building instanceof Ship ship) {
                     ship.getShipHR().removeUnit(this);
@@ -1469,7 +1566,19 @@ public class Unit extends Selectable<UnitTemplate> implements Occupant, Movable 
             return;
         assert !target.isDead() : "Setting dead target";
         assert !mounted;
-        if (target instanceof Building) {
+        // (New Tides: an enemy's ship is the target itself, wherever it goes - not its landing plank, which is
+        // gone as soon as the ship moves - and so is the ship of a crew member that was clicked)
+        if (getOwner().getWorld().isExtended()) {
+            if ((target instanceof Unit sailor) && sailor.isMounted()
+                    && (sailor.mounted_building instanceof Ship their) && !their.isDead()) {
+                target = their;
+            } else if (target instanceof ShipProxy plank) {
+                target = plank.getShip();
+            }
+        }
+        boolean enemy_ship = getOwner().getWorld().isExtended() && (target instanceof Ship es) && getOwner().isEnemy(
+                es.getOwner());
+        if (!enemy_ship && target instanceof Building) {
             target = ((Building) target).getEntrance();
         }
         switch (action) {
@@ -1479,7 +1588,7 @@ public class Unit extends Selectable<UnitTemplate> implements Occupant, Movable 
                 } else if (canGather(target)) {
                     pushController(new GatherController(this, (Supply) target, ((Supply) target).getClass(),
                             nearestSupplyBuilding((Supply) target)));
-                } else if (canRepair(target, false)) {
+                } else if (canRepair(target, false) && !(getOwner().getWorld().isExtended() && goesInFirst(target))) {
                     pushController(new RepairController(this, (Building) target));
                 } else if (canEnter(target)) {
                     pushController(new EnterController(this, (Building) target));

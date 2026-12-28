@@ -67,6 +67,7 @@ public final class PatrolController extends Controller {
             heading_to_b = !heading_to_b;
             current_waypoint = heading_to_b ? point_b : point_a;
         }
-        unit.setBehaviour(new WalkBehaviour(unit, current_waypoint, 0f, true));
+        unit.setBehaviour(new WalkBehaviour(unit, current_waypoint, unit.getOwner().getWorld().isExtended() ? 2f : 0f,
+                true));
     }
 }

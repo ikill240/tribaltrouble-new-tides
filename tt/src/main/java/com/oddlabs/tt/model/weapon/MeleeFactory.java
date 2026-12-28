@@ -65,7 +65,9 @@ public final class MeleeFactory extends WeaponFactory {
             float len = (float) Math.sqrt(dx * dx + dy * dy);
             float inv = len > 0f ? 1f / len : 0f;
             int amount = com.oddlabs.tt.model.ExtendedCombat.adjustDamage(src, u, spin_damage);
+            Unit.plain_blow = src.strikesPlainly();
             u.hit(amount, dx * inv, dy * inv, src.getOwner());
+            Unit.plain_blow = false;
             com.oddlabs.tt.model.ExtendedCombat.afterHit(src, u, amount);
             n++;
         }
@@ -97,7 +99,9 @@ public final class MeleeFactory extends WeaponFactory {
                     1f + (world.getRandom().nextFloat() - .5f) * ((UnitTemplate) target.getTemplate()).getDeathPitch()));
         }
         amount = com.oddlabs.tt.model.ExtendedCombat.adjustDamage(src, target, amount); // Berserker, diamond edges
+        Unit.plain_blow = src.strikesPlainly();
         target.hit(amount, dx * dir_len_inv, dy * dir_len_inv, src.getOwner());
+        Unit.plain_blow = false;
         com.oddlabs.tt.model.ExtendedCombat.afterHit(src, target, amount);
     }
 

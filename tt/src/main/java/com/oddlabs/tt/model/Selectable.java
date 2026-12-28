@@ -464,7 +464,6 @@ public abstract class Selectable<T extends Template> extends Model implements Ta
             owner.getWorld().getNotificationListener().newAttackNotification(this);
     }
 
-
     public static <T extends Template> @NonNull Class<Selectable<T>> genericClass() {
         //noinspection unchecked
         return (Class<Selectable<T>>) (Class<?>) Selectable.class;

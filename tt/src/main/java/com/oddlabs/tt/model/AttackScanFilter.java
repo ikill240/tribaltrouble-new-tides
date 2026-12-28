@@ -28,6 +28,7 @@ public final class AttackScanFilter implements TargetPickingScanFilter {
     private final int max_range;
 
     private final @NonNull Player owner;
+    private final boolean extended;
 
     private @Nullable Selectable<?> target = null;
     private @NonNull Priority target_priority = Priority.NONE;
@@ -35,6 +36,7 @@ public final class AttackScanFilter implements TargetPickingScanFilter {
     public AttackScanFilter(@NonNull Player owner, int max_range) {
         this.owner = owner;
         this.max_range = max_range;
+        this.extended = owner.getWorld().isExtended();
     }
 
     public @Nullable Selectable<?> removeTarget() {
@@ -58,6 +60,8 @@ public final class AttackScanFilter implements TargetPickingScanFilter {
     public boolean filter(int grid_x, int grid_y, @NonNull Occupant occ) {
         if (occ instanceof Selectable<?> s && !s.isDead() && owner.isEnemy(s.getOwner())) {
             Priority priority = s.getAttackPriority();
+            if (extended && priority == Priority.SHIP) // New Tides: a ship is no better than the workers for people
+                priority = max_range > TOWER_RANGE ? Priority.WARRIOR : Priority.PEON; // ashore, as good as a warrior for a crew
             if (target_priority.value < priority.value) {
                 target_priority = priority;
                 target = s;

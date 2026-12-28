@@ -976,7 +976,9 @@ public final class Weather {
             units_hit++;
         else
             buildings_hit++;
+        Unit.plain_blow = true;
         s.hit(damage, dx, dy, s.getOwner());
+        Unit.plain_blow = false;
     }
 
     private @NonNull List<Selectable<?>> near(float x, float y, float r) {

@@ -1,7 +1,7 @@
 package com.oddlabs.tt.model;
 
 public class ShipDeployContainer extends DeployContainer {
-    private final Ship ship;
+    protected final Ship ship;
     private final boolean is_transfer;
 
     public ShipDeployContainer(

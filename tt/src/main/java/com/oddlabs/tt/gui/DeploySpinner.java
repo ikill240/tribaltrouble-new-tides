@@ -2,6 +2,7 @@ package com.oddlabs.tt.gui;
 
 import com.oddlabs.tt.input.GameAction;
 import com.oddlabs.tt.model.Building;
+import com.oddlabs.tt.model.CrewDeployContainer;
 import com.oddlabs.tt.model.DeployContainer;
 import com.oddlabs.tt.model.DeployType;
 import com.oddlabs.tt.model.ExtendedCombat;
@@ -109,14 +110,16 @@ public final class DeploySpinner extends IconSpinner {
             if (hr == null) // a ship not yet built
                 return;
             int num_units;
-            switch (deploy_type) {
+            if (ship.getDeployContainer(deploy_type) instanceof CrewDeployContainer crew) {
+                num_units = crew.aboard();
+            } else switch (deploy_type) {
                 case DeployType.ROCK_WARRIOR, DeployType.IRON_WARRIOR, DeployType.RUBBER_WARRIOR -> {
                     num_units = hr.countUnitsOfType(supply_type);
                 }
                 case DeployType.PEON, DeployType.PEON_HARVEST_TREE, DeployType.PEON_HARVEST_ROCK,
                         DeployType.PEON_HARVEST_IRON, DeployType.PEON_HARVEST_RUBBER -> {
-                    num_units = hr.countPeons();
-                }
+                            num_units = hr.countPeons();
+                        }
                 default -> {
                     SupplyContainer held = ship.getSupplyContainer(supply_type); // none for New Tides' stores
                     num_units = held == null ? 0 : Math.min(hr.countPeons(), held.getNumSupplies());

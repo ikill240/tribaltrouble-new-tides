@@ -59,7 +59,9 @@ public final class SelectionArmy extends Army {
             if (abilities.hasAbilities(Abilities.BUILD))
                 num_builders++;
             else if (abilities.hasAbilities(Abilities.MAGIC))
-                chieftain = (Unit) s;
+                if (is_own || chieftain == null) {   // (an ally's chief in the box doesn't take the place of your own)
+                    chieftain = ((Unit) s);
+                }
             if (s instanceof Building building1) {
                 building = building1;
             } else {

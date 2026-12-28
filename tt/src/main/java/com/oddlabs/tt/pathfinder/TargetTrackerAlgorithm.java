@@ -1,6 +1,9 @@
 package com.oddlabs.tt.pathfinder;
 
+import com.oddlabs.tt.model.BridgeSpan;
+import com.oddlabs.tt.model.Building;
 import com.oddlabs.tt.model.Selectable;
+import com.oddlabs.tt.model.Ship;
 import com.oddlabs.tt.util.Target;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
@@ -23,14 +26,80 @@ public final class TargetTrackerAlgorithm implements TrackerAlgorithm {
 
     @Override
     public boolean acceptRegion(@NonNull Region region) {
+        if (!target.isDead() && picked != null && overWater()) {
+            if (huntedShip()) {
+                int away = Math.max(Math.abs(picked_x - target.getGridX()), Math.abs(picked_y - target.getGridY()));
+                if (away > picked_ring + 3) {
+                    return false;
+                }
+            }
+            return (picked == region) && (unit_grid.getRegion(picked_x, picked_y) == picked);
+        }
         return !target.isDead() && targetRegion() == region;
     }
 
     @Override
     public @Nullable Region findPathRegion(int src_x, int src_y) {
+        if (!target.isDead() && overWater()) {
+            return findPathToSite(unit_grid.getRegion(src_x, src_y));
+        }
         return target.isDead() ? null : PathFinder.findPathRegion(unit_grid,
                 unit_grid.getRegion(src_x, src_y),
                 targetRegion());
+    }
+
+    // the nearest land to a bridge site may be the far shore, which nobody can walk to yet: then the last
+    // span was never begun. This takes the nearest land that there is a way to.
+    public Region picked;
+    public int picked_x;
+    public int picked_y;
+    public int picked_ring;
+
+    public boolean overWater() {
+        return (target instanceof Building b) && (BridgeSpan.isBridge(b) || huntedShip())
+                && unit_grid.getRegion(target.getGridX(), target.getGridY()) == null;
+    }
+
+    // a ship that people ashore go for: the land it can be reached from with their throw, or the nearest to it
+    public boolean huntedShip() {
+        return (target instanceof Ship s) && max_dist > 0f && s.getOwner().getWorld().isExtended();
+    }
+
+    public Region findPathToSite(Region from) {
+        picked = null;
+        if (from == null) {
+            return null;
+        }
+        int size = unit_grid.getGridSize();
+        Region tried = null;
+        Region tried_2 = null;
+        int far = (huntedShip() ? 26 : 4);
+        for (int ring = 1; ring <= far; ring++) {
+            for (int dy = -ring; dy <= ring; dy++) {
+                for (int dx = -ring; dx <= ring; dx++) {
+                    int x = target.getGridX() + dx;
+                    int y = target.getGridY() + dy;
+                    if (Math.max(Math.abs(dx), Math.abs(dy)) != ring || x < 0 || y < 0 || x >= size || y >= size) {
+                        continue;
+                    }
+                    Region n = unit_grid.getRegion(x, y);
+                    if (n == null || (n == tried) || (n == tried_2)) {
+                        continue;
+                    }
+                    Region end = PathFinder.findPathRegion(unit_grid, from, n);
+                    if (end != null) {
+                        picked = n;
+                        picked_x = x;
+                        picked_y = y;
+                        picked_ring = ring;
+                        return end;
+                    }
+                    tried_2 = tried;
+                    tried = n;
+                }
+            }
+        }
+        return null;
     }
 
     /**

@@ -14,6 +14,10 @@ public final class ShipProxy extends Building {
     private final Ship ship;
     private Region last_region = null;
 
+    public Ship getShip() {
+        return ship;
+    }
+
     public ShipProxy(int grid_x, int grid_y, Ship ship) {
         super(ship.getOwner(), ship.getBuildingTemplate());
         this.ship = ship;

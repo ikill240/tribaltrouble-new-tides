@@ -42,7 +42,7 @@ public final class CounterTargeting {
             current = a.getTarget();
         else
             return false;
-        if (current == null || current.isDead() || current instanceof Ship)
+        if (current == null || current.isDead())
             return false;
         Unit current_unit = current instanceof Unit cu ? cu : null;
         boolean soft = current_unit == null || !current_unit.isWarrior(); // a building, a peon

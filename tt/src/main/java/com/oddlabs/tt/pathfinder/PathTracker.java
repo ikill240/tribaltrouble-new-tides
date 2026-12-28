@@ -2,6 +2,7 @@ package com.oddlabs.tt.pathfinder;
 
 import com.oddlabs.tt.gui.ToolTipBox;
 import com.oddlabs.tt.landscape.HeightMap;
+import com.oddlabs.tt.model.Unit;
 import com.oddlabs.tt.util.BezierPath;
 import com.oddlabs.tt.util.DebugRender;
 import org.jspecify.annotations.NonNull;
@@ -70,6 +71,9 @@ public final class PathTracker {
             if (initial_path) {
                 state = initPath();
                 if (state != State.OK) {
+                    if (who_blocks && (state == State.BLOCKED) && checkDeadlock()) {
+                        state = State.OK;
+                    }
                     return;
                 }
                 initial_path = false;
@@ -119,7 +123,6 @@ public final class PathTracker {
         }
         return null;
     }
-
 
     private @Nullable PathTracker findDeadlock() {
         PathTracker current = this;
@@ -316,6 +319,32 @@ public final class PathTracker {
         target_region = null;
     }
 
+    // no way out at all, because friends stand all round: the way there would be without them gives the one to
+    // ask, and the next step for solveDeadlock, which lets two units change places.
+    public boolean who_blocks;
+
+    public void findWhoBlocks(RegionNode next_region_node) {
+        who_blocks = false;
+        if (!((unit instanceof Unit u)) || !u.getOwner().getWorld().isExtended()) {
+            return;   // (the classic rules stay as they are)
+        }
+        current_blocker = null;
+        GridPathNode way = null;
+        GridNode.through_friends = u.getOwner();
+        try {
+            way = findPathToNextRegion(unit.getGridX(), unit.getGridY(), next_region_node, true);
+        } finally {
+            GridNode.through_friends = null;
+        }
+        if (way == null) {
+            return;
+        }
+        initBezierPath(way.getDirection());
+        grid_path = null;
+        current_blocker = getNextOccupant();
+        who_blocks = current_blocker != null;
+    }
+
     private @NonNull State initPath() {
         checkRegionPath(unit.getGridX(), unit.getGridY());
         if (region_path == null) {
@@ -327,6 +356,7 @@ public final class PathTracker {
         if (done(unit.getGridX(), unit.getGridY()))
             return State.DONE;
         if (init_path == null) {
+            findWhoBlocks(next_region_node);
             return State.BLOCKED;
         }
         initBezierPath(init_path.getDirection());

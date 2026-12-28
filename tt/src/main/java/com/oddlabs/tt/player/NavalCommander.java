@@ -521,6 +521,15 @@ public final class NavalCommander implements Animated {
 
     private void unloadWarriors(@NonNull Ship ship) {
         var hr = ship.getShipHR();
+        if (owner.getWorld().isExtended() && ship.atShore()) {
+            // (the New Tides kinds, elites and chiefs as well; the peons stay at the oars)
+            for (Unit u : new ArrayList<>(hr.crew())) {
+                if (!u.isDead() && !u.getAbilities().hasAbilities(Abilities.BUILD)) {
+                    ship.landUnit(u);
+                }
+            }
+            return;
+        }
         int rock = hr.countUnitsOfType(RockAxeWeapon.class);
         int iron = hr.countUnitsOfType(IronAxeWeapon.class);
         int rubber = hr.countUnitsOfType(RubberAxeWeapon.class);

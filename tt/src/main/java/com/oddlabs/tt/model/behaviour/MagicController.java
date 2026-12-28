@@ -9,6 +9,11 @@ public final class MagicController extends Controller {
 
     private boolean should_pop = false;
 
+    /** The spell is cast; he goes back to what he did. */
+    public boolean isDone() {
+        return should_pop;
+    }
+
     public MagicController(Unit unit, MagicFactory magic_factory) {
         super(0);
         this.unit = unit;

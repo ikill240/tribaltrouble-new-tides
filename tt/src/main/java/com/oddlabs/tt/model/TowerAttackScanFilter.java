@@ -38,6 +38,7 @@ public final class TowerAttackScanFilter implements TargetPickingScanFilter {
 
     private final int max_range;
     private final @NonNull Player owner;
+    private final boolean extended;
 
     private @Nullable Selectable<?> best_other; // ships, buildings - via original getAttackPriority()
     private AttackScanFilter.@NonNull Priority best_other_priority = AttackScanFilter.Priority.NONE;
@@ -50,12 +51,15 @@ public final class TowerAttackScanFilter implements TargetPickingScanFilter {
     public TowerAttackScanFilter(@NonNull Player owner, int max_range) {
         this.owner = owner;
         this.max_range = max_range;
+        this.extended = owner.getWorld().isExtended();
     }
 
     public @Nullable Selectable<?> removeTarget() {
         Selectable<?> result;
-        if (best_other != null && best_other_priority == AttackScanFilter.Priority.SHIP) {
-            result = best_other; // a ship in range always wins - see class comment
+        boolean warriors = best_rubber_or_iron != null || best_rock != null || best_chief != null
+                || peon_count > PEON_RUSH_THRESHOLD;
+        if (best_other != null && best_other_priority == AttackScanFilter.Priority.SHIP && !(extended && warriors)) {
+            result = best_other; // a ship in range wins - in New Tides after warriors and a chief, see class comment
         } else if (peon_count > PEON_RUSH_THRESHOLD && best_peon != null) {
             result = best_peon;
         } else if (best_rubber_or_iron != null) {

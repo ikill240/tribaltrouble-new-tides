@@ -9,7 +9,6 @@ public class DeployContainer extends SupplyContainer {
     protected float time = 0;
     protected int num_orders = 0;
 
-
     /** How long one takes, and what each one uses (the reference). */
     public final float getSecondsPerDeploy() {
         return seconds_per_deploy;

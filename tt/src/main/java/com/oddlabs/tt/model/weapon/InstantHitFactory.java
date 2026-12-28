@@ -40,7 +40,9 @@ public final class InstantHitFactory extends WeaponFactory {
                     AudioPlayer.AUDIO_RADIUS_DEATH,
                     1f + (world.getRandom().nextFloat() - .5f) * ((UnitTemplate) target.getTemplate()).getDeathPitch()));
         }
+        Unit.plain_blow = src.strikesPlainly();
         target.hit(damage, dx * dir_len_inv, dy * dir_len_inv, src.getOwner());
+        Unit.plain_blow = false;
         com.oddlabs.tt.model.ExtendedCombat.afterHit(src, target, damage); // chicken barbs
     }
 

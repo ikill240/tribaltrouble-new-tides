@@ -5,8 +5,10 @@ import com.oddlabs.tt.model.Building;
 import com.oddlabs.tt.model.MountUnitContainer;
 import com.oddlabs.tt.model.Race;
 import com.oddlabs.tt.model.Selectable;
-import com.oddlabs.tt.model.UnitSupplyContainer;
+import com.oddlabs.tt.model.Ship;
+import com.oddlabs.tt.model.ShipProxy;
 import com.oddlabs.tt.model.Unit;
+import com.oddlabs.tt.model.UnitSupplyContainer;
 import com.oddlabs.tt.model.weapon.ThrowingFactory;
 import com.oddlabs.tt.model.weapon.ThrowingWeapon;
 import com.oddlabs.tt.player.Player;
@@ -65,6 +67,8 @@ public final class EnterController extends Controller {
         }
         return nearest;
     }
+
+    private int waits;
 
     @Override
     public void decide() {
@@ -154,7 +158,9 @@ public final class EnterController extends Controller {
                             }
         } else {
             if (shouldGiveUp(0)) {
-                if (WaitRetryController.applies(unit)) { // blocked on the way in - wait and try again
+                // blocked on the way in: wait and try again (New Tides: not for ever, for a ship that has sailed or a door nobody gets to)
+                if (WaitRetryController.applies(unit) && !(unit.getOwner().getWorld().isExtended()
+                        && ++waits > (building instanceof Ship || building instanceof ShipProxy ? 3 : 12))) {
                     resetGiveUpCounters();
                     unit.pushController(new WaitRetryController(unit, WaitRetryController.delay(unit)));
                 } else

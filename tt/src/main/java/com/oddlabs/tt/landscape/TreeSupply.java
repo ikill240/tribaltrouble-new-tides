@@ -211,6 +211,17 @@ public final class TreeSupply extends AbstractTreeGroup implements Supply, Targe
             leaf.treeStateChanged();
     }
 
+    /** The tree is gone without falling (a kept building stands here again). */
+    public void clearAway() {
+        if (num_supplies > 0) {
+            num_supplies = 0;
+            unoccupyTree();
+            world.getSupplyManager(getClass()).emptySupply(this);
+            hide = true;
+            stateChanged();
+        }
+    }
+
     /** Weather: burnt down or torn up - falls like a felled tree and regrows later. */
     void destroyByNature() {
         if (num_supplies > 0) {

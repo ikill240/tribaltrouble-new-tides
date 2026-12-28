@@ -18,25 +18,24 @@ import com.oddlabs.tt.model.weapon.RubberAxeWeapon;
 import com.oddlabs.tt.model.weapon.RubberSpearWeapon;
 import com.oddlabs.tt.particle.LinearEmitter;
 import com.oddlabs.tt.particle.RandomVelocityEmitter;
-import com.oddlabs.tt.pathfinder.StaticOccupant;
 import com.oddlabs.tt.pathfinder.Movable;
 import com.oddlabs.tt.pathfinder.Occupant;
 import com.oddlabs.tt.pathfinder.PathTracker;
 import com.oddlabs.tt.pathfinder.StartingSeaSpotFilter;
+import com.oddlabs.tt.pathfinder.StaticOccupant;
 import com.oddlabs.tt.pathfinder.UnitGrid;
 import com.oddlabs.tt.player.Player;
 import com.oddlabs.tt.render.SpriteKey;
 import com.oddlabs.tt.util.Target;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
-import org.lwjgl.opengl.GL11;
-
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
+import org.lwjgl.opengl.GL11;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -264,7 +263,6 @@ public class Ship extends Building implements Movable {
         return rally_point;
     }
 
-
     @Override
     protected void doAnimate(float t) {
         if (!isDead() && focus != null)
@@ -408,12 +406,53 @@ public class Ship extends Building implements Movable {
 
     @Override
     public void deployUnits(@NonNull DeployType type, int num_units) {
+        if ((type == DeployType.CREW_CHIEF) || (type == DeployType.CREW_ALL)) {
+            landCrew((type == DeployType.CREW_ALL));
+            return;
+        }
         assert !isDead();
         if (getDeployContainer(type) == null) // a ship has no deploy queue for New Tides' units and stores
             return;
         getOwner().getWorld().updateGlobalChecksum(type.ordinal());
         getOwner().getWorld().updateGlobalChecksum(num_units);
         getDeployContainer(type).orderSupply(num_units);
+    }
+
+    // ---- the chief and everyone else can go ashore too
+    /** Is the ship at a shore where people can get out? */
+    public boolean atShore() {
+        return !isDead() && ship_hr != null && !isMoving() && proxy != null && !proxy.isDead();
+    }
+
+    public boolean hasMagicAboard() {
+        if (ship_hr != null) {
+            for (Unit u : ship_hr.crew()) {
+                if (!u.isDead() && u.getAbilities().hasAbilities(Abilities.MAGIC)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    public void landUnit(Unit u) {
+        checkRallyPoint();
+        ship_hr.disembark(u);
+        if (hasRallyPoint()) {
+            u.setTarget(rally_point, Action.MOVE, false);
+        }
+    }
+
+    /** Everybody ashore, or only the chief (and a god). */
+    public void landCrew(boolean all) {
+        if (!atShore()) {
+            return;
+        }
+        for (Unit u : new ArrayList<>(ship_hr.crew())) {
+            if (!u.isDead() && (all || u.getAbilities().hasAbilities(Abilities.MAGIC))) {
+                landUnit(u);
+            }
+        }
     }
 
     public final void createHarvesters(int num_tree, int num_rock, int num_iron, int num_rubber) {
@@ -604,6 +643,12 @@ public class Ship extends Building implements Movable {
                         DeployType.PEON_HARVEST_RUBBER, null, false));
                 deploy_containers.put(DeployType.PEON_TRANSPORT_RUBBER, new ShipDeployContainer(this, .5f,
                         DeployType.PEON_TRANSPORT_RUBBER, RubberSupply.class, true));
+                if (getOwner().getWorld().isExtended()) {
+                    for (int k = 0; k < CrewDeployContainer.TYPES.length; k++) {
+                        deploy_containers.put(CrewDeployContainer.TYPES[k], new CrewDeployContainer(this,
+                                CrewDeployContainer.TYPES[k], CrewDeployContainer.UNITS[k]));
+                    }
+                }
             }
         }
     }
@@ -731,6 +776,15 @@ public class Ship extends Building implements Movable {
 
     @Override
     protected void setTarget(@NonNull Target target, @NonNull Action action, boolean aggressive) {
+        if (getOwner().getWorld().isExtended()) {
+            // (a crew member or the landing plank clicked: their ship)
+            if ((target instanceof Unit sailor) && sailor.isMounted()
+                    && (sailor.getMountedBuilding() instanceof Ship their) && !their.isDead()) {
+                target = their;
+            } else if (target instanceof ShipProxy plank) {
+                target = plank.getShip();
+            }
+        }
         // (a click on an enemy unit, building or ship comes as a sailing order to it: that is an attack)
         focus = getOwner().getWorld().isExtended() && target instanceof Selectable<?> s && s != this && !s.isDead()
                 && getOwner().isEnemy(s.getOwner()) ? s : null;

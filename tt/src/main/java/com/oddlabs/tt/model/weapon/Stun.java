@@ -54,7 +54,7 @@ public final class Stun implements Magic {
 
         var filter = new FindOccupantFilter<>(src.getPositionX(), src.getPositionY(), hit_radius, src,
                 Selectable.genericClass());
-//		FindOccupantFilter filter = new FindOccupantFilter(src.getPositionX(), src.getPositionY(), hit_radius, src, Unit.class);
+//		FindOccupantFilter filter = new FindOccupantFilter<>(src.getPositionX(), src.getPositionY(), hit_radius, src, Unit.class);
         UnitGrid unit_grid = owner.getWorld().getUnitGrid();
         unit_grid.scan(filter, UnitGrid.toGridCoordinate(src.getPositionX()), UnitGrid.toGridCoordinate(
                 src.getPositionY()));

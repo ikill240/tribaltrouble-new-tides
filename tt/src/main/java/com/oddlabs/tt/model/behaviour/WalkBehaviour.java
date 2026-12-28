@@ -1,6 +1,7 @@
 package com.oddlabs.tt.model.behaviour;
 
 import com.oddlabs.tt.gui.ToolTipBox;
+import com.oddlabs.tt.landscape.LandscapeTarget;
 import com.oddlabs.tt.model.AttackScanFilter;
 import com.oddlabs.tt.model.Selectable;
 import com.oddlabs.tt.model.Unit;
@@ -195,8 +196,14 @@ public final class WalkBehaviour implements Behaviour {
                 best = i;
             }
         }
-        if (best < 0)
+        if (best < 0) {
+            if (insist && idle && ours && unit.getOwner().getWorld().isExtended()) {
+                // no room to step aside: they change places
+                friend.pushController(new WalkController(friend, new LandscapeTarget(unit.getGridX(), unit.getGridY()),
+                        false));
+            }
             return;
+        }
         friend.pushController(new WalkController(friend, new com.oddlabs.tt.landscape.LandscapeTarget(
                 friend.getGridX() + ASIDE[best][0], friend.getGridY() + ASIDE[best][1]), false));
     }

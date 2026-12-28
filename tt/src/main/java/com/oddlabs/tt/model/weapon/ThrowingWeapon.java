@@ -83,7 +83,7 @@ public abstract class ThrowingWeapon extends Accessories implements Animated {
 
     protected final void setTarget(@NonNull Selectable<?> target) {
         if (target instanceof Ship ship) {
-            Selectable shipVictim = ship.pickVictim();
+            Selectable<?> shipVictim = ship.pickVictim();
             if (shipVictim != null) {
                 target = shipVictim;
             }
@@ -204,7 +204,9 @@ public abstract class ThrowingWeapon extends Accessories implements Animated {
         int damage = StrictMath.round(getDamage() * damage_ratio);
         if (unit != null) // Weapon Smithing
             damage = com.oddlabs.tt.model.ExtendedCombat.adjustThrown(unit, target, damage); // weapon edges
+        Unit.plain_blow = unit != null && unit.strikesPlainly();
         target.hit(damage, dir_x, dir_y, owner);
+        Unit.plain_blow = false;
         if (unit != null) // poison / fire / chicken barbs
             com.oddlabs.tt.model.ExtendedCombat.afterHit(unit, target, damage);
     }

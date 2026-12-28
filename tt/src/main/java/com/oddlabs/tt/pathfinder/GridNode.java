@@ -1,6 +1,8 @@
 package com.oddlabs.tt.pathfinder;
 
 import com.oddlabs.tt.landscape.HeightMap;
+import com.oddlabs.tt.model.Unit;
+import com.oddlabs.tt.player.Player;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
@@ -52,6 +54,8 @@ final class GridNode extends Node {
         return current_node;
     }
 
+    static @Nullable Player through_friends; // while set, this player's friends don't block a path, they only cost
+
     public GridNode(int x, int y) {
         this.local_grid_x = x;
         this.local_grid_y = y;
@@ -101,8 +105,13 @@ final class GridNode extends Node {
             if (finder.touchNeighbour(occupant))
                 return true;
             int penalty = occupant.getPenalty();
-            if (penalty >= Occupant.STATIC)
-                return false;
+            if (penalty >= Occupant.STATIC) {
+                // through_friends: only while PathTracker asks who is in the way
+                if (through_friends == null || !(occupant instanceof Unit other) || through_friends.isEnemy(
+                        other.getOwner()))
+                    return false;
+                penalty = Occupant.STATIC;
+            }
             cost += penalty;
         }
         PathFinder.addToOpenList(finder, node, this, cost);
