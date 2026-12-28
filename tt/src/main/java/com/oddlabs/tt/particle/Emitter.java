@@ -33,6 +33,7 @@ public abstract class Emitter<P extends Particle> extends Element<Emitter<P>> im
     // a hint for the renderer about what the effect is (FX_*): drawn with extra effects in the modern look. Not part of
     // the simulation.
     public static final int FX_NONE = 0, FX_EMBER_STORM = 1, FX_HEALING_RAIN = 2;
+    public static final int FX_ELEMENTAL = 100;   // + ElementalSpell's kind
     private int fx_tag;
     private float fx_radius;
 

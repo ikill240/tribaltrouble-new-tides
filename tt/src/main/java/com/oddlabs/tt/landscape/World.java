@@ -87,6 +87,7 @@ public final class World {
     private final @NonNull String island_wars;
     private final boolean ships;
     private @NonNull WeatherConditions weather;
+    private final boolean night_match;
     private final @NonNull NotificationListener notification_listener;
 
     private final @NonNull Player @NonNull [] players;
@@ -306,6 +307,7 @@ public final class World {
         this.island_wars = world_params.getIslandWars();
         this.ships = world_params.isShipsEnabled();
         this.weather = world_params.getWeather();
+        this.night_match = weather.isNight();
         this.notification_listener = notification_listener;
         this.gamespeed = world_params.getInitialGameSpeed();
         this.map_size = world_params.getMapSize();
@@ -349,7 +351,7 @@ public final class World {
                 players[i].enableMagic(m, world_params.isExtended() && world_params.isExtraMagicEnabled(m)); // War Cry / Spirit Dance, Berserk / Ancestor Shield; (s11) each can be off
             players[i].enableChiefsCourage(world_params.isChiefsCourageEnabled());
             if (player_infos[i].isElementalRace()) // an Elemental tribe chosen in the setup
-                players[i].makeElemental();
+                players[i].makeElemental(player_infos[i].getElement());
         }
 
         long time_stop = System.currentTimeMillis();
@@ -606,6 +608,11 @@ public final class World {
 
     public @NonNull WeatherConditions getWeather() {
         return weather;
+    }
+
+    /** Whether the match was set to be at night: part of the simulation, whatever the view is switched to. */
+    public boolean isNightMatch() {
+        return night_match;
     }
 
     public void toggleNight() {

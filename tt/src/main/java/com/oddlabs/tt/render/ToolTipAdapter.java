@@ -5,6 +5,7 @@ import com.oddlabs.tt.gui.ToolTip;
 import com.oddlabs.tt.gui.ToolTipBox;
 import com.oddlabs.tt.model.Abilities;
 import com.oddlabs.tt.model.Building;
+import com.oddlabs.tt.model.ElementalTribe;
 import com.oddlabs.tt.model.ModelToolTip;
 import com.oddlabs.tt.model.SceneryModel;
 import com.oddlabs.tt.model.Selectable;
@@ -78,7 +79,7 @@ final class ToolTipAdapter implements ToolTip {
 
     private void visitBuilding(@NonNull ToolTipBox tool_tip, @NonNull Building building) {
         visitSelectable(tool_tip, building);
-        tool_tip.append(building.getTemplate().getName());
+        tool_tip.append(ElementalTribe.buildingName(building));
         // Was building.getTemplate().getMaxHitPoints() - the raw, unscaled template value. With
         // Building Health set above 100% (see TerrainMenu's building_health_mult slider),
         // building.getHitPoints() can legitimately exceed that raw template max, since the actual
@@ -99,7 +100,7 @@ final class ToolTipAdapter implements ToolTip {
     private void visitUnit(@NonNull ToolTipBox tool_tip, @NonNull Unit unit) {
         visitSelectable(tool_tip, unit);
         String name = unit.getName();
-        tool_tip.append(Objects.requireNonNullElseGet(name, () -> unit.getTemplate().getName()));
+        tool_tip.append(Objects.requireNonNullElseGet(name, () -> ElementalTribe.unitName(unit)));
         Controller c = unit.getPrimaryController();
         if (unit.getAbilities().hasAbilities(Abilities.MAGIC)) {
             // Same bug and same fix as visitBuilding() above - units with the MAGIC ability are

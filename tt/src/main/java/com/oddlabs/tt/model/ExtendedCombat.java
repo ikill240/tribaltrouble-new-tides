@@ -71,7 +71,28 @@ public final class ExtendedCombat {
             damage += 2;
         if (damage > 0 && src.getOwner().getWorld().isExtended())
             damage = edge(src, target, damage);
-        return Counters.apply(src, target, damage);
+        return brittle(src, target, Counters.apply(src, target, ElementalTribe.bonus(src, target, damage)));
+    }
+
+    /**
+     * What a blow does to a building that is iced over: iron 1.25 times, crystal 1.5 times, diamond twice
+     * as much, a tenth more on top if the weapon burns.
+     */
+    public static int brittle(Unit src, Selectable<?> target, int damage) {
+        if (damage <= 0 || !(target instanceof LandBuilding lb) || !lb.isFrozen()
+                || !src.getOwner().getWorld().isExtended()) {
+            return damage;
+        }
+        Race race = src.getOwner().getRace();
+        Object t = src.getTemplate();
+        java.util.function.IntPredicate is_a = kind -> t == race.getUnitTemplate(kind);
+        float f = (is_a.test(Race.UNIT_DIAMOND) ? 2f : (is_a.test(Race.UNIT_CRYSTAL) ? 1.5f : (is_a.test(
+                Race.UNIT_WARRIOR_IRON) || is_a.test(Race.UNIT_MELEE_HEAVY) || is_a.test(
+                        Race.UNIT_CHAMPION) ? 1.25f : 1f)));
+        if (burns(src)) {
+            f = (f + 0.1f);
+        }
+        return brittle(lb, damage, f);
     }
 
     /** The part of a hit point that is left over is kept for the next blow. */
@@ -85,6 +106,15 @@ public final class ExtendedCombat {
         return damage + more;
     }
 
+    /** Whether a unit's blows set things on fire. */
+    static boolean burns(Unit src) {
+        Player owner = src.getOwner();
+        if (ElementalTribe.of(owner)) {
+            return ElementalTribe.element(owner) == ElementalTribe.EMBER;
+        }
+        return isVikings(owner) && (uniqueKind(src) == UNIQUE_1 || (owner.getUpgradeLevel(ResearchContainer.RACE_1) > 0
+                && src.isWarrior() && src.getAbilities().hasAbilities(Abilities.THROW)));
+    }
 
     private static final float ARC_REACH = 2.5f; // a struck unit's lightning leaps to anyone this close (plus sizes)
     private static final float ARC_CHANCE = .75f; // and each leap after the first is a little less likely
@@ -115,7 +145,8 @@ public final class ExtendedCombat {
             Unit best = null;
             float best_d = Float.MAX_VALUE;
             for (Unit u : filter.getResult()) {
-                if (u.isDead() || u.isMounted() || hit.contains(u) || (by != null && !by.isEnemy(u.getOwner())))
+                if (u.isDead() || u.isMounted() || hit.contains(u) || (by != null && !by.isEnemy(u.getOwner()))
+                        || ElementalTribe.shockProof(u))
                     continue;
                 float dx = u.getPositionX() - from.getPositionX(), dy = u.getPositionY() - from.getPositionY();
                 float d = dx * dx + dy * dy;
@@ -178,7 +209,8 @@ public final class ExtendedCombat {
         damage = adjustThrown(src, damage);
         if (damage <= 0 || !src.getOwner().getWorld().isExtended())
             return damage;
-        return Counters.apply(src, target, edge(src, target, damage));
+        return brittle(src, target, Counters.apply(src, target, ElementalTribe.bonus(src, target, edge(src, target,
+                damage))));
     }
 
     /** A thrown weapon's damage: Weapon Smithing. */
@@ -226,11 +258,15 @@ public final class ExtendedCombat {
                 src.hit(Math.max(1, damage / 2), dx * inv, dy * inv, lb.getOwner());
             }
         }
+        ElementalTribe.struck(src, target);
         if (src.getEliteKind() != ElitePowers.NONE) // experience, Cleave
             ElitePowers.afterHit(src, target, damage);
         if (target.isDead()) {
             if (target instanceof Unit && src.getGodKind() != GodPowers.NONE) // a kill makes a god grow
                 GodPowers.killed(src);
+            return;
+        }
+        if (ElementalTribe.afterHit(src, target, damage)) {
             return;
         }
         int kind = uniqueKind(src);
@@ -258,7 +294,7 @@ public final class ExtendedCombat {
     }
 
     /** A crystal weapon shatters: a splinter strikes the nearest other enemy unit near the target. */
-    private static void shatter(@NonNull Unit src, @NonNull Selectable<?> target) {
+    static void shatter(@NonNull Unit src, @NonNull Selectable<?> target) {
         com.oddlabs.tt.pathfinder.FindOccupantFilter<Unit> filter = new com.oddlabs.tt.pathfinder.FindOccupantFilter<>(
                 target.getPositionX(), target.getPositionY(), SHARD_RADIUS, target, Unit.class);
         src.getOwner().getWorld().getUnitGrid().scan(filter, target.getGridX(), target.getGridY());
@@ -400,6 +436,10 @@ public final class ExtendedCombat {
         }
         if (!ranged) // a blow up close is surer than a throw
             acc *= MELEE_SURE;
+        if (target instanceof Unit armoured && Counters.role(src) == Counters.BIRD && Counters.role(
+                armoured) == Counters.HEAVY) {
+            acc = (acc * 0.5f);   // (a chicken bounces off a good shield)
+        }
         if (target instanceof Unit u && u.isMoving()) {
             float speed = Math.min(u.getMetersPerSecond() / WALK_SPEED, 1.6f);
             float dodge = ranged ? MOVING_NEAR + (MOVING_FAR - MOVING_NEAR) * Math.min(frac, 1f) : MOVING_MELEE;

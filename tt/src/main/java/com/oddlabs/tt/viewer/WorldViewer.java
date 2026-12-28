@@ -1,8 +1,8 @@
 package com.oddlabs.tt.viewer;
 
+import com.oddlabs.matchmaking.Game;
 import com.oddlabs.net.NetworkSelector;
 import com.oddlabs.router.SessionID;
-import com.oddlabs.matchmaking.Game;
 import com.oddlabs.tt.animation.Animated;
 import com.oddlabs.tt.animation.AnimationManager;
 import com.oddlabs.tt.audio.AudioManager;
@@ -19,6 +19,7 @@ import com.oddlabs.tt.global.Settings;
 import com.oddlabs.tt.gui.ActionButtonPanel;
 import com.oddlabs.tt.gui.GUIRoot;
 import com.oddlabs.tt.gui.Group;
+import com.oddlabs.tt.gui.UnitInfoText;
 import com.oddlabs.tt.landscape.AudioImplementation;
 import com.oddlabs.tt.landscape.LandscapeResources;
 import com.oddlabs.tt.landscape.LandscapeTargetRespond;
@@ -27,6 +28,8 @@ import com.oddlabs.tt.landscape.World;
 import com.oddlabs.tt.landscape.WorldParameters;
 import com.oddlabs.tt.pathfinder.UnitGrid;
 import com.oddlabs.tt.model.Building;
+import com.oddlabs.tt.model.ExtendedCombat;
+import com.oddlabs.tt.model.GodPowers;
 import com.oddlabs.tt.model.Race;
 import com.oddlabs.tt.model.RacesResources;
 import com.oddlabs.tt.model.Selectable;
@@ -140,8 +143,15 @@ public final class WorldViewer implements Animated, AutoCloseable, com.oddlabs.t
             @Override
             public void newSelectableNotification(@NonNull Selectable<?> target) {
                 Player owner = target.getOwner();
-                if (owner == notifiedPlayer())
+                if (owner == notifiedPlayer()) {
                     notification_manager.newSelectableNotification(target, animation_manager_local, owner);
+                    // the great gods have something to say when they come (the elemental tribes' spirits do not talk)
+                    if (target instanceof Unit god && owner.getWorld().isExtended() && !owner.isElemental()
+                            && god.getGodKind() != GodPowers.NONE)
+                        gui_root.getInfoPrinter().print(god.getTemplate().getName() + ": \"" + UnitInfoText.i18n(
+                                "god_" + (ExtendedCombat.isVikings(
+                                        owner) ? "v" : "n") + (god.getGodKind() == GodPowers.MINOR ? "16" : "17")) + "\"");
+                }
             }
 
             @Override

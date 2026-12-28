@@ -12,6 +12,7 @@ import com.oddlabs.tt.model.Army;
 import com.oddlabs.tt.model.LandBuilding;
 import com.oddlabs.tt.model.Building;
 import com.oddlabs.tt.model.DeployType;
+import com.oddlabs.tt.model.ElementalTribe;
 import com.oddlabs.tt.model.IronSupply;
 import com.oddlabs.tt.model.Race;
 import com.oddlabs.tt.model.RacesResources;
@@ -1659,27 +1660,46 @@ public final class Player implements PlayerInterface {
             throw new RuntimeException();
     }
 
-    /** Extended rules: gold, crystal, herbs and coal gathered (ExtendedResources.RARE order). */
-    /**
-     * An elemental tribe (the New Tides campaign's third chapter): drawn in its own look; its powers are research it is
-     * given. Not part of the simulation's state otherwise.
-     */
-    private boolean elemental;
+    private int element = ElementalTribe.NONE;
+    private int favours, favours_at; // Elements: what helps this tribe here and now, and since when
 
     public boolean isElemental() {
-        return elemental;
+        return element != ElementalTribe.NONE;
     }
 
-    public void setElemental(boolean elemental) {
-        this.elemental = elemental;
+    public int getElement() {
+        return element;
     }
 
-    /** Makes this an Elemental tribe: its blows, armor and reach are two steps ahead from the start. */
-    public void makeElemental() {
-        setElemental(true);
+    public void setElement(int element) {
+        if (this.element == element)
+            return;
+        this.element = element;
+        if (world.isExtended())
+            for (Selectable<?> s : units.getSet())
+                if (s instanceof Unit u)
+                    u.resetStats();
+    }
+
+    /** Makes this an elemental tribe: its blows, armor and reach are two steps ahead from the start. */
+    public void makeElemental(int element) {
+        setElement(element);
         for (int u : new int[]{ResearchContainer.RACE_1, ResearchContainer.ARMOR, ResearchContainer.RANGE})
             for (int l = 0; l < 2 && getUpgradeLevel(u) < ResearchContainer.MAX_LEVEL; l++)
                 upgrade(u);
+    }
+
+    public int getFavours() {
+        return favours;
+    }
+
+    public int getFavoursAt() {
+        return favours_at;
+    }
+
+    public void setFavours(int favours, int at) {
+        this.favours = favours;
+        this.favours_at = at;
     }
 
     public int getRareHarvested(int rare_index) {

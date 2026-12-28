@@ -1,5 +1,6 @@
 package com.oddlabs.tt.player;
 
+import com.oddlabs.tt.model.ElementalTribe;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
@@ -65,13 +66,19 @@ public final class PlayerInfo implements Serializable {
                 race == player.race;
     }
 
+    // the race field also says whether the tribe is one of the Elemental ones
+
     // the race field also says whether the tribe is an Elemental one (the third saga's): base race + RACE_ELEMENTAL
     public int getRace() {
-        return race >= com.oddlabs.tt.model.RacesResources.RACE_ELEMENTAL ? race - com.oddlabs.tt.model.RacesResources.RACE_ELEMENTAL : race;
+        return ElementalTribe.choiceRace(race);
     }
 
     public boolean isElementalRace() {
         return race >= com.oddlabs.tt.model.RacesResources.RACE_ELEMENTAL;
+    }
+
+    public int getElement() {
+        return ElementalTribe.choiceElement(race);
     }
 
     // the race as chosen in a menu (0..NUM_RACE_CHOICES-1)

@@ -87,18 +87,18 @@ public final class RacesResources {
 
     public static final int RACE_NATIVES = 0;
     public static final int RACE_VIKINGS = 1;
+    // a race choice from RACE_ELEMENTAL up is one of the five Elemental tribes (ElementalTribe.choiceRace, ChoiceElement)
     // a race choice of RACE_ELEMENTAL + base race is that race as an Elemental tribe (the third saga's tribe)
     public static final int RACE_ELEMENTAL = 2;
-    public static final int NUM_RACE_CHOICES = 4;
+    public static final int NUM_RACE_CHOICES = ElementalTribe.NUM_CHOICES;
 
-    // the race menus' length: the Elemental tribes are New Tides'
     public static int getNumRaceChoices() {
         return com.oddlabs.tt.global.Edition.new_tides ? NUM_RACE_CHOICES : getNumRaces();
     }
 
     public static @NonNull String getRaceChoiceName(int choice) {
         if (choice >= RACE_ELEMENTAL)
-            return "Elemental " + getRaceName(choice - RACE_ELEMENTAL);
+            return ElementalTribe.name(ElementalTribe.choiceElement(choice));
         return getRaceName(choice);
     }
 
@@ -284,7 +284,6 @@ public final class RacesResources {
         damage_smoke_textures[0] = queues.registerTexture(new GeneratorDamageSmoke(), 0);
         poison_textures[0] = queues.registerTexture(new GeneratorPoison(), 0);
         lightning_texture = queues.registerTexture(new GeneratorLightning(), 0);
-
 
         for (int i = 0; i < note_textures.length; i++) {
             note_textures[i] = queues.registerTexture(new TextureFile("/textures/effects/note" + (i + 1),

@@ -88,6 +88,11 @@ public final class GatherController<S extends Supply> extends Controller {
                 TargetTrackerAlgorithm supply_tracker = new TargetTrackerAlgorithm(unit.getUnitGrid(), 0f, supply);
                 unit.setBehaviour(new WalkBehaviour(unit, supply_tracker, false));
             }
+        } else if (supply != null && unit.getOwner().getWorld().isExtended() && ++unreached <= 3) {
+            // no way to this one: another of its kind before giving the work up
+            supply = null;
+            resetGiveUpCounters();
+            unit.pushController(new HarvestController<>(unit, null, supply_type));
         } else {
             unit.swapController(new TransferUnitController(unit));
         }

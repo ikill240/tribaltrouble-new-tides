@@ -1,5 +1,6 @@
 package com.oddlabs.tt.player;
 
+import com.oddlabs.tt.model.ElementalTribe;
 import com.oddlabs.tt.model.RacesResources;
 import com.oddlabs.tt.model.Selectable;
 import com.oddlabs.tt.model.Unit;
@@ -37,8 +38,7 @@ public final class VikingChieftainAI extends ChieftainAI {
     private void nodeBlast(@NonNull Unit chieftain) {
         if (chieftain.getMagicProgress(RacesResources.INDEX_MAGIC_BLAST) < 1)
             return;
-
-        float hit_radius = chieftain.getOwner().getRace().getMagicFactory(1).getHitRadius();
+        float hit_radius = ElementalTribe.magic(chieftain.getOwner(), chieftain.getOwner().getRace(), 1).getHitRadius();
         int num_enemy_units = numEnemyUnits(chieftain.getOwner());
 
         int num_enemy_units_close = getNumEnemyUnitsClose(chieftain, hit_radius, Selectable.genericClass());
@@ -54,8 +54,7 @@ public final class VikingChieftainAI extends ChieftainAI {
     private void nodeConvert(@NonNull Unit chieftain) {
         if (chieftain.getMagicProgress(RacesResources.INDEX_MAGIC_CONVERT) < 1)
             return;
-
-        float hit_radius = chieftain.getOwner().getRace().getMagicFactory(
+        float hit_radius = ElementalTribe.magic(chieftain.getOwner(), chieftain.getOwner().getRace(),
                 RacesResources.INDEX_MAGIC_CONVERT).getHitRadius();
         int num_enemy_units = numEnemyUnits(chieftain.getOwner());
         int num_enemy_units_close = getNumEnemyUnitsClose(chieftain, hit_radius, Unit.class);

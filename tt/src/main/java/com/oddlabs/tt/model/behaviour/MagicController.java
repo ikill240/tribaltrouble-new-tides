@@ -14,6 +14,8 @@ public final class MagicController extends Controller {
         return should_pop;
     }
 
+    public int magic_index = -1;   // which spell, for Unit.spells
+
     public MagicController(Unit unit, MagicFactory magic_factory) {
         super(0);
         this.unit = unit;

@@ -430,7 +430,7 @@ public final class SagaIsland extends Island {
         if (mode == MISSION) // the third chapter's invaders: the elemental tribes
             for (int k = 0; k < mission.rivals.size(); k++)
                 if (mission.rivals.get(k).elemental() && k + 1 < getViewer().getWorld().getPlayers().length)
-                    getViewer().getWorld().getPlayers()[k + 1].makeElemental();
+                    getViewer().getWorld().getPlayers()[k + 1].makeElemental(com.oddlabs.tt.model.ElementalTribe.EMBER);
         if (home) // the allied tribes' buildings on this island, as they were left
             rebuildAllies(me, state, gx, gy);
         if (mode == MISSION) { // the rivals' villages, and their reinforcements by sea

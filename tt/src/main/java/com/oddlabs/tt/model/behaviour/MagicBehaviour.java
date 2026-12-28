@@ -51,6 +51,7 @@ public final class MagicBehaviour implements Behaviour {
                 if (anim_time <= 0) {
                     state = MagicState.ENDING;
                     unit.getOwner().getWorld().getAnimationManagerGameTime().registerAnimation(magic);
+                    unit.spellDone(controller.magic_index);
                     anim_time += magic_factory.getSecondsPerAnim() - magic_factory.getSecondsPerRelease();
                 }
                 yield State.UNINTERRUPTIBLE;

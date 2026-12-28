@@ -16,6 +16,7 @@ import com.oddlabs.tt.model.Action;
 import com.oddlabs.tt.model.Building;
 import com.oddlabs.tt.model.CrewDeployContainer;
 import com.oddlabs.tt.model.DeployType;
+import com.oddlabs.tt.model.ElementalTribe;
 import com.oddlabs.tt.model.IronSupply;
 import com.oddlabs.tt.model.LandBuilding;
 import com.oddlabs.tt.model.Race;
@@ -41,11 +42,13 @@ import com.oddlabs.tt.viewer.WorldViewer;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.ResourceBundle;
 import java.util.Set;
+import java.util.function.Supplier;
 
 public final class ActionButtonPanel extends GUIObject implements Animated {
     private static final int GROUP_LEFT_OFFSET = 10;
@@ -238,7 +241,41 @@ public final class ActionButtonPanel extends GUIObject implements Animated {
     private static final ResourceBundle bundle = ResourceBundle.getBundle(ActionButtonPanel.class.getName());
 
     public static @NonNull String i18n(@NonNull String key, @NonNull Object @NonNull... args) {
+        // an elemental tribe calls its units, buildings and spells by its own names
+        String own = tribe_element == ElementalTribe.NONE ? null : ElementalTribe.tip(tribe_element, key);
+        if (own != null)
+            return args.length > 0 ? own.replace("{0}", String.valueOf(args[0])) : own;
         return Utils.getBundleString(bundle, key, args);
+    }
+
+    private static int tribe_element = ElementalTribe.NONE; // of the local player's tribe
+
+    /** An elemental tribe's spells have tips of their own, the others those of their race. */
+    private static @NonNull Supplier<String> tribeDesc(@NonNull String key, @NonNull Supplier<String> race_text,
+            @NonNull GameAction action) {
+        return tribe_element == ElementalTribe.NONE ? race_text : () -> i18n(key) + " (" + getBinding(action) + ")";
+    }
+
+    /**
+     * One icon for every resource a unit of an elemental tribe costs, after the first {@code keep} icons (its weapons).
+     */
+    private static @NonNull List<IconQuad> tribeCost(@NonNull Player p, int kind, @NonNull List<IconQuad> icons,
+            int keep,
+            @NonNull ExtendedIcons ext) {
+        if (!ElementalTribe.of(p))
+            return icons;
+        int[] cost = ElementalTribe.cost(p, kind, null);
+        List<IconQuad> all = new ArrayList<>(icons.subList(0, Math.min(keep, icons.size())));
+        if (cost != null) {
+            if (cost[1] > 0)
+                all.add(GUIIcons.getIcons().getRockStatusIcon());
+            if (cost[2] > 0)
+                all.add(GUIIcons.getIcons().getIronStatusIcon());
+            for (int i = 4; i < cost.length; i++)
+                if (cost[i] > 0)
+                    all.add(ext.getRareStatus(i - 4));
+        }
+        return all;
     }
 
     /** Every selected ship lets them out. */
@@ -294,6 +331,7 @@ public final class ActionButtonPanel extends GUIObject implements Animated {
         Race race = viewer.getLocalPlayer().getRace();
         boolean vikings = race.getIcons() == GUIIcons.getIcons().getVikingIcons();
         PlayerInterface player_interface = viewer.getPeerHub().getPlayerInterface(); // needed earlier
+        tribe_element = ElementalTribe.element(viewer.getLocalPlayer());
         Skin skin = Skin.getSkin();
         GUIIcons icons = GUIIcons.getIcons();
         String widest_char = new String(Character.toChars(skin.getEditFont().getWidestCodepoint("0123456789")));
@@ -465,15 +503,15 @@ public final class ActionButtonPanel extends GUIObject implements Animated {
         peon_group.compileCanvas(GROUP_LEFT_OFFSET, GROUP_BOTTOM_OFFSET, GROUP_RIGHT_OFFSET, 0);
 
         magic1_button = new RechargeButton(player_interface, race_icons.magic1Icon(), GameAction.MAGIC_1,
-                race_icons.magic1Desc(), 0);
+                tribeDesc("magic1_tip", race_icons.magic1Desc(), GameAction.MAGIC_1), 0);
         chieftain_group.addChild(magic1_button);
 //        magic1_button.addMouseClickListener(new MagicListener(0));
         magic2_button = new RechargeButton(player_interface, race_icons.magic2Icon(), GameAction.MAGIC_2,
-                race_icons.magic2Desc(), 1);
+                tribeDesc("magic2_tip", race_icons.magic2Desc(), GameAction.MAGIC_2), 1);
         chieftain_group.addChild(magic2_button);
 //        magic2_button.addMouseClickListener(new MagicListener(1));
         magic3_button = new RechargeButton(player_interface, race_icons.magic3Icon(), GameAction.MAGIC_3,
-                race_icons.magic3Desc(), 2);
+                tribeDesc("magic3_tip", race_icons.magic3Desc(), GameAction.MAGIC_3), 2);
         chieftain_group.addChild(magic3_button);
         magic4_button = new RechargeButton(player_interface, extended_icons.get(race, "magic4_icon"),
                 GameAction.MAGIC_4,
@@ -993,11 +1031,12 @@ public final class ActionButtonPanel extends GUIObject implements Animated {
                 GameAction.TRAIN_UNIQUE_1, // race ammo
                 GameAction.TRAIN_UNIQUE_1_DEC, null, null);
         army_unique2_button = new DeploySpinner(viewer, player_interface, extended_icons.get(race, "unique2_icon"),
-                i18n(vikings ? "deploy_berserker_tip" : "deploy_jaguar_tip"), vikings ? List.of(
-                        race_icons.unitStatusIcon(), race_icons.weaponIronStatusIcon(), gold_icon, gold_icon,
-                        gold_icon) : List.of(race_icons.unitStatusIcon(), race_icons.weaponIronStatusIcon(), gold_icon,
-                                gold_icon,
-                                extended_icons.getRareStatus(1)), GameAction.TRAIN_UNIQUE_2,
+                i18n(vikings ? "deploy_berserker_tip" : "deploy_jaguar_tip"), tribeCost(viewer.getLocalPlayer(),
+                        Race.UNIT_UNIQUE_2, vikings ? List.of(race_icons.unitStatusIcon(),
+                                race_icons.weaponIronStatusIcon(), gold_icon, gold_icon, gold_icon) : List.of(
+                                        race_icons.unitStatusIcon(), race_icons.weaponIronStatusIcon(), gold_icon,
+                                        gold_icon,
+                                        extended_icons.getRareStatus(1)), 2, extended_icons), GameAction.TRAIN_UNIQUE_2,
                 GameAction.TRAIN_UNIQUE_2_DEC, null, null);
         IconQuad crystal_weapon = extended_icons.getStatus(vikings, "crystal_weapon_status_icon"); // race weapon icons
         IconQuad diamond_weapon = extended_icons.getStatus(vikings, "diamond_weapon_status_icon");
@@ -1010,37 +1049,45 @@ public final class ActionButtonPanel extends GUIObject implements Animated {
                 i18n("deploy_diamond_guard_tip"), List.of(race_icons.unitStatusIcon(), diamond_weapon),
                 GameAction.TRAIN_DIAMOND, GameAction.TRAIN_DIAMOND_DEC, null, null);
         army_unique3_button = new DeploySpinner(viewer, player_interface, extended_icons.get(race, "unique3_icon"),
-                i18n(vikings ? "deploy_shield_maiden_tip" : "deploy_dart_master_tip"), vikings ? List.of(
-                        race_icons.unitStatusIcon(), race_icons.weaponIronStatusIcon(), gold_icon, gold_icon) : List.of(
-                                race_icons.unitStatusIcon(), dart_weapon, dart_weapon, extended_icons.getRareStatus(1)),
+                i18n(vikings ? "deploy_shield_maiden_tip" : "deploy_dart_master_tip"),
+                tribeCost(viewer.getLocalPlayer(), Race.UNIT_UNIQUE_3, vikings ? List.of(race_icons.unitStatusIcon(),
+                        race_icons.weaponIronStatusIcon(), gold_icon, gold_icon) : List.of(race_icons.unitStatusIcon(),
+                                dart_weapon, dart_weapon, extended_icons.getRareStatus(1)), 2, extended_icons),
                 GameAction.TRAIN_UNIQUE_3, GameAction.TRAIN_UNIQUE_3_DEC, null, null);
         IconQuad herb_or_coal_icon = extended_icons.getRareStatus(vikings ? 3 : 2);
         army_minor_god_button = new DeploySpinner(viewer, player_interface, extended_icons.get(race, "minor_god_icon"),
-                i18n(vikings ? "deploy_valkyrie_tip" : "deploy_jaguar_spirit_tip"), List.of(race_icons.unitStatusIcon(),
-                        diamond_weapon,
-                        gold_icon, extended_icons.getRareStatus(1)), GameAction.TRAIN_MINOR_GOD,
+                i18n(vikings ? "deploy_valkyrie_tip" : "deploy_jaguar_spirit_tip"), tribeCost(viewer.getLocalPlayer(),
+                        Race.UNIT_MINOR_GOD, List.of(race_icons.unitStatusIcon(), diamond_weapon,
+                                gold_icon, extended_icons.getRareStatus(1)), 2, extended_icons),
+                GameAction.TRAIN_MINOR_GOD,
                 GameAction.TRAIN_MINOR_GOD_DEC, null, null);
         army_major_god_button = new DeploySpinner(viewer, player_interface, extended_icons.get(race, "major_god_icon"),
-                i18n(vikings ? "deploy_thunder_lord_tip" : "deploy_great_tiki_tip"), List.of(
-                        race_icons.unitStatusIcon(), diamond_weapon,
-                        diamond_weapon, gold_icon, extended_icons.getRareStatus(1), herb_or_coal_icon),
+                i18n(vikings ? "deploy_thunder_lord_tip" : "deploy_great_tiki_tip"), tribeCost(viewer.getLocalPlayer(),
+                        Race.UNIT_MAJOR_GOD, List.of(race_icons.unitStatusIcon(), diamond_weapon,
+                                diamond_weapon, gold_icon, extended_icons.getRareStatus(1), herb_or_coal_icon), 3,
+                        extended_icons),
                 GameAction.TRAIN_MAJOR_GOD,
                 GameAction.TRAIN_MAJOR_GOD_DEC, null, null);
         // the elites: a weapon and an offering; few at a time (needs a War Totem / Rune Stone)
         IconQuad crystal_icon = extended_icons.getRareStatus(1);
         army_elite_buttons[0] = new DeploySpinner(viewer, player_interface, extended_icons.get(race, "elite1_icon"),
-                i18n(vikings ? "deploy_jarl_tip" : "deploy_eagle_knight_tip"), List.of(race_icons.unitStatusIcon(),
-                        race_icons.weaponIronStatusIcon(), gold_icon, crystal_icon, herb_or_coal_icon),
+                i18n(vikings ? "deploy_jarl_tip" : "deploy_eagle_knight_tip"), tribeCost(viewer.getLocalPlayer(),
+                        Race.UNIT_ELITE_1, List.of(race_icons.unitStatusIcon(),
+                                race_icons.weaponIronStatusIcon(), gold_icon, crystal_icon, herb_or_coal_icon), 2,
+                        extended_icons),
                 GameAction.TRAIN_ELITE_1,
                 GameAction.TRAIN_ELITE_1_DEC, null, null);
         army_elite_buttons[1] = new DeploySpinner(viewer, player_interface, extended_icons.get(race, "elite2_icon"),
-                i18n(vikings ? "deploy_huntress_tip" : "deploy_hawk_eye_tip"), List.of(race_icons.unitStatusIcon(),
-                        race_icons.weaponIronStatusIcon(), gold_icon, crystal_icon), GameAction.TRAIN_ELITE_2,
+                i18n(vikings ? "deploy_huntress_tip" : "deploy_hawk_eye_tip"), tribeCost(viewer.getLocalPlayer(),
+                        Race.UNIT_ELITE_2, List.of(race_icons.unitStatusIcon(),
+                                race_icons.weaponIronStatusIcon(), gold_icon, crystal_icon), 2, extended_icons),
+                GameAction.TRAIN_ELITE_2,
                 GameAction.TRAIN_ELITE_2_DEC, null, null);
         army_elite_buttons[2] = new DeploySpinner(viewer, player_interface, extended_icons.get(race, "elite3_icon"),
-                i18n(vikings ? "deploy_horn_bearer_tip" : "deploy_war_drummer_tip"), List.of(
-                        race_icons.unitStatusIcon(),
-                        race_icons.weaponRockStatusIcon(), gold_icon, crystal_icon, herb_or_coal_icon),
+                i18n(vikings ? "deploy_horn_bearer_tip" : "deploy_war_drummer_tip"), tribeCost(viewer.getLocalPlayer(),
+                        Race.UNIT_ELITE_3, List.of(race_icons.unitStatusIcon(),
+                                race_icons.weaponRockStatusIcon(), gold_icon, crystal_icon, herb_or_coal_icon), 2,
+                        extended_icons),
                 GameAction.TRAIN_ELITE_3,
                 GameAction.TRAIN_ELITE_3_DEC, null, null);
         army_spinner_button = new DeploySpinner(viewer, player_interface, extended_icons.get(race, "spinner_icon"),

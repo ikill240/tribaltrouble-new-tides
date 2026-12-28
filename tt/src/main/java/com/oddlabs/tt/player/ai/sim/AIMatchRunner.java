@@ -12,6 +12,7 @@ import com.oddlabs.tt.landscape.World;
 import com.oddlabs.tt.landscape.WorldParameters;
 import com.oddlabs.tt.model.Abilities;
 import com.oddlabs.tt.model.Building;
+import com.oddlabs.tt.model.ElementalTribe;
 import com.oddlabs.tt.model.Race;
 import com.oddlabs.tt.model.RacesResources;
 import com.oddlabs.tt.model.Selectable;
@@ -288,8 +289,15 @@ public final class AIMatchRunner {
     }
 
     private static int raceOf(int slot) {
-        return slot < races.length() && races.charAt(
-                slot) == 'n' ? RacesResources.RACE_NATIVES : RacesResources.RACE_VIKINGS;
+        return switch (slot < races.length() ? races.charAt(slot) : 'v') {
+            case 'n' -> RacesResources.RACE_NATIVES;
+            case 'f' -> ElementalTribe.choiceOf(ElementalTribe.FROST);
+            case 'e' -> ElementalTribe.choiceOf(ElementalTribe.EMBER);
+            case 's' -> ElementalTribe.choiceOf(ElementalTribe.STORM);
+            case 't' -> ElementalTribe.choiceOf(ElementalTribe.TIDE);
+            case 'q' -> ElementalTribe.choiceOf(ElementalTribe.STONE);
+            default -> RacesResources.RACE_VIKINGS;
+        };
     }
 
     /**

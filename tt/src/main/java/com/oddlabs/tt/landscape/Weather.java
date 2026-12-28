@@ -2,6 +2,7 @@ package com.oddlabs.tt.landscape;
 
 import com.oddlabs.tt.audio.AudioParameters;
 import com.oddlabs.tt.audio.AudioPlayer;
+import com.oddlabs.tt.model.ElementalTribe;
 import com.oddlabs.tt.model.ExtendedCombat;
 import com.oddlabs.tt.model.LandBuilding;
 import com.oddlabs.tt.model.RacesResources;
@@ -884,6 +885,17 @@ public final class Weather {
         for (Unit u : outdoors())
             if (random.nextFloat() < .008f * k)
                 hurt(u, 1, 0f, 1f); // frostbite: about one in five people outdoors over a long blizzard
+        // and now and then a building ices over: brittle until it thaws
+        for (Player p : world.getPlayers()) {
+            if (ElementalTribe.of(p) && ElementalTribe.frost(p)) {
+                continue;
+            }
+            for (Selectable<?> s : new ArrayList<>(p.getUnits().getSet())) {
+                if ((s instanceof LandBuilding b) && !b.isDead() && random.nextFloat() < (0.04f * k)) {
+                    b.afflictions().freeze(15f);
+                }
+            }
+        }
     }
 
     private void heatwave(float t) {

@@ -12,6 +12,7 @@ import com.oddlabs.tt.model.behaviour.HaulController;
 import com.oddlabs.tt.model.behaviour.NullController;
 import com.oddlabs.tt.model.behaviour.StunController;
 import com.oddlabs.tt.model.behaviour.TransferUnitController;
+import com.oddlabs.tt.model.weapon.DartWeapon;
 import com.oddlabs.tt.model.weapon.IronAxeWeapon;
 import com.oddlabs.tt.model.weapon.IronSpearWeapon;
 import com.oddlabs.tt.model.weapon.RockAxeWeapon;
@@ -775,38 +776,44 @@ public final class LandBuilding extends Building {
                                 NewTidesStats.trainSeconds(vikings, Race.UNIT_DIAMOND, 2.5f), // a Forge must stand
                                 DeployType.DIAMOND_GUARD, com.oddlabs.tt.model.weapon.DiamondWeapon.class,
                                 NewTidesStats.weapons(vikings, Race.UNIT_DIAMOND, 1), NO_COST, Race.BUILDING_FORGE));
-                        deploy_containers.put(DeployType.UNIQUE_3, vikings ? new RareDeployContainer(this,
-                                NewTidesStats.trainSeconds(vikings, Race.UNIT_UNIQUE_3, 2f), DeployType.UNIQUE_3,
-                                IronAxeWeapon.class, NewTidesStats.weapons(vikings, Race.UNIT_UNIQUE_3, 1),
-                                UNIQUE_3_COST[1], Race.BUILDING_HALL) : new RareDeployContainer(this,
-                                        NewTidesStats.trainSeconds(vikings, Race.UNIT_UNIQUE_3, 1.75f),
-                                        DeployType.UNIQUE_3, com.oddlabs.tt.model.weapon.DartWeapon.class,
-                                        NewTidesStats.weapons(vikings, Race.UNIT_UNIQUE_3, 2),
-                                        UNIQUE_3_COST[0], Race.BUILDING_HALL));
-                        // (the gods are called up at the race hall now, like a chieftain at the quarters: GodContainer)
-                        // the elites (a War Totem / Rune Stone must stand): two of each at once, more with Elite Ranks
+                        deploy_containers.put(DeployType.UNIQUE_3,
+                                (vikings ? (DeployContainer) (new RareDeployContainer(this, NewTidesStats.trainSeconds(
+                                        vikings,
+                                        Race.UNIT_UNIQUE_3, 2f), DeployType.UNIQUE_3, IronAxeWeapon.class,
+                                        NewTidesStats.weapons(vikings, Race.UNIT_UNIQUE_3, 1), ElementalTribe.cost(
+                                                getOwner(),
+                                                Race.UNIT_UNIQUE_3, UNIQUE_3_COST[1]),
+                                        Race.BUILDING_HALL)) : (DeployContainer) (new RareDeployContainer(this,
+                                                NewTidesStats.trainSeconds(vikings,
+                                                        Race.UNIT_UNIQUE_3, 1.75f), DeployType.UNIQUE_3,
+                                                DartWeapon.class,
+                                                NewTidesStats.weapons(vikings, Race.UNIT_UNIQUE_3, 2),
+                                                ElementalTribe.cost(getOwner(),
+                                                        Race.UNIT_UNIQUE_3, UNIQUE_3_COST[0]), Race.BUILDING_HALL))));
                         deploy_containers.put(DeployType.ELITE_1, new RareDeployContainer(this,
                                 NewTidesStats.trainSeconds(vikings, Race.UNIT_ELITE_1, 3f), DeployType.ELITE_1,
                                 IronAxeWeapon.class, NewTidesStats.weapons(vikings, Race.UNIT_ELITE_1, 1),
-                                ELITE_1_COST[vikings ? 1 : 0], Race.BUILDING_TOTEM).limit(ELITE_BASE_LIMIT));
+                                ElementalTribe.cost(getOwner(), Race.UNIT_ELITE_1, ELITE_1_COST[(vikings ? 1 : 0)]),
+                                Race.BUILDING_TOTEM).limit(ELITE_BASE_LIMIT));
                         deploy_containers.put(DeployType.ELITE_2, new RareDeployContainer(this,
                                 NewTidesStats.trainSeconds(vikings, Race.UNIT_ELITE_2, 2.5f), DeployType.ELITE_2,
-                                IronAxeWeapon.class, NewTidesStats.weapons(vikings, Race.UNIT_ELITE_2, 1), ELITE_2_COST,
+                                IronAxeWeapon.class, NewTidesStats.weapons(vikings, Race.UNIT_ELITE_2, 1),
+                                ElementalTribe.cost(getOwner(), Race.UNIT_ELITE_2, ELITE_2_COST),
                                 Race.BUILDING_TOTEM).limit(ELITE_BASE_LIMIT));
                         deploy_containers.put(DeployType.ELITE_3, new RareDeployContainer(this,
                                 NewTidesStats.trainSeconds(vikings, Race.UNIT_ELITE_3, 2.5f), DeployType.ELITE_3,
                                 RockAxeWeapon.class, NewTidesStats.weapons(vikings, Race.UNIT_ELITE_3, 1),
-                                ELITE_3_COST[vikings ? 1 : 0], Race.BUILDING_TOTEM).limit(ELITE_BASE_LIMIT));
-                        // Blowgunner / Fire Thrower: a bundle of blowdarts / a fire pot (was a rock weapon and 2 herbs / coal)
+                                ElementalTribe.cost(getOwner(), Race.UNIT_ELITE_3, ELITE_3_COST[(vikings ? 1 : 0)]),
+                                Race.BUILDING_TOTEM).limit(ELITE_BASE_LIMIT));
                         deploy_containers.put(DeployType.UNIQUE_1, new RareDeployContainer(this,
                                 NewTidesStats.trainSeconds(vikings, Race.UNIT_UNIQUE_1, 1.25f),
                                 DeployType.UNIQUE_1, com.oddlabs.tt.model.weapon.DartWeapon.class,
                                 NewTidesStats.weapons(vikings, Race.UNIT_UNIQUE_1, 1), NO_COST, Race.BUILDING_HALL));
                         deploy_containers.put(DeployType.UNIQUE_2, new RareDeployContainer(this,
-                                NewTidesStats.trainSeconds(vikings, Race.UNIT_UNIQUE_2, 2f),
-                                DeployType.UNIQUE_2, IronAxeWeapon.class, NewTidesStats.weapons(vikings,
-                                        Race.UNIT_UNIQUE_2, 1), UNIQUE_2_COST[vikings ? 1 : 0], Race.BUILDING_HALL));
-                        // Champion: two iron weapons, slow to equip; Scout: one rock weapon, quick
+                                NewTidesStats.trainSeconds(vikings, Race.UNIT_UNIQUE_2, 2f), DeployType.UNIQUE_2,
+                                IronAxeWeapon.class, NewTidesStats.weapons(vikings, Race.UNIT_UNIQUE_2, 1),
+                                ElementalTribe.cost(getOwner(), Race.UNIT_UNIQUE_2, UNIQUE_2_COST[(vikings ? 1 : 0)]),
+                                Race.BUILDING_HALL));
                         deploy_containers.put(DeployType.CHAMPION, train(DeployType.CHAMPION, vikings,
                                 Race.UNIT_CHAMPION, IronAxeWeapon.class));
                         deploy_containers.put(DeployType.SCOUT, train(DeployType.SCOUT, vikings, Race.UNIT_SCOUT,
@@ -938,12 +945,12 @@ public final class LandBuilding extends Building {
                         case Race.BUILDING_HALL -> { // the race upgrades
                             boolean vik = ExtendedCombat.isVikings(getOwner()); // and the gods, one at a time
                             deploy_containers.put(DeployType.MINOR_GOD, new GodContainer(this, DeployType.MINOR_GOD,
-                                    Race.UNIT_MINOR_GOD, // NewTidesStats
-                                    NewTidesStats.weapons(vik, Race.UNIT_MINOR_GOD, 1), MINOR_GOD_COST,
+                                    Race.UNIT_MINOR_GOD, NewTidesStats.weapons(vik, Race.UNIT_MINOR_GOD, 1),
+                                    ElementalTribe.cost(getOwner(), Race.UNIT_MINOR_GOD, MINOR_GOD_COST),
                                     NewTidesStats.trainSeconds(vik, Race.UNIT_MINOR_GOD, 40f)));
                             deploy_containers.put(DeployType.MAJOR_GOD, new GodContainer(this, DeployType.MAJOR_GOD,
-                                    Race.UNIT_MAJOR_GOD,
-                                    NewTidesStats.weapons(vik, Race.UNIT_MAJOR_GOD, 2), MAJOR_GOD_COST[vik ? 1 : 0],
+                                    Race.UNIT_MAJOR_GOD, NewTidesStats.weapons(vik, Race.UNIT_MAJOR_GOD, 2),
+                                    ElementalTribe.cost(getOwner(), Race.UNIT_MAJOR_GOD, MAJOR_GOD_COST[(vik ? 1 : 0)]),
                                     NewTidesStats.trainSeconds(vik, Race.UNIT_MAJOR_GOD, 70f)));
                             deploy_containers.put(DeployType.RESEARCH_RACE_1, new ResearchContainer(this,
                                     DeployType.RESEARCH_RACE_1, ResearchContainer.RACE_1));

@@ -2,6 +2,8 @@ package com.oddlabs.tt.gui;
 
 import com.oddlabs.tt.model.Counters;
 import com.oddlabs.tt.model.DeployType;
+import com.oddlabs.tt.model.ElementalTribe;
+import com.oddlabs.tt.model.Elements;
 import com.oddlabs.tt.model.ExtendedCombat;
 import com.oddlabs.tt.model.GodPowers;
 import com.oddlabs.tt.model.Race;
@@ -23,7 +25,7 @@ import java.util.ResourceBundle;
 public final class UnitInfoText {
     private static final ResourceBundle bundle = ResourceBundle.getBundle(UnitInfoText.class.getName());
 
-    private static @NonNull String i18n(@NonNull String key, @NonNull Object @NonNull... args) {
+    public static @NonNull String i18n(@NonNull String key, @NonNull Object @NonNull... args) {
         return Utils.getBundleString(bundle, key, args);
     }
 
@@ -113,13 +115,24 @@ public final class UnitInfoText {
         return sb.toString();
     }
 
+    /** What the tribe's element beats and fears, and what helps it here and now. */
+    static String elementLines(Player p) {
+        if (!p.getWorld().isExtended()) {
+            return "";
+        }
+        String counter = Elements.counterLine(p), now = Elements.line(p);
+        return (counter == null ? "" : "\n" + counter) + (now == null ? "" : "\n" + now);
+    }
+
     /** The card for training a unit (no title line - the spinner's own tip comes first). */
     public static @NonNull String forTraining(@NonNull Player p, int unit) {
         Race race = p.getRace();
         UnitTemplate t = race.getUnitTemplate(unit);
-        float[] row = p.getWorld().isExtended() ? com.oddlabs.tt.model.NewTidesStats.row(ExtendedCombat.isVikings(p),
-                unit) : null;
+        float[] row = p.getWorld().isExtended() ? ElementalTribe.row(p, unit) : null;
+        if (row == null && p.getWorld().isExtended())
+            row = com.oddlabs.tt.model.NewTidesStats.row(ExtendedCombat.isVikings(p), unit);
         String card = statsLine(t, row) + "\n" + counterLines(Counters.role(race, unit, ExtendedCombat.isVikings(p)));
+        card += elementLines(p);
         if (unit >= Race.UNIT_ELITE_1 && unit <= Race.UNIT_ELITE_3) // what it will learn
             card += "\n" + passivesLine(unit - Race.UNIT_ELITE_1 + 1, 0);
         return card;
@@ -152,6 +165,7 @@ public final class UnitInfoText {
         }
         sb.append('\n').append(statsLine(u.getTemplate(), u.getEffectiveMaxHitPoints(), u.newTidesRow()));
         sb.append('\n').append(counterLines(Counters.role(u)));
+        sb.append(elementLines(u.getOwner()));
         return sb.toString();
     }
 

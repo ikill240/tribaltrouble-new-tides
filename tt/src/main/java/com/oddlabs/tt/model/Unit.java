@@ -4,6 +4,7 @@ import com.oddlabs.geometry.AnimationInfo;
 import com.oddlabs.tt.audio.AudioParameters;
 import com.oddlabs.tt.audio.AudioPlayer;
 import com.oddlabs.tt.landscape.LandscapeTarget;
+import com.oddlabs.tt.model.behaviour.Controller;
 import com.oddlabs.tt.model.behaviour.DefendController;
 import com.oddlabs.tt.model.behaviour.DieBehaviour;
 import com.oddlabs.tt.model.behaviour.DieController;
@@ -262,11 +263,24 @@ public class Unit extends Selectable<UnitTemplate> implements Occupant, Movable 
         return mounted_building;
     }
 
+    /** Its owner became an elemental tribe after it was made: that tribe's stats, at the same share of health. */
+    public void resetStats() {
+        int before = getEffectiveMaxHitPoints();
+        nt_known = false;
+        nt_row = null;
+        int now = getEffectiveMaxHitPoints();
+        if (before > 0 && hit_points > 0 && now != before)
+            hit_points = Math.max(1, hit_points * now / before);
+    }
+
     public final float @Nullable [] newTidesRow() {
         if (!nt_known) {
             nt_known = true;
-            if (getOwner().getWorld().isExtended() && getOwner().getWorld().getRacesResources() != null)
-                nt_row = NewTidesStats.lookup(getOwner().getWorld().getRacesResources(), getTemplate());
+            if (getOwner().getWorld().isExtended() && getOwner().getWorld().getRacesResources() != null) {
+                nt_row = ElementalTribe.rowOf(this);
+                if (nt_row == null)
+                    nt_row = NewTidesStats.lookup(getOwner().getWorld().getRacesResources(), getTemplate());
+            }
         }
         return nt_row;
     }
@@ -1231,6 +1245,9 @@ public class Unit extends Selectable<UnitTemplate> implements Occupant, Movable 
                 heal(1);
             }
         }
+        if (spells != null) {
+            castWaiting();
+        }
         if (getAbilities().hasAbilities(Abilities.MAGIC)) {
             // courage_cooldown_reduction speeds up regen (shorter effective cooldown) rather than
             // reducing the cost itself - e.g. 0.03 means magic charges 3% faster while active, matching
@@ -1699,7 +1716,13 @@ public class Unit extends Selectable<UnitTemplate> implements Occupant, Movable 
                 if (payer != null)
                     ExtendedResources.pay(payer, element_cost, 1);
             }
-            var ctlr = new MagicController(this, casting_race.getMagicFactory(magic_index));
+            var ctlr = new MagicController(this, ElementalTribe.magic(getOwner(), casting_race, magic_index));
+            if (getOwner().getWorld().isExtended()) {
+                ctlr.magic_index = magic_index;
+                if (spells == null)
+                    spells = new ArrayList<>();
+                spells.add(magic_index);
+            }
             getControllerStack().add(ctlr);
             if (getCurrentBehaviour() instanceof StunBehaviour) {
                 setShouldDecide(true);
@@ -1714,6 +1737,40 @@ public class Unit extends Selectable<UnitTemplate> implements Occupant, Movable 
 
             triggerChiefsCourage(magic_index);
         }
+    }
+
+    // ---- spells that were ordered and paid for but not cast yet. A new order, a stun, a throw under
+    // way or going aboard a ship threw the spell away and its energy with it; now it is cast as soon as it can be, and
+    // the order that came after it goes on from there.
+    private @Nullable List<Integer> spells;
+
+    public void spellDone(int magic_index) {
+        if (spells == null) {
+            return;
+        }
+        for (int i = 0; i < spells.size(); i++) {
+            if (spells.get(i) == magic_index) {
+                spells.remove(i);
+                return;
+            }
+        }
+    }
+
+    public void castWaiting() {
+        if (spells == null || spells.isEmpty() || isDead() || mounted) {
+            return;
+        }
+        for (Controller c : getControllerStack()) {
+            if ((c instanceof MagicController m) && !m.isDone() || (c instanceof StunController)) {
+                return;
+            }
+        }
+        int index = spells.get(0);
+        Race race = (magic_race_override_index >= 0 ? getOwner().getWorld().getRacesResources().getRace(
+                magic_race_override_index) : getOwner().getRace());
+        MagicController again = new MagicController(this, ElementalTribe.magic(getOwner(), race, index));
+        again.magic_index = index;
+        pushController(again);
     }
 
     /**
