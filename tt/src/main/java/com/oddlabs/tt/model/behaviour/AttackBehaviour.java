@@ -1,5 +1,6 @@
 package com.oddlabs.tt.model.behaviour;
 
+import com.oddlabs.tt.model.weapon.CourageAttacks;
 import com.oddlabs.tt.model.Selectable;
 import com.oddlabs.tt.model.Building;
 import com.oddlabs.tt.model.Ship;
@@ -69,7 +70,8 @@ public final class AttackBehaviour implements Behaviour {
                 updateAttack(t);
                 if (anim_time <= 0) {
                     float factor = (unit.isMounted() ? 3f : 1f) * unit.getCourageCombatMultiplier();
-                    unit.getWeaponFactory().attack(unit, target, factor);
+                    if (!CourageAttacks.strike(unit, target, factor))
+                        unit.getWeaponFactory().attack(unit, target, factor);
                     if (unit.isDead())
                         yield State.DONE; // struck down by its own blow (the target's thorns, say)
 

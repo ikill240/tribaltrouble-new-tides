@@ -28,8 +28,8 @@ public final class LightningCloud implements Magic {
     private static final int NUM_STRIKES = 6;
     private static final float SECONDS_BETWEEN_STRIKES = .125f;
     private static final float BRIGHTNESS = .2f;
-    private static final float LIGHTNING_TIME = .1f;
-    private static final Vector4fc DELTA_COLOR = new Vector4f(0f, 0f, 0f, -1f / LIGHTNING_TIME);
+    static final float LIGHTNING_TIME = .1f;
+    static final Vector4fc DELTA_COLOR = new Vector4f(0f, 0f, 0f, -1f / LIGHTNING_TIME);
 
     private final @NonNull Player owner;
     private final float seconds_per_hit;
