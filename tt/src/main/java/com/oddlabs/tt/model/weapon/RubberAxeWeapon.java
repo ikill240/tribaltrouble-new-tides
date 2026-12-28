@@ -49,6 +49,11 @@ public final class RubberAxeWeapon extends RotatingThrowingWeapon {
     }
 
     @Override
+    protected boolean sticks() {
+        return false; // (a chicken runs off)
+    }
+
+    @Override
     protected int getDamage() {
         return 2;
     }

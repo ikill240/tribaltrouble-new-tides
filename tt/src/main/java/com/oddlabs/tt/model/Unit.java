@@ -1179,6 +1179,16 @@ public class Unit extends Selectable<UnitTemplate> implements Occupant, Movable 
         return getTemplate().getWeaponFactory();
     }
 
+    /**
+     * New Tides: a throw from above carries further (up to 20 %), one from below not quite so far. Towers have their
+     * own bonus.
+     */
+    private float highGround(@NonNull Target target) {
+        if (mounted || getWeaponFactory().getRange() <= 1f || !getOwner().getWorld().isExtended())
+            return 1f;
+        return 1f + ExtendedCombat.reachFromAbove(this, target);
+    }
+
     public final float getRange(@NonNull Target target) {
         assert !isDead();
         // Multiplier applied here rather than to the raw weapon factory value, since that's a shared,
@@ -1193,7 +1203,8 @@ public class Unit extends Selectable<UnitTemplate> implements Occupant, Movable 
                         this) : 0f) // Long Shot
                 + (mounted && mounted_building != null
                         && mounted_building.getTemplate().getTemplateID() == Race.BUILDING_TOWER ? getOwner().getUpgradeTowerRangeBonus() : 0f) + (mounted
-                                && mounted_building instanceof LandBuilding tier_building ? tier_building.getTierRangeBonus() : 0f)) * getOwner().getWorld().getUnitRangeMultiplier() // range + tower range upgrades + stone / iron towers
+                                && mounted_building instanceof LandBuilding tier_building ? tier_building.getTierRangeBonus() : 0f)) * getOwner().getWorld().getUnitRangeMultiplier() * highGround(
+                                        target) // range + tower range upgrades + stone / iron towers
                 + target.getSize();
     }
 
@@ -1705,6 +1716,12 @@ public class Unit extends Selectable<UnitTemplate> implements Occupant, Movable 
     }
 
     private int smith_hits; // Weapon Smithing counts this warrior's blows
+
+    private int height_hits;
+
+    final int nextHeightHit() {
+        return ++height_hits;
+    }
 
     public final int nextSmithHit() {
         return ++smith_hits;

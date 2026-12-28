@@ -1,5 +1,10 @@
 package com.oddlabs.tt.model.weapon;
 
+import com.oddlabs.tt.landscape.World;
+import com.oddlabs.tt.model.Building;
+import com.oddlabs.tt.pathfinder.Occupant;
+import com.oddlabs.tt.pathfinder.UnitGrid;
+import org.jspecify.annotations.Nullable;
 import com.oddlabs.tt.animation.Animated;
 import com.oddlabs.tt.audio.AbstractAudioPlayer;
 import com.oddlabs.tt.audio.Audio;
@@ -13,6 +18,7 @@ import com.oddlabs.tt.model.UnitTemplate;
 import com.oddlabs.tt.player.Player;
 import com.oddlabs.tt.render.SpriteKey;
 import com.oddlabs.tt.util.StateChecksum;
+import org.joml.Vector4f;
 import org.jspecify.annotations.NonNull;
 
 public abstract class ThrowingWeapon extends Accessories implements Animated {
@@ -120,6 +126,14 @@ public abstract class ThrowingWeapon extends Accessories implements Animated {
         float len = (float) Math.sqrt(dx * dx + dy * dy);
         time_limit = len / getMetersPerSecond();
         time = 0;
+        if (owner.getWorld().isExtended()) {
+            // the height is counted from the ground below, which goes up and down with the land: only the aim matters
+            float aim = target.getHitOffsetZ() + (target instanceof Unit aimed
+                    && !aimed.isDead() ? aimed.getMountOffset() : 0f);
+            time_limit = Math.max(time_limit, .05f);
+            z_speed = (aim - deterministic_z) / time_limit - GRAVITY * time_limit / 2f;
+            return;
+        }
         float dest_vec_z = owner.getWorld().getHeightMap().getNearestHeight(end_x,
                 end_y) + target.getHitOffsetZ() - (getPositionZ() + deterministic_z);
         z_speed = (dest_vec_z) / time_limit - GRAVITY * time_limit / 2f;
@@ -154,6 +168,14 @@ public abstract class ThrowingWeapon extends Accessories implements Animated {
 
     @Override
     public void animate(float t) {
+        if (landed != 0) {
+            lie(t);
+            return;
+        }
+        if (!hit && owner.getWorld().isExtended()) {
+            astray(t);
+            return;
+        }
         if (time >= time_limit) {
             hitTarget(hit, owner, target);
             return;
@@ -183,7 +205,133 @@ public abstract class ThrowingWeapon extends Accessories implements Animated {
         audio_player.setPos(getPositionX(), getPositionY(), getPositionZ());
     }
 
+    // New Tides: a weapon that misses flies on until it strikes something: whoever has stepped in its way, a house
+    // behind, the ground, where it sticks for a while, or the water
+    private static final int GROUND = 1;
+    private static final int WATER = 2;
+    private static final float LIES = 4f;
+    private static final float SINKS = .35f;
+    private static final float STRAY_STRENGTH = .8f;
+    /** 0 while it flies, then GROUND or WATER. */
+    private int landed;
+    private float lies;
+
+    protected boolean sticks() {
+        return true;
+    }
+
+    protected final boolean hasLanded() {
+        return landed != 0;
+    }
+
+    private void lie(float t) {
+        lies += t;
+        if (landed == WATER) {
+            deterministic_z -= 3f * t;
+            reinsert();
+        }
+        if (lies >= (landed == WATER ? SINKS : LIES)) {
+            owner.getWorld().getAnimationManagerGameTime().removeAnimation(this);
+            remove();
+        }
+    }
+
+    private void astray(float t) {
+        time += t;
+        float progress = time / time_limit;
+        float edge = owner.getWorld().getHeightMap().getMetersPerWorld() - 2f;
+        float x = Math.clamp(start_x + (end_x - start_x) * progress, 2f, edge);
+        float y = Math.clamp(start_y + (end_y - start_y) * progress, 2f, edge);
+        deterministic_z += z_speed * t;
+        z_speed += GRAVITY * t;
+        Selectable<?> struck = inTheWay(x, y);
+        if (struck != null) {
+            setPosition(x, y);
+            damage_ratio = STRAY_STRENGTH;
+            hitTarget(true, owner, struck);
+            return;
+        }
+        boolean down = deterministic_z <= 0f || time > time_limit + 2f;
+        if (down)
+            deterministic_z = 0f;
+        setPosition(x, y);
+        reinsert();
+        if (down)
+            hitTarget(false, owner, target);
+        else
+            audio_player.setPos(getPositionX(), getPositionY(), getPositionZ());
+    }
+
+    /** An enemy, or a house of his, that the weapon meets at this place, other than the one it was meant for. */
+    private @Nullable Selectable<?> inTheWay(float x, float y) {
+        float fx = x - start_x;
+        float fy = y - start_y;
+        if ((fx * fx + fy * fy) < 6.25f) {
+            return null;     // (it has only just left his hand)
+        }
+        UnitGrid grid = owner.getWorld().getUnitGrid();
+        int size = grid.getGridSize();
+        int gx = UnitGrid.toGridCoordinate(x);
+        int gy = UnitGrid.toGridCoordinate(y);
+        for (int layer = 0; layer < 2; layer++) {
+            for (int dy = -1; dy <= 1; dy++) {
+                for (int dx = -1; dx <= 1; dx++) {
+                    int cx = gx + dx;
+                    int cy = gy + dy;
+                    if (cx < 0 || cy < 0 || cx >= size || cy >= size) {
+                        continue;
+                    }
+                    Occupant occ = grid.getOccupant(cx, cy, layer);
+                    if (occ == null || (occ == target) || !(occ instanceof Selectable<?> s) || s.isDead()
+                            || !owner.isEnemy(s.getOwner())) {
+                        continue;
+                    }
+                    if (s instanceof Unit u) {
+                        float ux = u.getPositionX() - x;
+                        float uy = u.getPositionY() - y;
+                        if (deterministic_z <= 1.9f && (ux * ux + uy * uy) <= 0.36f) {
+                            return u;
+                        }
+                    } else if (dx == 0 && dy == 0 && (s instanceof Building)
+                            && deterministic_z <= ((1.6f * s.getHitOffsetZ()) + 0.5f)) {
+                                return s;
+                            }
+                }
+            }
+        }
+        return null;
+    }
+
+    /** It comes down: it sticks in the ground or falls into the water. */
+    private void land() {
+        World world = owner.getWorld();
+        audio_player.stop();
+        float x = getPositionX();
+        float y = getPositionY();
+        float sea = world.getHeightMap().getSeaLevelMeters();
+        boolean wet = world.getHeightMap().getNearestHeight(x, y) < sea
+                && !world.getUnitGrid().isBridgeDeck(UnitGrid.toGridCoordinate(x), UnitGrid.toGridCoordinate(y));
+        landed = wet ? WATER : GROUND;
+        lies = wet || sticks() ? 0f : LIES - .1f;
+        if (wet) { // a spout, and a ring that runs outwards
+            CourageAttacks.puff(world, x, y, sea + .1f, 0f, 0f, 5f, 8, 400f, new Vector4f(.85f, .95f, 1f, .7f), .5f,
+                    .12f, .7f);
+            for (int i = 0; i < 8; i++) {
+                double a = Math.PI * i / 4;
+                CourageAttacks.puff(world, x, y, sea + .12f, (float) (2.4 * Math.cos(a)), (float) (2.4 * Math.sin(a)),
+                        .02f, 1, 100f, new Vector4f(.8f, .92f, 1f, .4f), .9f, .2f, .5f);
+            }
+        } else {
+            CourageAttacks.puff(world, x, y, getPositionZ() + .1f, 0f, 0f, 1.5f, 4, 400f,
+                    new Vector4f(.5f, .42f, .3f, .6f), .5f, .2f, .9f);
+        }
+    }
+
     protected void hitTarget(boolean hit, @NonNull Player owner, @NonNull Selectable<?> target) {
+        if (!hit && owner.getWorld().isExtended()) {
+            land();
+            return;
+        }
         owner.getWorld().getAnimationManagerGameTime().removeAnimation(this);
         audio_player.stop();
         remove();

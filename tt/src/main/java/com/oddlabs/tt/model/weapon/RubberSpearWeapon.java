@@ -39,6 +39,11 @@ public final class RubberSpearWeapon extends DirectedThrowingWeapon {
     }
 
     @Override
+    protected boolean sticks() {
+        return false; // (a chicken runs off)
+    }
+
+    @Override
     protected int getDamage() {
         return 2;
     }

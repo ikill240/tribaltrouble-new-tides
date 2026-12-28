@@ -26,6 +26,8 @@ public abstract class RotatingThrowingWeapon extends ThrowingWeapon {
     @Override
     public final void animate(float t) {
         super.animate(t);
+        if (hasLanded())
+            return;
         setAngle(getAngle() + getAngleVelocity() * t);
     }
 

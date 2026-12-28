@@ -1,5 +1,6 @@
 package com.oddlabs.tt.model;
 
+import com.oddlabs.tt.util.Target;
 import com.oddlabs.tt.landscape.HeightMap;
 import com.oddlabs.tt.model.weapon.IronAxeWeapon;
 import com.oddlabs.tt.model.weapon.RockAxeWeapon;
@@ -71,7 +72,8 @@ public final class ExtendedCombat {
             damage += 2;
         if (damage > 0 && src.getOwner().getWorld().isExtended())
             damage = edge(src, target, damage);
-        return brittle(src, target, Counters.apply(src, target, ElementalTribe.bonus(src, target, damage)));
+        return fromAbove(src, target,
+                brittle(src, target, Counters.apply(src, target, ElementalTribe.bonus(src, target, damage))));
     }
 
     /**
@@ -209,8 +211,9 @@ public final class ExtendedCombat {
         damage = adjustThrown(src, damage);
         if (damage <= 0 || !src.getOwner().getWorld().isExtended())
             return damage;
-        return brittle(src, target, Counters.apply(src, target, ElementalTribe.bonus(src, target, edge(src, target,
-                damage))));
+        return fromAbove(src, target,
+                brittle(src, target, Counters.apply(src, target, ElementalTribe.bonus(src, target, edge(src, target,
+                        damage)))));
     }
 
     /** A thrown weapon's damage: Weapon Smithing. */
@@ -369,6 +372,38 @@ public final class ExtendedCombat {
     private static final float MOVING_FAR = .35f; // ..and this much at full range, at warrior walking speed
     private static final float MOVING_MELEE = .10f;
     private static final float WALK_SPEED = 4f;
+    // the high ground: surer aim (hitChance), a longer throw and a harder blow; from below the other way round, but less
+    private static final float RISE_FELT = 2.5f; // meters
+    private static final float RISE_FULL = 8f;
+    private static final float REACH_PER_METER = .02f;
+    private static final float REACH_MOST = .2f;
+    private static final float REACH_LEAST = -.1f;
+
+    /** How much higher he stands than the other one, in meters. */
+    private static float above(@NonNull Unit src, @NonNull Target target) {
+        HeightMap hm = src.getOwner().getWorld().getHeightMap();
+        float sea = hm.getSeaLevelMeters();
+        return Math.max(sea, hm.getNearestHeight(src.getPositionX(), src.getPositionY())) - Math.max(sea,
+                hm.getNearestHeight(target.getPositionX(), target.getPositionY()));
+    }
+
+    /** What the difference in height makes of the reach of a thrown weapon, as a share of it. */
+    static float reachFromAbove(@NonNull Unit src, @NonNull Target target) {
+        return Math.clamp(above(src, target) * REACH_PER_METER, REACH_LEAST, REACH_MOST);
+    }
+
+    /** From well above every third or second blow does one more, from well below every fourth or third one less. */
+    private static int fromAbove(@NonNull Unit src, @NonNull Selectable<?> target, int damage) {
+        if (damage <= 0 || !src.getOwner().getWorld().isExtended())
+            return damage;
+        float rise = above(src, target);
+        if (rise >= RISE_FELT)
+            return src.nextHeightHit() % (rise >= RISE_FULL ? 2 : 3) == 0 ? damage + 1 : damage;
+        if (rise <= -RISE_FELT && damage > 1)
+            return src.nextHeightHit() % (rise <= -RISE_FULL ? 3 : 4) == 0 ? damage - 1 : damage;
+        return damage;
+    }
+
     private static final float HIGH_PER_METER = .025f;
     private static final float HIGH_MAX = .30f;
     private static final float LOW_PER_METER = .02f;
