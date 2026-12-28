@@ -31,6 +31,7 @@ section when a release is cut.
 
 ### Fixed
 
+- Builds made on Windows and macOS have the original lettering again: the fonts are taken from the system when they are not in `assets/font`.
 - Rally points now show their seasonal decorations, such as the Halloween pumpkins, and the decorations glow at night.
 - Fixed a crash at startup on some graphics cards, right after the game window opened.
 - On Archipelago maps, every island now has a shore ships can dock at. Sending a ship to a very small or steep island used to crash the game, and units landed there could get stuck.
