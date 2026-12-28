@@ -97,6 +97,17 @@ public final class ObjectiveDirector implements Animated {
         marching.add(u);
     }
 
+    /** How many of a player's units are on the march for an objective. */
+    public int marchingOf(@NonNull Player p) {
+        int n = 0;
+        for (Unit u : marching) {
+            if (u.getOwner() == p) {
+                n++;
+            }
+        }
+        return n;
+    }
+
     private static boolean hasAI(@NonNull World world) {
         for (Player p : world.getPlayers())
             if (p.getAI() != null)
@@ -155,8 +166,13 @@ public final class ObjectiveDirector implements Animated {
         // nobody winning for a long while: commit more and more of the army, so a stalemate breaks
         float share = urgent ? .85f : .45f + .35f * Math.min(1f, time / 900f);
         int quota = (int) (warriors.size() * share);
-        quota = Math.min(MAX_HELD, Math.max(Math.min(4 * needed, warriors.size()), quota));
+        quota = Math.min((world.isExtended() ? Math.max(MAX_HELD, warriors.size() * 3 / 5) : MAX_HELD),
+                Math.max(Math.min(4 * needed, warriors.size()), quota));
         fill(mine, warriors, quota, targets);
+        if (world.isExtended() && targets.length > 1) {
+            march(p, mine, targets, team);
+            return;
+        }
         // send the ones away from their point back to it
         for (int k = 0; k < targets.length; k++) {
             int point = targets[k];
@@ -167,6 +183,34 @@ public final class ObjectiveDirector implements Animated {
                     go.add(u);
             }
             order(p, go, xs[point], ys[point]);
+        }
+    }
+
+    /**
+     * New Tides: a few stay on each point that is held, and all the others go for the next one together; evenly spread
+     * they were too few everywhere.
+     */
+    private void march(@NonNull Player p, @NonNull List<Unit> mine, int @NonNull [] targets, int team) {
+        int owned = 0;
+        while (owned < targets.length && controller.applyAsInt(targets[owned]) == team)
+            owned++;
+        int watch = owned == 0 ? 0 : owned == targets.length ? (mine.size() + owned - 1) / owned : Math.max(3,
+                mine.size() * 2 / 5 / owned);
+        List<Unit> left = new ArrayList<>(mine);
+        for (int k = 0; k <= owned && k < targets.length; k++) {
+            float x = xs[targets[k]];
+            float y = ys[targets[k]];
+            List<Unit> go = new ArrayList<>();
+            int n = k == owned ? left.size() : Math.min(watch, left.size());
+            left.sort(Comparator.<Unit>comparingDouble(u -> dist2(u.getPositionX(), u.getPositionY(), x,
+                    y)).thenComparing(ObjectiveDirector::tieBreak));
+            for (int j = 0; j < n; j++) {
+                Unit u = left.get(j);
+                if (!u.isMoving() && dist2(u.getPositionX(), u.getPositionY(), x, y) > sq(radius * .7f))
+                    go.add(u);
+            }
+            order(p, go, x, y);
+            left = new ArrayList<>(left.subList(n, left.size()));
         }
     }
 

@@ -105,6 +105,9 @@ public final class ZombieModeRules implements GameModeRules {
         void fell(@NonNull Unit u) {
             if (u.getOwner() == dead || u.isMounted())
                 return;
+            if ((u.getKilledBy() != dead) && !u.felledPlainly()) {
+                return;   // (a chieftain, a god, a special unit or weapon, or magic: he stays down)
+            }
             Race race = u.getOwner().getRace();
             UnitTemplate t = u.getTemplate();
             boolean plain = u.getAbilities().hasAbilities(Abilities.HARVEST) || t == race.getUnitTemplate(
@@ -142,7 +145,11 @@ public final class ZombieModeRules implements GameModeRules {
             if (wave_timer <= 0f) {
                 wave_timer = WAVE_SECONDS;
                 wave++;
-                spawnWave(1 + wave / 2);
+                if (campaign) {
+                    spawnWave(1 + wave / 2);
+                } else {
+                    spawnDead(waveSize());
+                }
             }
             drive -= t;
             if (drive <= 0f) {
@@ -162,6 +169,22 @@ public final class ZombieModeRules implements GameModeRules {
             }
         }
 
+        // one more each wave, however many tribes there are; from the tenth on they grow with the living tribes
+        public int waveSize() {
+            if (wave <= SLOW_WAVES) {
+                return wave;
+            }
+            int living = 0;
+            for (Player p : world.getPlayers()) {
+                if ((p != dead) && p.isAlive()) {
+                    living++;
+                }
+            }
+            return SLOW_WAVES + (wave - SLOW_WAVES) * Math.max(1, (living + 1) / 2);
+        }
+
+        public static final int SLOW_WAVES = 10;
+
         /** Each living tribe gets per_player more of the dead, out in the wilds away from every building. */
         private void spawnWave(int per_player) {
             int living = 0;
@@ -179,13 +202,26 @@ public final class ZombieModeRules implements GameModeRules {
                 for (int tries = 0; tries < 20; tries++) {
                     float x = 12f + world.getRandom().nextFloat() * (size - 24f);
                     float y = 12f + world.getRandom().nextFloat() * (size - 24f);
-                    if (world.getHeightMap().getNearestHeight(x, y) <= sea + .5f || nearBuilding(x, y, 30f))
+                    if (world.getHeightMap().getNearestHeight(x, y) <= (sea + 0.5f) || nearBuilding(x, y, 30f)
+                            || (world.isExtended() && time < 180f && tries < 16 && nearStart(x, y)))
                         continue;
                     raise(x, y, world.getRandom().nextFloat() < .2f + .05f * wave,
                             world.getRandom().nextInt(2));
                     break;
                 }
             }
+        }
+
+        // New Tides: not in the middle of a camp that has no building yet
+        public boolean nearStart(float x, float y) {
+            for (Player p : world.getPlayers()) {
+                float dx = (p.getStartX() - x);
+                float dy = (p.getStartY() - y);
+                if ((p != dead) && (dx * dx + dy * dy) < (75f * 75f)) {
+                    return true;
+                }
+            }
+            return false;
         }
 
         private boolean nearBuilding(float x, float y, float r) {

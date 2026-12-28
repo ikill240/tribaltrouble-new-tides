@@ -11,6 +11,10 @@ import com.oddlabs.tt.model.Action;
 import com.oddlabs.tt.model.SceneryModel;
 import com.oddlabs.tt.model.Selectable;
 import com.oddlabs.tt.model.Unit;
+import com.oddlabs.tt.model.behaviour.AttackController;
+import com.oddlabs.tt.model.behaviour.Controller;
+import com.oddlabs.tt.model.behaviour.HuntController;
+import com.oddlabs.tt.model.behaviour.WalkController;
 import com.oddlabs.tt.pathfinder.UnitGrid;
 import com.oddlabs.tt.player.Player;
 import com.oddlabs.tt.player.PlayerInfo;
@@ -182,6 +186,9 @@ public final class CaptureTheFlagModeRules implements GameModeRules {
                 for (Flag f : flags)
                     carry(f);
             }
+            if (world.isExtended())
+                for (int i = 0; i < players.length; i++)
+                    leadParty(players[i], i);
             if (time >= next_raid) {
                 next_raid = time + RAID_EVERY;
                 for (Player p : players)
@@ -210,12 +217,15 @@ public final class CaptureTheFlagModeRules implements GameModeRules {
             if (f.carrier != null) {
                 Unit c = f.carrier;
                 if (c.isDead() || c.isMounted()) {
+                    c.setObjectiveHold(false);
                     f.carrier = null; // dropped where he fell
                 } else {
                     move(f, c.getPositionX(), c.getPositionY());
                     Flag own = flagOf(c.getOwner().getPlayerInfo().getTeam());
-                    if (own != null && own.isHome() && near(c, own.home_x, own.home_y, TOUCH + 1.5f)) {
+                    if (own != null && own.isHome() && near(c, own.home_x, own.home_y,
+                            world.isExtended() ? 10.5f : TOUCH + 1.5f)) {
                         own.captures++;
+                        c.setObjectiveHold(false);
                         f.carrier = null;
                         move(f, f.home_x, f.home_y);
                         if (own.captures >= CAPTURES_TO_WIN)
@@ -242,6 +252,9 @@ public final class CaptureTheFlagModeRules implements GameModeRules {
                 move(f, f.home_x, f.home_y);
             else
                 f.carrier = toucher;
+            if (world.isExtended() && toucher.getOwner().getAI() != null) {
+                toucher.setObjectiveHold(true);
+            }
         }
 
         private void move(@NonNull Flag f, float x, float y) {
@@ -258,7 +271,8 @@ public final class CaptureTheFlagModeRules implements GameModeRules {
             if (c != null) {
                 Player p = c.getOwner();
                 Flag own = flagOf(p.getPlayerInfo().getTeam());
-                if (p.getAI() != null && own != null && !c.isMoving())
+                if (p.getAI() != null && own != null && (!c.isMoving() || (world.isExtended()
+                        && !(c.getCurrentController() instanceof WalkController))))
                     order(p, new Selectable<?>[]{c}, own.home_x, own.home_y, Action.MOVE);
                 return;
             }
@@ -329,8 +343,175 @@ public final class CaptureTheFlagModeRules implements GameModeRules {
             for (Unit u : mine)
                 if (!u.isMoving() && d2(u, own.home_x, own.home_y) > GUARD_REACH * GUARD_REACH)
                     go.add(u);
+            if (world.isExtended() && own.carrier != null) {
+                chase(p, own.carrier);
+                return;
+            }
             if (!go.isEmpty())
                 order(p, go.toArray(new Selectable<?>[0]), own.home_x, own.home_y, Action.ATTACK);
+        }
+
+        // ---- New Tides: a party that is sent for the flag, and stays on it until it has it or is beaten.
+        // The other orders of the computer tribe used to call the raiders off again within seconds.
+        private List<Unit> @Nullable [] parties;
+        private Flag[] prizes;
+
+        @SuppressWarnings("unchecked")
+        private List<Unit> party(int i) {
+            if (parties == null) {
+                parties = new List[world.getPlayers().length];
+                prizes = new Flag[parties.length];
+                for (int k = 0; k < parties.length; k++) {
+                    parties[k] = new ArrayList<>();
+                }
+            }
+            return parties[i];
+        }
+
+        private static boolean fighting(Unit u) {
+            Controller c = u.getCurrentController();
+            return (c instanceof HuntController) || (c instanceof AttackController);
+        }
+
+        private void disband(int i) {
+            for (Unit u : party(i)) {
+                if (!carries(u)) {
+                    u.setObjectiveHold(false);
+                }
+            }
+            party(i).clear();
+            prizes[i] = null;
+        }
+
+        private boolean carries(Unit u) {
+            for (Flag f : flags) {
+                if (f.carrier == u) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private void sendParty(Player p, Flag prey) {
+            int i = 0;
+            while (world.getPlayers()[i] != p) {
+                i++;
+            }
+            List<Unit> mine = party(i);
+            List<Unit> free = warriors(p);
+            int all = free.size();
+            int want = Math.max(6, (int) (all * .5f));
+            if (all < 8 || mine.size() * 2 >= want) {
+                return;
+            }
+            free.removeIf(Unit::isObjectiveHold);
+            if (mine.size() + free.size() < 6) {
+                return;
+            }
+            float hx = p.getStartX();
+            float hy = p.getStartY();
+            free.sort(Comparator.<Unit>comparingDouble(u -> d2(u, hx,
+                    hy)).thenComparingInt(Unit::getGridY).thenComparingInt(Unit::getGridX));
+            for (int k = 0; k < free.size() && mine.size() < want; k++) {
+                Unit u = free.get(k);
+                u.setObjectiveHold(true);
+                mine.add(u);
+            }
+            prizes[i] = prey;
+            order(p, mine.toArray(new Selectable<?>[0]), prey.x, prey.y, Action.ATTACK);
+        }
+
+        private void leadParty(Player p, int i) {
+            List<Unit> mine = party(i);
+            if (mine.isEmpty()) {
+                return;
+            }
+            mine.removeIf(u -> {
+                if (u.isDead() || u.isMounted()) {
+                    u.setObjectiveHold(false);
+                    return true;
+                }
+                return carries(u);
+            });
+            Flag prey = prizes[i];
+            if (p.getAI() == null || !p.isAlive() || mine.size() < 2 || prey == null) {
+                disband(i);
+                return;
+            }
+            int team = p.getPlayerInfo().getTeam();
+            if (prey.carrier != null) {
+                if (prey.carrier.getOwner().getPlayerInfo().getTeam() != team) {
+                    disband(i);
+                    return;
+                }
+                // one of ours has it: they walk home with him
+                escort(p, mine, prey.carrier);
+                return;
+            }
+            if (prey.isHome() && d2(mine.get(0), p.getStartX(), p.getStartY()) < 30f * 30f && time > next_raid - 3f) {
+                disband(i);
+                return;
+            }
+            List<Unit> go = new ArrayList<>();
+            Unit first = null;
+            Unit second = null;
+            float best = 28f * 28f;
+            float next_best = best;
+            for (Unit u : mine) {
+                float d = d2(u, prey.x, prey.y);
+                if (d < best) {
+                    second = first;
+                    next_best = best;
+                    first = u;
+                    best = d;
+                } else if (d < next_best) {
+                    second = u;
+                    next_best = d;
+                }
+                if (!u.isMoving() && !fighting(u) && d > 36f) {
+                    go.add(u);
+                }
+            }
+            if (!go.isEmpty()) {
+                order(p, go.toArray(new Selectable<?>[0]), prey.x, prey.y, Action.ATTACK);
+            }
+            // close by, the two nearest leave the fight to the others and run for it
+            if (first != null) {
+                order(p, (second != null ? new Selectable<?>[]{first, second} : new Selectable<?>[]{first}), prey.x,
+                        prey.y, Action.MOVE);
+            }
+        }
+
+        private void escort(Player p, List<Unit> mine, Unit carrier) {
+            List<Unit> go = new ArrayList<>();
+            for (Unit u : mine) {
+                if (!fighting(u) && d2(u, carrier.getPositionX(), carrier.getPositionY()) > 64f) {
+                    go.add(u);
+                }
+            }
+            if (!go.isEmpty()) {
+                order(p, go.toArray(new Selectable<?>[0]), carrier.getPositionX(), carrier.getPositionY(),
+                        Action.ATTACK);
+            }
+        }
+
+        private void chase(Player p, Unit thief) {
+            List<Unit> go = new ArrayList<>();
+            for (Unit u : warriors(p)) {
+                if (!carries(u) && d2(u, thief.getPositionX(), thief.getPositionY()) < 60f * 60f && (!fighting(u)
+                        || d2(u, thief.getPositionX(), thief.getPositionY()) < 400f)) {
+                    go.add(u);
+                }
+            }
+            if (go.isEmpty()) {
+                return;
+            }
+            p.setDirecting(true);
+            try {
+                p.setTarget(go.toArray(new Selectable<?>[0]), thief, Action.ATTACK, true);
+            } finally {
+                p.setDirecting(false);
+            }
         }
 
         /** An AI sends a band at the nearest enemy flag. */
@@ -351,6 +532,10 @@ public final class CaptureTheFlagModeRules implements GameModeRules {
             }
             if (target == null)
                 return;
+            if (world.isExtended()) {
+                sendParty(p, target);
+                return;
+            }
             List<Unit> free = warriors(p);
             free.removeIf(Unit::isObjectiveHold);
             int n = (int) Math.ceil(free.size() * RAID_SHARE / (1f - GUARD_SHARE));

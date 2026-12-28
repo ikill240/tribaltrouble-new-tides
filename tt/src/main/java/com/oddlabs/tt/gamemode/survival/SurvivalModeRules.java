@@ -3,20 +3,24 @@ package com.oddlabs.tt.gamemode.survival;
 import com.oddlabs.matchmaking.GameModeOption;
 import com.oddlabs.tt.animation.Animated;
 import com.oddlabs.tt.gamemode.GameModeRules;
+import com.oddlabs.tt.gamemode.ObjectiveDirector;
 import com.oddlabs.tt.gui.Label;
 import com.oddlabs.tt.gui.Origin;
 import com.oddlabs.tt.gui.Skin;
+import com.oddlabs.tt.landscape.World;
+import com.oddlabs.tt.model.Building;
 import com.oddlabs.tt.model.Race;
 import com.oddlabs.tt.model.Unit;
+import com.oddlabs.tt.pathfinder.PathFinder;
+import com.oddlabs.tt.pathfinder.Region;
+import com.oddlabs.tt.pathfinder.UnitGrid;
 import com.oddlabs.tt.player.Player;
 import com.oddlabs.tt.viewer.WorldViewer;
-import com.oddlabs.tt.gamemode.ObjectiveDirector;
-import com.oddlabs.tt.landscape.World;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
-import java.util.function.Consumer;
 
 import java.util.List;
+import java.util.function.Consumer;
 
 // Survival: a endless mode. No win condition - the point is finding out
 // how long the local player can hold out against increasingly large waves of enemy reinforcements.
@@ -140,25 +144,102 @@ public final class SurvivalModeRules implements GameModeRules {
     // in a multiplayer free-for-all, so each machine spawned different units and the game went out of sync.
     // This version gives every computer the same answer, and is identical in singleplayer.
     private void spawnWave(@NonNull World world, int wave) { // no GUI needed
+        // New Tides: nobody left to defend, nobody comes; and not more than can walk there
+        if (world.isExtended() && !defended(world)) {
+            return;
+        }
         int wave_size = BASE_WAVE_SIZE + (wave - 1) * GROWTH_PER_WAVE;
         int[] warrior_templates = {Race.UNIT_WARRIOR_ROCK, Race.UNIT_WARRIOR_IRON, Race.UNIT_WARRIOR_RUBBER};
 
         for (Player p : world.getPlayers()) {
             if (p.getAI() == null || !isEnemyOfADefender(world, p))
                 continue; // humans aren't reinforced, nor AIs allied with every human
+            if (world.isExtended() && director != null && director.marchingOf(p) > 300) {
+                continue;
+            }
             Race race = p.getRace();
             float base_x = p.getStartX();
             float base_y = p.getStartY();
+            if (world.isExtended() && world.isArchipelago()) {
+                float[] beach = landing(world, p);
+                if (beach != null) {
+                    base_x = beach[0];
+                    base_y = beach[1];
+                }
+            }
+            boolean landed = base_x != p.getStartX() || base_y != p.getStartY();
             for (int i = 0; i < wave_size; i++) {
                 double angle = 2 * Math.PI * i / wave_size; // evenly spread around the base rather than piled on one spot
-                float spawn_x = base_x + (float) (Math.cos(angle) * SPAWN_SCATTER_RADIUS);
-                float spawn_y = base_y + (float) (Math.sin(angle) * SPAWN_SCATTER_RADIUS);
+                float spawn_x = (base_x + (float) (StrictMath.cos(angle) * (landed ? 6f : SPAWN_SCATTER_RADIUS)));
+                float spawn_y = (base_y + (float) (StrictMath.sin(angle) * (landed ? 6f : SPAWN_SCATTER_RADIUS)));
                 int template = warrior_templates[i % warrior_templates.length]; // cycles evenly through all three weapon types rather than always the same one
                 Unit u = new Unit(p, spawn_x, spawn_y, null, race.getUnitTemplate(template));
                 if (director != null) // the wave marches on the defenders
                     director.march(u);
             }
         }
+    }
+
+    // New Tides, islands: the waves stood on their own island and never came, more every minute. They land on a
+    // defender's island instead, some way from his camp.
+    public static float[] landing(World world, Player attacker) {
+        Player target = null;
+        float best = Float.MAX_VALUE;
+        for (Player d : world.getPlayers()) {
+            if (!d.isAlive() || !d.isEnemy(attacker) || !isDefender(world, d)) {
+                continue;
+            }
+            float dx = (d.getStartX() - attacker.getStartX());
+            float dy = (d.getStartY() - attacker.getStartY());
+            float far = (dx * dx + dy * dy);
+            if (far < best) {
+                best = far;
+                target = d;
+            }
+        }
+        if (target == null) {
+            return null;
+        }
+        Building house = target.getQuarters();
+        int cx = UnitGrid.toGridCoordinate((house != null
+                && !house.isDead() ? house.getPositionX() : target.getStartX()));
+        int cy = UnitGrid.toGridCoordinate((house != null
+                && !house.isDead() ? house.getPositionY() : target.getStartY()));
+        UnitGrid grid = world.getUnitGrid();
+        Region home = null;
+        for (int k = 0; k < 9 && home == null; k++) {
+            home = grid.getRegion(cx + (k % 3 - 1) * 5, cy + (k / 3 - 1) * 5);
+        }
+        if (home == null) {
+            return null;
+        }
+        // from the side he comes from, and as far out as the island goes (35 to 14 squares)
+        double from = StrictMath.atan2((attacker.getStartY() - target.getStartY()),
+                (float) (attacker.getStartX() - target.getStartX()));
+        for (int r = 35; r >= 14; r -= 3) {
+            for (int a = 0; a < 16; a++) {
+                double angle = from + (a % 2 == 0 ? a / 2 : -(a + 1) / 2) * (Math.PI / 8);
+                int x = cx + (int) (StrictMath.cos(angle) * r);
+                int y = cy + (int) (StrictMath.sin(angle) * r);
+                if (x < 2 || y < 2 || x >= grid.getGridSize() - 2 || y >= grid.getGridSize() - 2) {
+                    continue;
+                }
+                Region there = grid.getRegion(x, y);
+                if (there != null && ((there == home) || PathFinder.findPathRegion(grid, there, home) != null)) {
+                    return new float[]{UnitGrid.coordinateFromGrid(x), UnitGrid.coordinateFromGrid(y)};
+                }
+            }
+        }
+        return null;
+    }
+
+    public static boolean defended(World world) {
+        for (Player p : world.getPlayers()) {
+            if (p.isAlive() && isDefender(world, p)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
