@@ -103,6 +103,20 @@ val convertPixelPerfect = convertBatch("convertPixelPerfect", "textures/pixelper
 val fontInfoDir = layout.buildDirectory.dir("resources/font")
 val fontTexClasspath = "/textures/font"
 
+// The original fonts can't be in the repository, but they come with Windows and macOS: a copy in font/ is taken first, then
+// the system's own. Without either one the game uses Inter.
+fun originalFont(name: String): File {
+    val windows = System.getenv("SystemRoot") ?: "C:/Windows"
+    val title = name.replaceFirstChar { it.uppercase() }
+    return listOf(file("font/$name.ttf"),
+                  File(windows, "Fonts/$name.ttf"),
+                  File("/System/Library/Fonts/Supplemental/$title.ttf"),
+                  File("/Library/Fonts/$title.ttf"))
+        .firstOrNull { it.exists() } ?: file("font/$name.ttf")
+}
+val tahomaTtf = originalFont("tahoma")
+val impactTtf = originalFont("impact")
+
 val renderTahomaFont = tasks.register<JavaExec>("renderTahomaFont") {
     group = "build"
     description = "Renders Tahoma TTF font to PNG texture and font metadata."
@@ -110,7 +124,7 @@ val renderTahomaFont = tasks.register<JavaExec>("renderTahomaFont") {
     classpath = converter
     jvmArgs("-esa", "-ea", "-Xmx512m", "-Djava.awt.headless=true", "--enable-native-access=ALL-UNNAMED")
 
-    val ttfFile = file("font/tahoma.ttf")
+    val ttfFile = tahomaTtf
     val outDir = layout.buildDirectory.dir("font_png/tahoma")
 
     outputs.files(
@@ -132,7 +146,8 @@ val convertTahomaFont = tasks.register<JavaExec>("convertTahomaFont") {
     args(inFile.absolutePath, "-flip", "-format", "dds", outFile.absolutePath)
     jvmArgs("-esa", "-ea", "-Xmx512m", "-Djava.awt.headless=true", "--enable-native-access=ALL-UNNAMED")
     outputs.file(outFile)
-    onlyIf { file("font/tahoma.ttf").exists() }
+    val ttfFile = tahomaTtf
+    onlyIf { ttfFile.exists() }
 }
 
 val renderImpactFont = tasks.register<JavaExec>("renderImpactFont") {
@@ -142,7 +157,7 @@ val renderImpactFont = tasks.register<JavaExec>("renderImpactFont") {
     classpath = converter
     jvmArgs("-esa", "-ea", "-Xmx512m", "-Djava.awt.headless=true", "--enable-native-access=ALL-UNNAMED")
 
-    val ttfFile = file("font/impact.ttf")
+    val ttfFile = impactTtf
     val outDir = layout.buildDirectory.dir("font_png/impact")
 
     outputs.files(
@@ -164,7 +179,8 @@ val convertImpactFont = tasks.register<JavaExec>("convertImpactFont") {
     args(inFile.absolutePath, "-flip", "-format", "dds", outFile.absolutePath)
     jvmArgs("-esa", "-ea", "-Xmx512m", "-Djava.awt.headless=true", "--enable-native-access=ALL-UNNAMED")
     outputs.file(outFile)
-    onlyIf { file("font/impact.ttf").exists() }
+    val ttfFile = impactTtf
+    onlyIf { ttfFile.exists() }
 }
 
 // Fallback fonts (Inter) - always built so the game works without Tahoma/Impact TTFs
