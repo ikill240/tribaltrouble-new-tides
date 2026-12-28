@@ -186,11 +186,18 @@ public final class ExtendedTactics implements Animated {
         float[] f = front(enemy);
         float cx = owner.getStartX() + f[0] * 34f, cy = owner.getStartY() + f[1] * 34f;
         Target a = ground(cx - f[1] * 22f, cy + f[0] * 22f), b = ground(cx + f[1] * 22f, cy - f[0] * 22f);
+        float[] beat = (owner.getVariety() != null ? owner.getVariety().ground().beat(enemy) : null);   // (across the ways in)
+        if (beat != null && ground(beat[0], beat[1]) != null && ground(beat[2], beat[3]) != null) {
+            a = ground(beat[0], beat[1]);
+            b = ground(beat[2], beat[3]);
+        }
         if (a == null || b == null)
             return;
         for (Unit u : warriors) {
             if (patrol.size() >= want)
                 break;
+            if (!AiVariety.patrols(u))
+                continue; // (healers and the finest troops stay with the army)
             if (idle(u) && !patrol.contains(u)) {
                 u.setObjectiveHold(true);
                 patrol.add(u);
@@ -220,6 +227,9 @@ public final class ExtendedTactics implements Animated {
             return;
         next_tower = time + 30f;
         int want = Math.min(gauntlet ? 6 : 4, 1 + (int) ((time - TOWER_TIME) / (gauntlet ? 200f : 260f)));
+        if (owner.getVariety() != null && want > 0) {
+            want += owner.getVariety().ground().alarm();
+        }
         int have = towerCount();
         if (have > 0)
             ai.manTowers(have);
@@ -237,6 +247,12 @@ public final class ExtendedTactics implements Animated {
             float dist = 30f + 6f * ((k + 1) / 2);
             float x = owner.getStartX() + f[0] * dist - f[1] * side, y = owner.getStartY() + f[1] * dist + f[0] * side;
             int cx = UnitGrid.toGridCoordinate(x), cy = UnitGrid.toGridCoordinate(y), n = grid.getGridSize();
+            int[] ground_spot = (owner.getVariety() != null ? owner.getVariety().ground().towerSpot() : null);   // (where the paths are)
+            if (ground_spot != null) {
+                cx = ground_spot[0];
+                cy = ground_spot[1];
+                owner.getVariety().ground().taken();
+            }
             search:
             for (int r = 0; r <= 8; r++)
                 for (int i = 0; i < Math.max(1, 8 * r); i++) {
@@ -387,7 +403,7 @@ public final class ExtendedTactics implements Animated {
                     }
         if (prey == null)
             return;
-        for (Unit u : warriors) {
+        for (Unit u : AiVariety.raiders(warriors)) { // (the quick ones first)
             if (raid.size() >= (gauntlet ? 5 : 4))
                 break;
             if (idle(u)) {

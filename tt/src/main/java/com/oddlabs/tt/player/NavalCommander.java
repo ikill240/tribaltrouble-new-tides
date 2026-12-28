@@ -66,7 +66,7 @@ public final class NavalCommander implements Animated {
 
     /** Adds the fleet to an AI's player on an archipelago (nothing on other maps). */
     public static void attach(@NonNull Player owner) {
-        if (owner.getWorld().isArchipelago() && !owner.hasNavalCommander()) { // New Tides' split islands too; one fleet
+        if ((owner.getWorld().isArchipelago() || owner.getWorld().isExtended()) && !owner.hasNavalCommander()) {
             owner.setNavalCommander(); // per tribe, however many AIs take turns at it
             new NavalCommander(owner);
         }
@@ -74,6 +74,7 @@ public final class NavalCommander implements Animated {
 
     private NavalCommander(@NonNull Player owner) {
         this.owner = owner;
+        this.one_land = !owner.getWorld().isArchipelago();
         owner.getWorld().getAnimationManagerGameTime().registerAnimation(this);
     }
 
@@ -98,6 +99,177 @@ public final class NavalCommander implements Animated {
         } catch (RuntimeException e) {
             // never let the add-on take the game down; every peer skips the same tick
         }
+    }
+
+    // ---- every island has a sea round it. Where all tribes live on one piece of land (New Tides) the fleet is
+    // smaller and comes later, keeps the shores and lands warbands behind the enemies' towers.
+    private final boolean one_land;
+    private float next_site;
+    private int no_site;
+    private int raids;
+
+    int fleetWanted() {
+        if (!one_land) {
+            return Math.min(owner.getWorld().isExtended() ? Math.min(owner.getFleetCap(), 4 + (int) (time / 600f)) : 4,
+                    enemies() + 2);
+        }
+        float pace = (owner.getVariety() != null ? owner.getVariety().pace() : 1f);
+        if (time < (400f * pace)) {
+            return 0;
+        }
+        if (!AiCity.grown(owner, 0.75f)) {
+            return 0;   // (every hand is still needed on land)
+        }
+        return Math.min(owner.getFleetCap(), 1 + (int) ((time - 400f * pace) / (300f * pace)));
+    }
+
+    /**
+     * The camp is lost: whoever is aboard looks for a quiet shore and goes ashore to begin again (they used to drift
+     * about for the rest of the match).
+     */
+    void flee(Ship ship) {
+        if (ship.getShipHR().countUnits() == 0 || ship.isMoving()) {
+            return;
+        }
+        int[] a = aim.get(ship);
+        if (a != null && ship.atShore()) {
+            aim.remove(ship);
+            UnitGrid g = owner.getWorld().getUnitGrid();
+            boolean found = false;
+            for (int r = 2; r <= 16 && !found; r++) {
+                for (int k = 0; k < 16 && !found; k++) {
+                    int x = ship.getGridX() + (int) (StrictMath.cos(k * 0.3927) * r);
+                    int y = ship.getGridY() + (int) (StrictMath.sin(k * 0.3927) * r);
+                    if (x > 2 && y > 2 && x < g.getGridSize() - 2 && y < g.getGridSize() - 2 && g.getRegion(x,
+                            y) != null) {
+                        ship.setRallyPoint(new LandscapeTarget(x, y));
+                        found = true;
+                    }
+                }
+            }
+            ship.landCrew(true);
+            return;
+        }
+        UnitGrid grid = owner.getWorld().getUnitGrid();
+        int size = grid.getGridSize();
+        int tries = fails.merge(ship, 1, Integer::sum);
+        int[] best = null;
+        float best_v = -1f;
+        for (int k = 0; k < 16; k++) {
+            double w = 2 * Math.PI * (k + 0.13 * tries) / 16;
+            for (int r = 30; r <= 150; r += 40) {
+                int x = ship.getGridX() + (int) (StrictMath.cos(w) * r);
+                int y = ship.getGridY() + (int) (StrictMath.sin(w) * r);
+                if (x < 10 || y < 10 || x >= size - 10 || y >= size - 10 || grid.getRegion(x, y) == null) {
+                    continue;
+                }
+                float v = 100f - 0.2f * r;
+                Selectable<?> foe = owner.findNearestEnemy(x, y);
+                if (foe != null) {
+                    float dx = foe.getGridX() - x;
+                    float dy = foe.getGridY() - y;
+                    v = (v + Math.min(120f, (float) Math.sqrt(dx * dx + dy * dy)));
+                }
+                if (v > best_v) {
+                    int[] beach = beachNear(grid.getIslandId(x, y), x, y, 0);
+                    if (beach != null) {
+                        best_v = v;
+                        best = beach;
+                    }
+                }
+            }
+        }
+        if (best != null) {
+            aim.put(ship, best);
+            owner.setLandscapeTarget(Selectable.newArray(ship), best[0], best[1], Action.MOVE, false);
+        }
+    }
+
+    /** An enemy ship worth sailing at from home: one near our shore, or the last ones of a tribe without a house. */
+    Selectable<?> seaTarget(Building home_v) {
+        Selectable<?> best = null;
+        int best_d = Integer.MAX_VALUE;
+        for (Player p : owner.getWorld().getPlayers()) {
+            if (!owner.isEnemy(p) || !p.isAlive()) {
+                continue;
+            }
+            boolean homeless = true;
+            for (Selectable<?> s : p.getUnits().getSet()) {
+                if ((s instanceof LandBuilding) && !s.isDead()) {
+                    homeless = false;
+                    break;
+                }
+            }
+            for (Selectable<?> s : p.getUnits().getSet()) {
+                if (!(s instanceof Ship) || s.isDead()) {
+                    continue;
+                }
+                int dx = s.getGridX() - home_v.getGridX();
+                int dy = s.getGridY() - home_v.getGridY();
+                int d = dx * dx + dy * dy;
+                if (d < best_d && (homeless || d < 110 * 110)) {
+                    best_d = d;
+                    best = s;
+                }
+            }
+        }
+        return best;
+    }
+
+    /** The landed warriors go for the houses at once instead of waiting for an order on the beach. */
+    void storm(Ship ship, int island) {
+        List<Unit> men = new ArrayList<>();
+        for (Selectable<?> s : owner.getUnits().getSet()) {
+            if ((s instanceof Unit u) && !u.isDead() && !u.isMounted() && u.isWarrior() && within(u, ship, 28)) {
+                men.add(u);
+            }
+        }
+        Selectable<?> foe = enemyOn(island, ship);
+        if (men.isEmpty() || foe == null) {
+            return;
+        }
+        owner.setLandscapeTarget(men.toArray(new Selectable<?>[0]), foe.getGridX(), foe.getGridY(), Action.ATTACK,
+                true);
+    }
+
+    /** On one piece of land: a beach by the houses of an enemy, not in front of our own. */
+    int[] raidBeach(Building home_v) {
+        int[] best = null;
+        float best_v = Float.MAX_VALUE;
+        for (Player p : owner.getWorld().getPlayers()) {
+            if (!owner.isEnemy(p) || !p.isAlive()) {
+                continue;
+            }
+            int px = UnitGrid.toGridCoordinate(p.getStartX());
+            int py = UnitGrid.toGridCoordinate(p.getStartY());
+            for (Selectable<?> s : p.getUnits().getSet()) {
+                if ((s instanceof LandBuilding b) && !b.isDead() && (b.getAbilities().hasAbilities(Abilities.REPRODUCE)
+                        || b.getAbilities().hasAbilities(Abilities.BUILD_ARMIES))) {
+                    px = b.getGridX();
+                    py = b.getGridY();
+                    break;
+                }
+            }
+            int[] beach = beachNear(home_v.getIslandId(), px, py, raids % 3);
+            if (beach == null) {
+                continue;
+            }
+            float dx = beach[0] - px;
+            float dy = beach[1] - py;
+            float hx = beach[0] - home_v.getGridX();
+            float hy = beach[1] - home_v.getGridY();
+            float inland = (float) Math.sqrt(dx * dx + dy * dy);
+            float away = (float) Math.sqrt(hx * hx + hy * hy);
+            if (inland > 90f || away < 40f) {
+                continue;
+            }
+            float v = inland * 2f + away;
+            if (v < best_v) {
+                best_v = v;
+                best = beach;
+            }
+        }
+        return best;
     }
 
     // ---- the state of things ------------------------------------------------------------------------------------
@@ -195,6 +367,13 @@ public final class NavalCommander implements Animated {
 
     private void tick() {
         LandBuilding home = home();
+        if (home == null && enemies() > 0 && owner.getWorld().isExtended()) {
+            for (Ship refuge : ships()) {
+                if (refuge.isComplete()) {
+                    flee(refuge);
+                }
+            }
+        }
         if (home == null || enemies() == 0)
             return;
         List<Ship> fleet = ships();
@@ -213,7 +392,7 @@ public final class NavalCommander implements Animated {
         for (Ship s : fleet)
             if (s.isComplete() && !tooDamaged(s)) // a wreck doesn't count
                 complete++;
-        if (building == null && complete >= Math.min(4, enemies() + 2)) // a ship more
+        if (building == null && complete >= fleetWanted())
             return;
         List<Unit> wood = woodcutters();
         if (wood.size() <= 2) { // (some AIs keep very few peons out: Expert has 8) - then any gatherer
@@ -243,7 +422,14 @@ public final class NavalCommander implements Animated {
                 owner.setTarget(builders, building, Action.DEFAULT, false);
             return;
         }
+        if (one_land && (time < next_site || no_site >= 4)) {
+            return;
+        }
+        next_site = (time + 45f);
         int[] site = seaShipSite(owner, home.getGridX(), home.getGridY());
+        if (site == null) {
+            no_site++;
+        }
         if (site != null)
             owner.placeBuilding(builders, Race.BUILDING_SHIP, site[0], site[1], false);
     }
@@ -342,6 +528,10 @@ public final class NavalCommander implements Animated {
         int w = warriors(ship);
         if (w < LAUNCH_WARRIORS + 6) {
             List<Unit> idle = idle(true, home, 90);
+            if (one_land) {
+                // (thirty stay to guard the camp; the ones that go are more than that)
+                idle = idle.subList(0, Math.max(0, idle.size() - 30));
+            }
             if (!idle.isEmpty())
                 owner.setTarget(idle.subList(0, Math.min(idle.size(), LAUNCH_WARRIORS + 6 - w)).toArray(
                         new Selectable<?>[0]),
@@ -415,6 +605,9 @@ public final class NavalCommander implements Animated {
                 return;
             unloading.remove(ship);
             Integer isl = landing_island.get(ship);
+            if (owner.getWorld().isExtended() && isl != null) {
+                storm(ship, ((int) isl));
+            }
             int tries = landings.getOrDefault(ship, 0);
             if (warriors(ship) > 0 && isl != null && tries < 3) {
                 // nobody got off (no beach where it stopped): close in on the enemy and try again
@@ -440,9 +633,11 @@ public final class NavalCommander implements Animated {
                 return;
             voyage.remove(ship);
             int[] a = aim.remove(ship);
+            int reach = (one_land ? 14 : 40);
             boolean arrived = a != null
-                    && (ship.getGridX() - a[0]) * (ship.getGridX() - a[0]) + (ship.getGridY() - a[1]) * (ship.getGridY() - a[1]) <= 40 * 40
-                    || closeToIsland(ship, island);
+                    && (ship.getGridX() - a[0]) * (ship.getGridX() - a[0]) + (ship.getGridY() - a[1]) * (ship.getGridY() - a[1]) <= reach * reach
+                    || !one_land
+                            && closeToIsland(ship, ((int) island));
             if (arrived) {
                 land(ship, island);
                 return;
@@ -490,6 +685,26 @@ public final class NavalCommander implements Animated {
         load(ship, home);
         if (!launchReady(ship))
             return;
+        if (owner.getWorld().isExtended()) {
+            Selectable<?> at_sea = seaTarget(home);
+            if (at_sea != null) {
+                owner.setTarget(Selectable.newArray(ship), at_sea, Action.MOVE, true);
+                ready_since.remove(ship);
+                return;
+            }
+        }
+        if (one_land) {
+            int[] shore = raidBeach(home);
+            raids++;
+            if (shore != null) {
+                owner.setLandscapeTarget(Selectable.newArray(ship), shore[0], shore[1], Action.MOVE, false);
+                voyage.put(ship, home.getIslandId());
+                aim.put(ship, shore);
+                fails.remove(ship);
+            }
+            ready_since.remove(ship);
+            return;
+        }
         int target = hostileIsland(home);
         if (target < 0)
             return;
@@ -515,7 +730,7 @@ public final class NavalCommander implements Animated {
 
     private void land(@NonNull Ship ship, int island) {
         LandBuilding home = home();
-        Selectable<?> foe = enemyOn(island, home != null ? home : ship);
+        Selectable<?> foe = enemyOn(island, home != null && !one_land ? home : ship);
         if (foe != null)
             ship.setRallyPoint(new LandscapeTarget(foe.getGridX(), foe.getGridY()));
         unloadWarriors(ship);

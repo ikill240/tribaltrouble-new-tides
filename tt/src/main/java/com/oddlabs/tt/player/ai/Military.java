@@ -7,6 +7,7 @@ import com.oddlabs.tt.model.IronSupply;
 import com.oddlabs.tt.model.Selectable;
 import com.oddlabs.tt.model.Unit;
 import com.oddlabs.tt.model.behaviour.HuntController;
+import com.oddlabs.tt.player.AiVariety;
 import com.oddlabs.tt.player.Player;
 import com.oddlabs.tt.player.ai.Intel.PeonState;
 import com.oddlabs.tt.player.ai.Intel.WarriorState;
@@ -1110,6 +1111,8 @@ final class Military {
                 if (e.getValue() != Role.ARMY)
                     continue;
                 Unit u = e.getKey();
+                if (!AiVariety.gunner(u))
+                    continue; // (New Tides: blades are no use in a tower)
                 WarriorState s = intel.warrior_states.get(u);
                 if (s == WarriorState.FIGHT || s == WarriorState.STUNNED || s == null)
                     continue;
@@ -1146,7 +1149,7 @@ final class Military {
                 continue;
             for (Map.Entry<Unit, Role> e : roles.entrySet()) {
                 Unit u = e.getKey();
-                if (e.getValue() == Role.ARMY && Intel.warriorType(u) == WarriorType.CHICKEN
+                if (e.getValue() == Role.ARMY && AiVariety.gunner(u) && Intel.warriorType(u) == WarriorType.CHICKEN
                         && intel.warrior_states.get(u) == WarriorState.IDLE
                         && MapAnalysis.dist2(u.getGridX(), u.getGridY(), tower.getGridX(),
                                 tower.getGridY()) < 50 * 50) {

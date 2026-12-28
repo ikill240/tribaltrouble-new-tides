@@ -13,6 +13,7 @@ import com.oddlabs.tt.model.SupplyManager;
 import com.oddlabs.tt.model.SupplyManagers;
 import com.oddlabs.tt.pathfinder.RegionBuilder;
 import com.oddlabs.tt.pathfinder.UnitGrid;
+import com.oddlabs.tt.player.AiSurvey;
 import com.oddlabs.tt.player.Player;
 import com.oddlabs.tt.player.PlayerInfo;
 import com.oddlabs.tt.procedural.Landscape;
@@ -83,6 +84,7 @@ public final class World {
 
     private @org.jspecify.annotations.Nullable Weather events;
     private final boolean extended;
+    public AiSurvey ai_survey;
     private final @NonNull String island_wars;
     private final boolean ships;
     private @NonNull WeatherConditions weather;

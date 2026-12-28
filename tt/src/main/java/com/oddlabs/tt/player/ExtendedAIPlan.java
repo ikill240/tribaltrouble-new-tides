@@ -4,6 +4,7 @@ import com.oddlabs.tt.animation.Animated;
 import com.oddlabs.tt.landscape.TreeSupply;
 import com.oddlabs.tt.model.Abilities;
 import com.oddlabs.tt.model.Action;
+import com.oddlabs.tt.model.BuildProductionContainer;
 import com.oddlabs.tt.model.Building;
 import com.oddlabs.tt.model.BuildingTemplate;
 import com.oddlabs.tt.model.CraftContainer;
@@ -11,7 +12,9 @@ import com.oddlabs.tt.model.DeployContainer;
 import com.oddlabs.tt.model.DeployType;
 import com.oddlabs.tt.model.ExtendedCombat;
 import com.oddlabs.tt.model.ExtendedResources;
+import com.oddlabs.tt.model.IronSupply;
 import com.oddlabs.tt.model.LandBuilding;
+import com.oddlabs.tt.model.MultiWeaponDeployContainer;
 import com.oddlabs.tt.model.Race;
 import com.oddlabs.tt.model.RareDeployContainer;
 import com.oddlabs.tt.model.ResearchContainer;
@@ -21,6 +24,11 @@ import com.oddlabs.tt.model.TierContainer;
 import com.oddlabs.tt.model.Unit;
 import com.oddlabs.tt.model.UnitTemplate;
 import com.oddlabs.tt.model.behaviour.GatherController;
+import com.oddlabs.tt.model.behaviour.PlaceBuildingController;
+import com.oddlabs.tt.model.behaviour.RepairController;
+import com.oddlabs.tt.model.weapon.IronAxeWeapon;
+import com.oddlabs.tt.model.weapon.RockAxeWeapon;
+import com.oddlabs.tt.model.weapon.RubberAxeWeapon;
 import com.oddlabs.tt.pathfinder.UnitGrid;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
@@ -41,18 +49,19 @@ import java.util.List;
  */
 public final class ExtendedAIPlan implements Animated {
     private static final float PERIOD = 4f;
-    private static final float RARE_TIME = 150f;
-    private static final float HALL_TIME = 540f;
-    private static final float TIER_TIME = 420f;
-    private static final float IRON_TIME = 840f;
-    private static final float UNIT_TIME = 600f;
-    private static final int SCAN_RADIUS = 45;
+    public static final float RARE_TIME = 75f;   // (was 150: most games were over by then)
+    public static final float HALL_TIME = 210f;   // (was 540: most games were over by then)
+    public static final float TIER_TIME = 330f;   // (was 420: most games were over by then)
+    public static final float IRON_TIME = 660f;   // (was 840: most games were over by then)
+    public static final float UNIT_TIME = 240f;   // (was 600: most games were over by then)
+    public static final int SCAN_RADIUS = 60;   // (was 45: often no deposit in it)
 
     private final @NonNull Player owner;
+    private final @NonNull AiVariety variety;
     private final boolean vikings;
-    private final boolean sea; // islands - the AI needs the Dock's Fleet to sail more than one ship
-    private final int[] near = new int[ExtendedResources.RARE.length];
-    private float time;
+    final boolean sea; // islands - the AI needs the Dock's Fleet to sail more than one ship
+    final int[] near = new int[ExtendedResources.RARE.length];
+    float time;
     private float next_tick = PERIOD;
     private float next_scan;
     private float next_hall = HALL_TIME;
@@ -62,6 +71,10 @@ public final class ExtendedAIPlan implements Animated {
         this.owner = owner;
         this.vikings = ExtendedCombat.isVikings(owner);
         this.sea = owner.getWorld().isArchipelago();
+        this.variety = new AiVariety(owner, this);
+        owner.setVariety(variety);
+        if (!sea) // one island for everybody: it has a sea round it all the same
+            NavalCommander.attach(owner);
         owner.getWorld().getAnimationManagerGameTime().registerAnimation(this);
     }
 
@@ -72,6 +85,7 @@ public final class ExtendedAIPlan implements Animated {
     @Override
     public void animate(float t) {
         time += t;
+        variety.animate(time);
         if (time < next_tick)
             return;
         next_tick = time + PERIOD;
@@ -92,40 +106,53 @@ public final class ExtendedAIPlan implements Animated {
             scanDeposits();
         }
         LandBuilding armory = armory();
-        if (armory == null)
+        if (armory == null) {
+            variety.city().refuge(time);
             return;
+        }
+        float now = time;
+        boolean saving = variety.tick(armory, now, sea && saveForFleet(armory));
+        time = now / variety.pace(); // (the easier AIs reach each step later)
+        try {
+            steps(armory, saving);
+        } finally {
+            time = now;
+        }
+    }
+
+    private void steps(@NonNull LandBuilding armory, boolean saving) {
         if (time >= RARE_TIME)
             gatherRare(armory);
         if (time >= next_hall)
             buildHall(armory);
-        if (time >= TIER_TIME)
+        if (!saving && time >= TIER_TIME)
             upgradeBuildings();
         if (time >= UNIT_TIME)
             trainRaceUnits(armory);
-        if (time >= FORGE_TIME && hasHall() && time >= next_site[Race.BUILDING_FORGE]) // the Blacksmith
+        if (!saving && time >= FORGE_TIME && hasHall() && time >= next_site[Race.BUILDING_FORGE]) // the Blacksmith
             buildNear(armory, Race.BUILDING_FORGE);
-        if (time >= TOTEM_TIME && time >= next_site[Race.BUILDING_TOTEM]) // a war totem / rune stone
+        if (!saving && time >= TOTEM_TIME && time >= next_site[Race.BUILDING_TOTEM]) // a war totem / rune stone
             buildNear(armory, Race.BUILDING_TOTEM);
-        if (time >= FORGE_TIME)
+        if (!saving && time >= FORGE_TIME)
             arsenal(armory); // craft and train the special weapons' warriors, and the gods
         if (sea && time >= DOCK_TIME && time >= next_site[Race.BUILDING_DOCK]) // without a Dock's Fleet the tribe has one ship
             buildNear(armory, Race.BUILDING_DOCK);
-        research();
+        research(saving || variety.saves());
     }
 
     // the arsenal and the gods
-    private static final float FORGE_TIME = 660f;
-    private static final float TOTEM_TIME = 780f;
-    private static final float MINOR_GOD_TIME = 900f;
-    private static final float MAJOR_GOD_TIME = 1200f;
-    private static final float ELITE_TIME = 960f;
-    private static final float RUNE_TIME = 1500f;
+    public static final float FORGE_TIME = 390f;   // (was 660: most games were over by then)
+    public static final float TOTEM_TIME = 300f;   // (was 780: most games were over by then)
+    public static final float MINOR_GOD_TIME = 600f;   // (was 900: most games were over by then)
+    public static final float MAJOR_GOD_TIME = 900f;   // (was 1200: most games were over by then)
+    public static final float ELITE_TIME = 480f;   // (was 960: most games were over by then)
+    public static final float RUNE_TIME = 1200f;   // (was 1500: most games were over by then)
     private static final float DOCK_TIME = 360f;
     private static final DeployType[] DOCK_RESEARCH = {DeployType.RESEARCH_FLEET, DeployType.RESEARCH_SHIP_HULL, DeployType.RESEARCH_SHIP_OARS};
-    private final float[] next_site = new float[Race.NUM_BUILDINGS];
-    private final @Nullable LandBuilding[] sites = new LandBuilding[Race.NUM_BUILDINGS];
+    final float[] next_site = new float[Race.NUM_BUILDINGS];
+    final @Nullable LandBuilding[] sites = new LandBuilding[Race.NUM_BUILDINGS];
 
-    private boolean has(int id) {
+    boolean has(int id) {
         for (Selectable<?> s : owner.getUnits().getSet())
             if (s instanceof Building b && !b.isDead() && b.getTemplate().getTemplateID() == id)
                 return true;
@@ -133,11 +160,14 @@ public final class ExtendedAIPlan implements Animated {
     }
 
     /** Raises one building of a kind by the armory (as the hall), if there is none yet. */
-    private void buildNear(@NonNull LandBuilding armory, int id) {
+    void buildNear(@NonNull LandBuilding armory, int id) {
         next_site[id] = time + 30f;
         LandBuilding site = sites[id];
-        if (site != null && !site.isDead() && site.isPlaced())
+        if (site != null && !site.isDead() && site.isPlaced()) {
+            if (!site.isComplete())
+                sendBuilders(site);
             return;
+        }
         if (has(id) && (site == null || site.isDead() || site.isPlaced()))
             return;
         if (!owner.canBuild(id))
@@ -147,26 +177,43 @@ public final class ExtendedAIPlan implements Animated {
         if (site == null || site.isDead()) {
             site = null;
             int ax = armory.getGridX(), ay = armory.getGridY();
+            // (twice round: first only where a lane stays free to the other buildings, else the workers jam between them)
             search:
-            for (int r = 7; r <= 24; r++)
+            for (int round = 7; round <= 42; round++) {
+                int r = (round <= 24 ? round : round - 18);
+                boolean lane = round <= 24;
                 for (int i = 0; i < 8 * r; i++) {
                     int side = i / (2 * r), d = i % (2 * r);
                     int x = side == 0 ? ax - r + d : side == 1 ? ax + r : side == 2 ? ax + r - d : ax - r;
                     int y = side == 0 ? ay - r : side == 1 ? ay - r + d : side == 2 ? ay + r : ay + r - d;
                     if (x < 4 || y < 4 || x >= grid.getGridSize() - 4 || y >= grid.getGridSize() - 4)
                         continue;
-                    if (grid.getRegion(x, y) == null || !LandBuilding.isPlacingLegal(grid, template, x, y))
+                    if (grid.getRegion(x, y) == null || !LandBuilding.isPlacingLegal(grid, template, x, y) || (lane
+                            && !AiVariety.roomy(grid, template, x, y)))
                         continue;
                     site = (LandBuilding) template.create(owner, x, y);
                     break search;
                 }
+            }
             sites[id] = site;
             if (site == null)
                 return;
         }
+        sendBuilders(site);
+    }
+
+    /** Three workers at the site: whoever is missing comes off the wood. */
+    private void sendBuilders(@NonNull LandBuilding site) {
+        int at = 0;
+        for (Selectable<?> s : owner.getUnits().getSet())
+            if (s instanceof Unit u && !u.isDead()
+                    && (u.getPrimaryController() instanceof RepairController rc && rc.getBuilding() == site
+                            || u.getPrimaryController() instanceof PlaceBuildingController pc
+                                    && pc.getBuilding() == site))
+                at++;
         List<Unit> builders = new ArrayList<>();
         for (Selectable<?> s : owner.getUnits().getSet())
-            if (builders.size() < 3 && s instanceof Unit u && !u.isDead() && !u.isMounted()
+            if (at + builders.size() < 3 && s instanceof Unit u && !u.isDead() && !u.isMounted()
                     && u.getAbilities().hasAbilities(Abilities.BUILD)
                     && u.getPrimaryController() instanceof GatherController<?> g
                     && g.getSupplyType() == TreeSupply.class)
@@ -175,7 +222,7 @@ public final class ExtendedAIPlan implements Animated {
             owner.setTarget(builders.toArray(new Selectable<?>[0]), site, Action.DEFAULT, false);
     }
 
-    private int stock(@NonNull LandBuilding armory, @NonNull Class<?> type) {
+    int stock(@NonNull LandBuilding armory, @NonNull Class<?> type) {
         var c = armory.getSupplyContainer(type);
         return c == null ? 0 : c.getNumSupplies();
     }
@@ -192,7 +239,70 @@ public final class ExtendedAIPlan implements Animated {
             return;
         if (c instanceof RareDeployContainer r && (!r.hallReady() || r.affordable() == 0 || r.room() == 0))
             return;
-        owner.deployUnits(armory, type, 1);
+        if (enoughWeapons(armory, c))
+            owner.deployUnits(armory, type, 1);
+    }
+
+    private float hold_since = -1f, hold_rest; // saving for the Fleet: since when, and not again before
+    private int hold_iron;
+
+    /**
+     * Without the Fleet the tribe has one ship: once there is a Dock, no iron goes into weapons until it is paid for.
+     */
+    private boolean saveForFleet(@NonNull LandBuilding armory) {
+        boolean want = owner.getUpgradeLevel(ResearchContainer.FLEET) == 0 && !owner.isResearching(
+                ResearchContainer.FLEET)
+                && owner.getResearchCap(ResearchContainer.FLEET) > 0 && time >= hold_rest;
+        int iron = stock(armory, IronSupply.class);
+        if (want) {
+            boolean dock = false;
+            for (Selectable<?> s : owner.getUnits().getSet())
+                dock |= s instanceof LandBuilding b && !b.isDead() && b.isComplete()
+                        && b.getTemplate().getTemplateID() == Race.BUILDING_DOCK;
+            int[] cost = ResearchContainer.getCost(ResearchContainer.FLEET, 0);
+            boolean short_of = false;
+            for (int i = 0; i < cost.length; i++)
+                short_of |= cost[i] > 0 && stock(armory, ExtendedResources.STORES[i]) < cost[i];
+            want = dock && short_of;
+        }
+        if (want && hold_since < 0) {
+            hold_since = time;
+            hold_iron = iron;
+        }
+        if (want && time - hold_since > 180f) { // it doesn't come together: arm for a while first
+            want = false;
+            hold_rest = time + (iron > hold_iron ? 60f : 300f);
+        }
+        owner.setHoldWeapons(want);
+        if (!want) {
+            hold_since = -1f;
+            return false;
+        }
+        for (Selectable<?> s : owner.getUnits().getSet())
+            if (s instanceof LandBuilding b && !b.isDead() && b.isComplete() && b.getAbilities().hasAbilities(
+                    Abilities.BUILD_ARMIES))
+                for (Class<?> w : new Class<?>[]{RockAxeWeapon.class, IronAxeWeapon.class, RubberAxeWeapon.class})
+                    if (b.getBuildSupplyContainer(w) instanceof BuildProductionContainer bp && bp.getNumSupplies() > 0)
+                        bp.orderSupply(-bp.getNumSupplies(), false);
+        return true;
+    }
+
+    private static boolean enoughWeapons(@NonNull LandBuilding armory, @NonNull DeployContainer c) {
+        Class<?> weapon = c.getDeploySupplyType();
+        if (weapon == null)
+            return true;
+        int per = c instanceof MultiWeaponDeployContainer m ? m.getWeaponsPerUnit() : c instanceof RareDeployContainer r ? r.getWeaponsPerUnit() : 1;
+        SupplyContainer store = armory.getSupplyContainer(weapon);
+        return store != null && store.getNumSupplies() >= per;
+    }
+
+    /** The diamond weapons a god that can still be called takes. */
+    private int godWeapons(@NonNull DeployType type) {
+        for (Selectable<?> s : owner.getUnits().getSet())
+            if (s instanceof LandBuilding b && !b.isDead() && b.isComplete()
+                    && b.getDeployContainer(type) instanceof com.oddlabs.tt.model.GodContainer g)
+                return g.isLocked() || g.isTaken() ? 0 : g.getWeapons();
+        return 0;
     }
 
     /** Calls up a god at a finished race hall when one can be (one at a time). */
@@ -209,8 +319,11 @@ public final class ExtendedAIPlan implements Animated {
     /** Keeps a little of each crafted weapon in store, trains the warriors who use them, and summons the gods. */
     private void arsenal(@NonNull LandBuilding armory) {
         craft(armory, DeployType.CRAFT_DARTS, 3, com.oddlabs.tt.model.weapon.DartWeapon.class);
-        craft(armory, DeployType.CRAFT_CRYSTAL, 3, com.oddlabs.tt.model.weapon.CrystalWeapon.class);
-        craft(armory, DeployType.CRAFT_DIAMOND, time >= MAJOR_GOD_TIME ? 3 : 2,
+        craft(armory, DeployType.CRAFT_CRYSTAL, variety.saves() ? 0 : 3,
+                com.oddlabs.tt.model.weapon.CrystalWeapon.class);
+        int god_need = Math.max(time >= MINOR_GOD_TIME ? godWeapons(DeployType.MINOR_GOD) : 0,
+                time >= MAJOR_GOD_TIME ? godWeapons(DeployType.MAJOR_GOD) : 0);
+        craft(armory, DeployType.CRAFT_DIAMOND, Math.max(time >= MAJOR_GOD_TIME ? 3 : 2, god_need + 1),
                 com.oddlabs.tt.model.weapon.DiamondWeapon.class);
         if (stock(armory, com.oddlabs.tt.model.weapon.CrystalWeapon.class) > 0)
             train(armory, DeployType.CRYSTAL_WARRIOR);
@@ -218,14 +331,16 @@ public final class ExtendedAIPlan implements Animated {
             callGod(DeployType.MINOR_GOD);
         if (time >= MAJOR_GOD_TIME)
             callGod(DeployType.MAJOR_GOD);
-        if (stock(armory, com.oddlabs.tt.model.weapon.DiamondWeapon.class) > (time >= MAJOR_GOD_TIME ? 2 : 1))
+        if (stock(armory, com.oddlabs.tt.model.weapon.DiamondWeapon.class) > Math.max(time >= MAJOR_GOD_TIME ? 2 : 1,
+                god_need))
             train(armory, DeployType.DIAMOND_GUARD);
-        if (time >= ELITE_TIME) // as many as the limit allows, one kind after the other
+        if (time >= ELITE_TIME && !variety.saves())
             for (DeployType t : new DeployType[]{DeployType.ELITE_1, DeployType.ELITE_2, DeployType.ELITE_3})
                 train(armory, t);
     }
 
-    private @Nullable LandBuilding armory() {
+    @Nullable
+    LandBuilding armory() {
         for (Selectable<?> s : owner.getUnits().getSet())
             if (s instanceof LandBuilding b && !b.isDead() && b.isComplete()
                     && b.getAbilities().hasAbilities(Abilities.BUILD_ARMIES)
@@ -251,13 +366,7 @@ public final class ExtendedAIPlan implements Animated {
     private int want(int rare) {
         if (near[rare] == 0)
             return 0;
-        return switch (rare) {
-            case 0 -> 2; // gold
-            case 1 -> 1; // crystal
-            case 2 -> vikings ? 0 : 2; // herbs
-            case 3 -> vikings ? 2 : 1; // coal
-            default -> 1; // diamond
-        };
+        return variety.diggers(rare);
     }
 
     private void gatherRare(@NonNull LandBuilding armory) {
@@ -302,32 +411,28 @@ public final class ExtendedAIPlan implements Animated {
         if (hall_site == null || hall_site.isDead()) {
             hall_site = null;
             int ax = armory.getGridX(), ay = armory.getGridY();
+            // (twice round: first only where a lane stays free to the other buildings, else the workers jam between them)
             search:
-            for (int r = 7; r <= 22; r++)
+            for (int round = 7; round <= 38; round++) {
+                int r = (round <= 22 ? round : round - 16);
+                boolean lane = round <= 22;
                 for (int i = 0; i < 8 * r; i++) {
                     int side = i / (2 * r), d = i % (2 * r);
                     int x = side == 0 ? ax - r + d : side == 1 ? ax + r : side == 2 ? ax + r - d : ax - r;
                     int y = side == 0 ? ay - r : side == 1 ? ay - r + d : side == 2 ? ay + r : ay + r - d;
                     if (x < 4 || y < 4 || x >= grid.getGridSize() - 4 || y >= grid.getGridSize() - 4)
                         continue;
-                    if (grid.getRegion(x, y) == null || !LandBuilding.isPlacingLegal(grid, template, x, y))
+                    if (grid.getRegion(x, y) == null || !LandBuilding.isPlacingLegal(grid, template, x, y) || (lane
+                            && !AiVariety.roomy(grid, template, x, y)))
                         continue;
                     hall_site = (LandBuilding) template.create(owner, x, y);
                     break search;
                 }
+            }
             if (hall_site == null)
                 return;
         }
-        // three peons off the wood (or anything gathering) go and raise it
-        List<Unit> builders = new ArrayList<>();
-        for (Selectable<?> s : owner.getUnits().getSet())
-            if (builders.size() < 3 && s instanceof Unit u && !u.isDead() && !u.isMounted()
-                    && u.getAbilities().hasAbilities(Abilities.BUILD)
-                    && u.getPrimaryController() instanceof GatherController<?> g
-                    && g.getSupplyType() == TreeSupply.class)
-                builders.add(u);
-        if (!builders.isEmpty())
-            owner.setTarget(builders.toArray(new Selectable<?>[0]), hall_site, Action.DEFAULT, false);
+        sendBuilders(hall_site);
     }
 
     /** One rebuild at a time: towers first, then armories, then the rest; iron later; barbs on towers. */
@@ -382,32 +487,34 @@ public final class ExtendedAIPlan implements Animated {
         // spare, about one in six of the army
         DeployContainer sc = armory.getDeployContainer(DeployType.SPINNER);
         SupplyContainer rubber = armory.getSupplyContainer(com.oddlabs.tt.model.weapon.RubberAxeWeapon.class);
-        if (sc != null && rubber != null && sc.getNumSupplies() == 0 && rubber.getNumSupplies() >= 4
+        if (sc != null && rubber != null && sc.getNumSupplies() == 0 && enoughWeapons(armory, sc)
+                && rubber.getNumSupplies() >= (sc instanceof MultiWeaponDeployContainer m ? m.getWeaponsPerUnit() : 1) + 2
                 && spinners < Math.max(2, warriors / 6) && armory.getUnitContainer().getNumSupplies() >= 2
                 && !owner.isLocked(com.oddlabs.tt.model.Unlocks.unit(Race.UNIT_SPINNER)))
             owner.deployUnits(armory, DeployType.SPINNER, 1);
-        if (race_units >= Math.max(4, warriors / 4))
+        if (variety.saves() || race_units >= Math.max(4, warriors / 4))
             return;
         for (DeployType t : new DeployType[]{DeployType.UNIQUE_1, DeployType.UNIQUE_2, DeployType.UNIQUE_3}) {
             if (armory.getDeployContainer(t) instanceof RareDeployContainer c && c.hallReady()
                     && c.getNumSupplies() == 0
-                    && c.affordable() > 0 && armory.getUnitContainer().getNumSupplies() >= 2)
+                    && c.affordable() > 0 && armory.getUnitContainer().getNumSupplies() >= 2 && enoughWeapons(armory,
+                            c))
                 owner.deployUnits(armory, t, 1);
         }
     }
 
-    private static final float GENERAL_RESEARCH_TIME = 480f;
+    public static final float GENERAL_RESEARCH_TIME = 300f;   // (was 480: most games were over by then)
     // what the AI researches, by building, most useful first
     private static final DeployType[] HALL_RESEARCH = {DeployType.RESEARCH_RACE_1, DeployType.RESEARCH_RACE_2, DeployType.RESEARCH_PROSPECTING, DeployType.RESEARCH_FOCUS, DeployType.RESEARCH_ELITE_RANKS, DeployType.RESEARCH_ELITE_TRAINING, DeployType.RESEARCH_FAR_SIGHT};
     private static final DeployType[] SHRINE_RESEARCH = {DeployType.RESEARCH_LORE, DeployType.RESEARCH_ARCANE_POWER, DeployType.RESEARCH_BLESSING, DeployType.RESEARCH_COURAGE_MASTERY};
     private static final DeployType[] ARMORY_RESEARCH = {DeployType.RESEARCH_ARMOR, DeployType.RESEARCH_SMITHING, DeployType.RESEARCH_TOOLS, DeployType.RESEARCH_DRILL, DeployType.RESEARCH_RANGE, DeployType.RESEARCH_SPEED};
-    private static final DeployType[] QUARTERS_RESEARCH = {DeployType.RESEARCH_GROWTH, DeployType.RESEARCH_STURDY, DeployType.RESEARCH_VIGOR, DeployType.RESEARCH_BASKETS};
+    private static final DeployType[] QUARTERS_RESEARCH = {DeployType.RESEARCH_GROWTH, DeployType.RESEARCH_STURDY, DeployType.RESEARCH_BUILDINGS, DeployType.RESEARCH_VIGOR, DeployType.RESEARCH_GREAT_TRIBE, DeployType.RESEARCH_BASKETS};
     private static final DeployType[] FORGE_RESEARCH = {DeployType.RESEARCH_CRYSTAL_CRAFT, DeployType.RESEARCH_DIAMOND_CRAFT, DeployType.RESEARCH_CHICKEN_BOUNCE, DeployType.RESEARCH_IRON_TEMPER, DeployType.RESEARCH_ROCK_EDGE, DeployType.RESEARCH_CRYSTAL_FACET, DeployType.RESEARCH_DIAMOND_EDGE};
     private static final DeployType[] TOTEM_RESEARCH = {DeployType.RESEARCH_RUNE_MIGHT, DeployType.RESEARCH_RUNE_REACH, DeployType.RESEARCH_RUNE_WARD};
     private static final DeployType[] TOWER_RESEARCH = {DeployType.RESEARCH_TOWER_ARMOR, DeployType.RESEARCH_VOLLEY, DeployType.RESEARCH_TOWER_RANGE};
 
     /** The race upgrades at the hall first; later, one other upgrade at a time at the armory, quarters or a tower. */
-    private void research() {
+    private void research(boolean saving) {
         if (sea && owner.getUpgradeLevel(ResearchContainer.FLEET) == 0 && !owner.isResearching(ResearchContainer.FLEET)) // the Fleet first - one ship carries too few
             for (Selectable<?> s : owner.getUnits().getSet())
                 if (s instanceof LandBuilding b && !b.isDead() && b.isComplete()
@@ -415,8 +522,11 @@ public final class ExtendedAIPlan implements Animated {
                         && b.getDeployContainer(DeployType.RESEARCH_FLEET) instanceof ResearchContainer rc
                         && rc.canAfford()) {
                             owner.deployUnits(b, DeployType.RESEARCH_FLEET, 1);
+                            owner.setHoldWeapons(false);
                             return;
                         }
+        if (saving)
+            return;
         int busy = 0;
         for (int u = 0; u < ResearchContainer.NUM_UPGRADES; u++)
             if (owner.isResearching(u))
@@ -428,7 +538,17 @@ public final class ExtendedAIPlan implements Animated {
             if (!(s instanceof LandBuilding b) || b.isDead() || !b.isComplete())
                 continue;
             int id = b.getTemplate().getTemplateID();
-            DeployType[] list = id == Race.BUILDING_HALL ? HALL_RESEARCH : id == Race.BUILDING_FORGE ? FORGE_RESEARCH : id == Race.BUILDING_DOCK ? (sea ? DOCK_RESEARCH : null) : !general ? null : id == Race.BUILDING_ARMORY ? ARMORY_RESEARCH : id == Race.BUILDING_QUARTERS ? QUARTERS_RESEARCH : id == Race.BUILDING_TOWER ? TOWER_RESEARCH : id == Race.BUILDING_TOTEM ? TOTEM_RESEARCH : null;
+            DeployType[] list = switch (id) {
+                case Race.BUILDING_SHRINE -> SHRINE_RESEARCH;
+                case Race.BUILDING_HALL -> HALL_RESEARCH;
+                case Race.BUILDING_FORGE -> FORGE_RESEARCH;
+                case Race.BUILDING_DOCK -> sea ? DOCK_RESEARCH : null;
+                case Race.BUILDING_ARMORY -> general ? ARMORY_RESEARCH : null;
+                case Race.BUILDING_QUARTERS -> general ? QUARTERS_RESEARCH : null;
+                case Race.BUILDING_TOWER -> general ? TOWER_RESEARCH : null;
+                case Race.BUILDING_TOTEM -> general ? TOTEM_RESEARCH : null;
+                default -> null;
+            };
             if (list == null)
                 continue;
             for (DeployType t : list) {

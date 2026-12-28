@@ -540,6 +540,9 @@ final class Economy {
             if (fronts && target_towers > 0)
                 target_towers += enemies - 1;
             forward_towers.removeIf(Building::isDead);
+            var ground = ai.owner().getVariety() != null ? ai.owner().getVariety().ground() : null; // (New Tides: where the paths are)
+            if (ground != null && target_towers > 0)
+                target_towers += ground.alarm();
             int tower_count = intel.towers.size() + intel.tower_sites.size() + countProjects(Race.BUILDING_TOWER,
                     false) - forward_towers.size() - countForward() - ai.military().creepTowerCount();
             if (tower_count < target_towers && countProjects(Race.BUILDING_TOWER, true) == 0
@@ -558,8 +561,14 @@ final class Economy {
                         face = front[1];
                     }
                 }
-                Site site = ai.planner().findTowerSite(reservedSites(null), center[0], center[1], 7, 15, existing,
-                        face[0], face[1]);
+                int[] spot = ground != null ? ground.towerSpot() : null;
+                Site site = spot != null ? ai.planner().findTowerSite(reservedSites(null), spot[0], spot[1], 0, 5,
+                        existing, face[0], face[1]) : null;
+                if (site != null)
+                    ground.taken();
+                else
+                    site = ai.planner().findTowerSite(reservedSites(null), center[0], center[1], 7, 15, existing,
+                            face[0], face[1]);
                 if (site != null)
                     addProject(Race.BUILDING_TOWER, site, 8);
             }

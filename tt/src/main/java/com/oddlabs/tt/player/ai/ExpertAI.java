@@ -151,13 +151,14 @@ public final class ExpertAI extends AI {
     }
 
     private void keepLog(@NonNull GameLog log) {
-        if (game_over)
-            return;
         int enemies_alive = 0;
         for (Player p : getOwner().getWorld().getPlayers())
             if (getOwner().isEnemy(p) && p.isAlive())
                 enemies_alive++;
         boolean over = !getOwner().isAlive() || enemies_alive == 0;
+        if (over && game_over) {
+            return;   // (written already; goes on if enemies turn up later)
+        }
         if (time >= next_report || over) {
             next_report = time + 60f;
             log.add("---- " + GameLog.clock(time).trim() + (over ? " game over" : ""));

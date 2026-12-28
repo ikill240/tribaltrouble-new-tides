@@ -10,11 +10,11 @@ import com.oddlabs.tt.landscape.World;
 import com.oddlabs.tt.model.Abilities;
 import com.oddlabs.tt.model.Action;
 import com.oddlabs.tt.model.Army;
-import com.oddlabs.tt.model.LandBuilding;
 import com.oddlabs.tt.model.Building;
 import com.oddlabs.tt.model.DeployType;
 import com.oddlabs.tt.model.ElementalTribe;
 import com.oddlabs.tt.model.IronSupply;
+import com.oddlabs.tt.model.LandBuilding;
 import com.oddlabs.tt.model.Race;
 import com.oddlabs.tt.model.RacesResources;
 import com.oddlabs.tt.model.ReproduceUnitContainer;
@@ -22,8 +22,8 @@ import com.oddlabs.tt.model.ResearchContainer;
 import com.oddlabs.tt.model.RockSupply;
 import com.oddlabs.tt.model.RubberSupply;
 import com.oddlabs.tt.model.Selectable;
-import com.oddlabs.tt.model.Supply;
 import com.oddlabs.tt.model.Ship;
+import com.oddlabs.tt.model.Supply;
 import com.oddlabs.tt.model.SupplyContainer;
 import com.oddlabs.tt.model.Unit;
 import com.oddlabs.tt.model.WorkerUnitContainer;
@@ -671,7 +671,8 @@ public final class Player implements PlayerInterface {
         for (Selectable<?> s : units.getSet())
             if (s instanceof com.oddlabs.tt.model.Building b && !b.isDead()) {
                 boolean ship = b instanceof com.oddlabs.tt.model.Ship;
-                if (ships ? ship : !ship && b.getTemplate().getTemplateID() != Race.BUILDING_PALISADE)
+                if (ships ? ship : !ship && b.getTemplate().getTemplateID() != Race.BUILDING_PALISADE
+                        && b.getTemplate().getTemplateID() != Race.BUILDING_BRIDGE)
                     n++;
             }
         return n;
@@ -954,7 +955,6 @@ public final class Player implements PlayerInterface {
         return GameModeRegistry.get(world.getGameMode()).isPlayerAlive(this);
     }
 
-
     public boolean hasActiveChieftain() {
         return (chieftain != null && !chieftain.isDead()) || !getExtraChieftains().isEmpty();
     }
@@ -1016,11 +1016,34 @@ public final class Player implements PlayerInterface {
         return team_colours[team];
     }
 
+    private boolean hold_weapons; // a computer tribe is saving for something: no new weapons for now
+
+    public void setHoldWeapons(boolean hold) {
+        hold_weapons = hold;
+    }
+
+    private @Nullable AiVariety variety; // a computer tribe under the New Tides rules
+
+    public @Nullable AiVariety getVariety() {
+        return variety;
+    }
+
+    public void setVariety(@Nullable AiVariety variety) {
+        this.variety = variety;
+    }
+
     @Override
     public void deployUnits(@NonNull Building building, @NonNull DeployType type, int num_units) {
         ordered();
-        if (num_units > 0 && !locked.isEmpty() && isLocked(com.oddlabs.tt.model.Unlocks.keyFor(type)))
+        if (num_units > 0 && !(building instanceof Ship) && !locked.isEmpty() && isLocked(
+                com.oddlabs.tt.model.Unlocks.keyFor(type)))
             return; // not learned yet in the campaign
+        if (variety != null && num_units > 0 && !(building instanceof Ship && world.isExtended()) && isValid(
+                building)) {
+            num_units = variety.divert(building, type, num_units);
+            if (num_units == 0)
+                return; // (a computer tribe: all of them trained as other kinds)
+        }
         if (isValid(building))
             building.deployUnits(type, num_units);
     }
@@ -1118,19 +1141,19 @@ public final class Player implements PlayerInterface {
 
     @Override
     public void buildRockWeapons(@NonNull Building building, int num_weapons, boolean infinite) {
-        if (isValid(building))
+        if (isValid(building) && !(hold_weapons && num_weapons > 0))
             building.buildWeapons(RockAxeWeapon.class, num_weapons, infinite);
     }
 
     @Override
     public void buildIronWeapons(@NonNull Building building, int num_weapons, boolean infinite) {
-        if (isValid(building))
+        if (isValid(building) && !(hold_weapons && num_weapons > 0))
             building.buildWeapons(IronAxeWeapon.class, num_weapons, infinite);
     }
 
     @Override
     public void buildRubberWeapons(@NonNull Building building, int num_weapons, boolean infinite) {
-        if (isValid(building))
+        if (isValid(building) && !(hold_weapons && num_weapons > 0))
             building.buildWeapons(RubberAxeWeapon.class, num_weapons, infinite);
     }
 
@@ -1184,6 +1207,8 @@ public final class Player implements PlayerInterface {
         if (world.isExtended() && !withinLimits(template_id)) // one ship, 40 buildings (upgradable)
             return;
         Building building = getRace().getBuildingTemplate(template_id).create(this, placing_grid_x, placing_grid_y);
+        if (variety != null)
+            selection = variety.crew(selection, template_id, placing_grid_x, placing_grid_y);
         notifyOrder(building);
 
         // Was always initTarget() unconditionally - each shift-click repeat placement immediately took
@@ -1247,6 +1272,8 @@ public final class Player implements PlayerInterface {
         // The target can arrive as null if it died or was removed before this order executed - nothing left to attack, so the order is simply dropped.
         if (target == null || target.isDead())
             return;
+        if (variety != null && target instanceof LandBuilding site && site.getOwner() == this && !site.isComplete())
+            selection = variety.crew(selection, site.getTemplate().getTemplateID(), site.getGridX(), site.getGridY());
         if (selection.length == 0) return;
         notifyOrder(target);
         for (Selectable<?> selection1 : selection) {
@@ -1636,7 +1663,6 @@ public final class Player implements PlayerInterface {
         units_lost++;
     }
 
-
     public int getUnitsLost() {
         return units_lost;
     }
@@ -1683,6 +1709,7 @@ public final class Player implements PlayerInterface {
     private int element = ElementalTribe.NONE;
     private int favours, favours_at; // Elements: what helps this tribe here and now, and since when
 
+    /** An elemental tribe has units, spells and strengths of its own (see {@link ElementalTribe}). */
     public boolean isElemental() {
         return element != ElementalTribe.NONE;
     }
@@ -1722,6 +1749,7 @@ public final class Player implements PlayerInterface {
         this.favours_at = at;
     }
 
+    /** Extended rules: gold, crystal, herbs and coal gathered (ExtendedResources.RARE order). */
     public int getRareHarvested(int rare_index) {
         return rare_harvested[rare_index];
     }

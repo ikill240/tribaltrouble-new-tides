@@ -145,6 +145,10 @@ public abstract class AI implements Animated {
     }
 
     private static float warriorPower(@NonNull Unit u) {
+        float worth = AiVariety.worth(u);
+        if (worth > 0f) {
+            return (worth * 10f);   // (New Tides: by what the kind can do)
+        }
         Class<?> w = u.getWeaponFactory().getType();
         if (w == com.oddlabs.tt.model.weapon.RockAxeWeapon.class
                 || w == com.oddlabs.tt.model.weapon.RockSpearWeapon.class)
@@ -623,6 +627,10 @@ public abstract class AI implements Animated {
         if (towers == null || idle_warriors == null)
             return;
 
+        if (owner.getVariety() != null) {
+            owner.getVariety().manTowers(towers, idle_warriors);   // (New Tides: throwers, to the towers that stand empty)
+            return;
+        }
         int length = Math.min(idle_warriors.length, towers.length);
         for (int i = 0; i < length; i++) {
             owner.setTarget(Selectable.newArray(idle_warriors[i]), towers[i], Action.DEFAULT, false);

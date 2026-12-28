@@ -1698,6 +1698,9 @@ final class Economy {
             target_towers = Math.min(target_towers, ai.owner().buildingLimit() - strategy.max_quarters - 3);
         forward_towers.removeIf(Building::isDead);
         sniper_towers.removeIf(Building::isDead);
+        var ground = ai.owner().getVariety() != null ? ai.owner().getVariety().ground() : null; // (New Tides: where the paths are)
+        if (ground != null && target_towers > 0)
+            target_towers += ground.alarm();
         int tower_count = intel.towers.size() + intel.tower_sites.size() + countProjects(Race.BUILDING_TOWER,
                 false) - forward_towers.size() - countForward() - ai.military().creepTowerCount() - sniper_towers.size() - countSniper();
         int tower_parallel = time >= strategy.tower_parallel_late_time ? strategy.tower_parallel_late : strategy.tower_parallel;
@@ -1731,8 +1734,15 @@ final class Economy {
             }
             if (live != null)
                 ai.aiLog().count("tower_face_place");
-            Site site = ai.planner().findTowerSite(reservedSites(null), center[0], center[1], min_cells, max_cells,
-                    existing, face[0], face[1]);
+            int[] spot = ground != null ? ground.towerSpot() : null;
+            Site site = spot != null ? ai.planner().findTowerSite(reservedSites(null), spot[0], spot[1], 0, 5, existing,
+                    face[0], face[1]) : null;
+            if (site != null)
+                ground.taken();
+            else
+                site = ai.planner().findTowerSite(reservedSites(null), center[0], center[1], min_cells, max_cells,
+                        existing,
+                        face[0], face[1]);
             if (site == null) {
                 ai.aiLog().count("tower_nosite"); // plan ticks with room for a tower and no site on its ring
                 if (strategy.tower_site_fallback && time >= fallback_next) {

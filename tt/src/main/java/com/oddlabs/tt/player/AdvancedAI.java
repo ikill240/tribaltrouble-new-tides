@@ -364,11 +364,14 @@ public final class AdvancedAI extends AI {
     private static final int LAUNCH_WARRIORS_MIN = 8; // ..or with this many once the base is at its unit cap or has waited long enough
     private static final float LAUNCH_WAIT_SECONDS = 150f;
     private static final float LOAD_PERIOD_SECONDS = 25f; // crew orders per ship at most this often (each order deploys over several seconds; re-ordering every tick overfilled ships)
-    private final java.util.Map<Ship, Integer> ship_load_tick = new java.util.HashMap<>();
-    private final java.util.Map<Ship, Integer> ship_ready_since = new java.util.HashMap<>(); // tick it first had LAUNCH_WARRIORS_MIN aboard at home
-    private final java.util.Map<Ship, Integer> ship_departures_failed = new java.util.HashMap<>();
-    private final java.util.Map<Ship, int[]> ship_sail_point = new java.util.HashMap<>(); // where a voyage was aimed, to tell when it has arrived
-    private final java.util.Map<Ship, int[]> ship_last_pos = new java.util.HashMap<>(); // {x, y, tick} - a "moving" ship that hasn't moved is jammed against another one
+    private final java.util.Map<Ship, Integer> ship_load_tick = new java.util.LinkedHashMap<>();
+    // tick it first had LAUNCH_WARRIORS_MIN aboard at home
+    private final java.util.Map<Ship, Integer> ship_ready_since = new java.util.LinkedHashMap<>();
+    private final java.util.Map<Ship, Integer> ship_departures_failed = new java.util.LinkedHashMap<>();
+    // where a voyage was aimed, to tell when it has arrived
+    private final java.util.Map<Ship, int[]> ship_sail_point = new java.util.LinkedHashMap<>();
+    // {x, y, tick} - a "moving" ship that hasn't moved is jammed against another one
+    private final java.util.Map<Ship, int[]> ship_last_pos = new java.util.LinkedHashMap<>();
     private static final float JAM_SECONDS = 18f;
     // part-way hop under way; the voyage resumes when it ends
     private final java.util.Map<Ship, ExplorationTarget> ship_hop = new java.util.LinkedHashMap<>();
@@ -733,7 +736,7 @@ public final class AdvancedAI extends AI {
             // is on.
             int attack_force = (int) (NUM_WARRIORS[difficulty] * attackForceMultiplier());
             safeRun("nodeAttackWithWarriorsAndChieftain", () -> nodeAttackWithWarriorsAndChieftain(attack_force,
-                    attack_force >= NUM_WARRIORS_FOR_CHIEFTAIN[difficulty]));
+                    chieftainMarches(attack_force)));
         }
 
         // Warrior production (nodeDeployUnitsInArmory - converts armory-stored peons+weapons into
@@ -890,7 +893,7 @@ public final class AdvancedAI extends AI {
         addGathererLocation(points, getGatherIronPeons());
         addGathererLocation(points, getGatherRubberPeons());
 
-        Selectable<?>[] idle = getIdleWarriors();
+        Selectable<?>[] idle = AiVariety.watchmen(getOwner(), getIdleWarriors());
         if (idle == null || idle.length == 0 || points.isEmpty())
             return;
 
@@ -913,7 +916,7 @@ public final class AdvancedAI extends AI {
     private void escortGroup(Selectable<?>[] gatherers) {
         if (gatherers == null || gatherers.length == 0)
             return;
-        Selectable<?>[] idle_warriors = getIdleWarriors();
+        Selectable<?>[] idle_warriors = AiVariety.watchmen(getOwner(), getIdleWarriors());
         if (idle_warriors == null || idle_warriors.length == 0)
             return;
 
@@ -1979,8 +1982,7 @@ public final class AdvancedAI extends AI {
         Selectable<?>[] warriors = claimIdleWarriors(min_force);
         if (warriors.length == 0)
             return;
-        boolean use_chieftain = warriors.length >= NUM_WARRIORS_FOR_CHIEFTAIN[difficulty]
-                && getOwner().hasActiveChieftain();
+        boolean use_chieftain = chieftainMarches(warriors.length) && getOwner().hasActiveChieftain();
         boolean idle_chieftain = getIdleChieftains() != null && getIdleChieftains().length >= 1;
         if (idle_chieftain && use_chieftain) {
             Selectable<?>[] with_chieftain = Selectable.newArray(warriors.length + 1);
@@ -2523,6 +2525,10 @@ public final class AdvancedAI extends AI {
     }
 
     private void nodeChiefHitAndRun() {
+        if (getOwner().getVariety() != null && ((getOwner().getWorld().getGameMode() == GameMode.REGICIDE)
+                || (match_elapsed_seconds < 300f && (getOwner().getWorld().getGameMode() != GameMode.MAGIC_RAMPAGE)))) {
+            return;   // (New Tides: a king who walks out alone loses the match, and so early anyone does)
+        }
         // Was `if (!getOwner().hasActiveChieftain() || chief_hitrun_active) return;` followed by an
         // unconditional `getOwner().getChieftain()` - hasActiveChieftain() can be true from extra
         // chieftains alone while the primary slot is still null, which NPE'd on chief.isDead() below.
@@ -2615,6 +2621,9 @@ public final class AdvancedAI extends AI {
         chief_hitrun_units.addAll(raiders);
         getOwner().setLandscapeTarget(raid_array, best_target.getGridX(), best_target.getGridY(),
                 Action.ATTACK, true);
+        if (getOwner().getVariety() != null) {
+            return;   // (New Tides: he casts when he gets there, not on the doorstep)
+        }
         // Cast the first available COMBAT magic (stun/blast for Vikings, lightning/poison for
         // Natives) - i.e. indices 0 and 1 only. Convert (index 2) is intentionally skipped here
         // because it has a long 90-second cooldown and must be aimed at nearby enemy units to be
@@ -2956,7 +2965,10 @@ public final class AdvancedAI extends AI {
             if (idle_warriors[i].getHumanOverrideUntilTick() > tick)
                 continue;
             Unit unit = (Unit) idle_warriors[i];
-            int score = getUnitScore(unit);
+            if (!AiVariety.gunner(unit)) {
+                continue;   // (New Tides: blades are no use in a tower)
+            }
+            int score = towerScore(unit);
             if (score > best_score) {
                 best_score = score;
                 best_index = i;
@@ -2969,7 +2981,17 @@ public final class AdvancedAI extends AI {
         return (Unit) idle_warriors[best_index];
     }
 
+    // New Tides:
+    public int towerScore(Unit unit) {
+        int s = AiVariety.towerScore(unit);
+        return s > 0 ? s : getUnitScore(unit);
+    }
+
     private int getUnitScore(@NonNull Unit unit) {
+        float worth = AiVariety.worth(unit);
+        if (worth > 0f) {
+            return Math.max(3, (int) ((worth * 10f)));   // (New Tides: by what the kind can do)
+        }
         if (unit.getAbilities().hasAbilities(Abilities.HARVEST)) {
             return SCORE_PEON;
         } else if (unit.getAbilities().hasAbilities(Abilities.MAGIC)) {
@@ -2998,7 +3020,8 @@ public final class AdvancedAI extends AI {
     }
 
     private void nodeGuardTowers(int num_towers) {
-        if ((getTowers() == null && num_towers > 0) || (getTowers() != null && num_towers > getTowers().length)) {
+        if ((getOwner().getVariety() != null && num_towers > 0) || (getTowers() == null && num_towers > 0)
+                || (getTowers() != null && num_towers > getTowers().length)) {
             nodeBuildTower(num_towers);
         }
         if (num_towers > 0 && getTowers() != null) {
@@ -3025,9 +3048,9 @@ public final class AdvancedAI extends AI {
                             // an equally-good one.
                             Unit mounted = mount_container.getUnit();
                             if (mounted != null) {
-                                int mounted_score = getUnitScore(mounted);
+                                int mounted_score = towerScore(mounted);
                                 Unit best = findBestIdleWarrior(idle_warriors, used);
-                                if (best != null && getUnitScore(best) > mounted_score) {
+                                if (best != null && towerScore(best) > mounted_score) {
                                     getOwner().setTarget(Selectable.newArray(best), tower, Action.DEFAULT, false);
                                 } else if (best != null) {
                                     // findBestIdleWarrior() already marked this candidate used before we
@@ -3054,9 +3077,12 @@ public final class AdvancedAI extends AI {
         int in_progress = countTowersUnderConstruction();
         int existing = getTowers() != null ? getTowers().length : 0;
 
-        if (in_progress >= maxConcurrentTowers()
-                || existing + in_progress >= number
-                || getQuarters() == null || getArmory() == null)
+        if (getOwner().getVariety() != null
+                && getOwner().getVariety().ground().posts() >= getOwner().getVariety().ground().postsWanted(number)) {
+            return;   // (New Tides: the towers on the paths are counted by themselves)
+        }
+        if (in_progress >= maxConcurrentTowers() || (getOwner().getVariety() == null
+                && existing + in_progress >= number) || getQuarters() == null || getArmory() == null)
             return; // not allowed/needed to build another tower right now
         // Same reasoning as nodeBuildResourceTowers()'s identical check - see that method's own
         // comment. This is the defensive/guard tower path (nodeBuildResourceTowers builds the
@@ -3069,7 +3095,16 @@ public final class AdvancedAI extends AI {
         // Towers need the normal construction builder pool so they can pull from gatherers when idle
         // peons run low, instead of waiting forever for a perfect idle-peon count.
         Selectable<?>[] builders = getPeons(10);
-        if (builders.length < 10)
+        if (builders.length < 10) {
+            return;
+        }
+        // (New Tides: where the paths are)
+        int[] ground_spot = (getOwner().getVariety() != null ? getOwner().getVariety().ground().towerSpot() : (int[]) (null));
+        if (ground_spot != null && buildBuilding(Race.BUILDING_TOWER, builders, ground_spot[0], ground_spot[1], 6)) {
+            getOwner().getVariety().ground().taken();
+            return;
+        }
+        if (getOwner().getVariety() != null && existing + in_progress >= number)
             return;
 
         // pick the placement origin: rotate through occupied expansion zones for every 3rd tower, home otherwise
@@ -3112,6 +3147,24 @@ public final class AdvancedAI extends AI {
         buildBuilding(Race.BUILDING_TOWER, builders, tx, ty, TOWER_SCAN_RANGE);
     }
 
+    // New Tides: a tower by the iron and rock on our side; the first ones on the paths come before the second
+    public void nodeBuildDepositTower() {
+        AiGround ground = getOwner().getVariety().ground();
+        if (resource_towers_built >= 1 && (ground.posts() < Math.min(resource_towers_built, ground.postsWanted(3))
+                || resource_towers_built + ground.posts() > numResourceTowers())) {
+            return;
+        }
+        int[] spot = ground.deposit(occupied_zones);
+        if (spot == null) {
+            return;
+        }
+        Selectable<?>[] builders = getPeons(10);
+        if (builders.length >= 10 && buildBuilding(Race.BUILDING_TOWER, firstN(builders, 10), spot[0], spot[1], 12)) {
+            resource_towers_built++;
+            occupied_zones.add(spot);
+        }
+    }
+
     private void nodeBuildResourceTowers() {
         if (resource_towers_built >= numResourceTowers())
             return;
@@ -3134,6 +3187,10 @@ public final class AdvancedAI extends AI {
         Building home = homeBuilding();
         if (home == null)
             return;
+        if (getOwner().getVariety() != null) {
+            nodeBuildDepositTower();
+            return;
+        }
 
         // Excludes zones already used by an earlier resource tower (occupied_zones - also used by
         // nodeBuildTower()'s own expansion-zone rotation), so towers spread across DIFFERENT
@@ -3418,6 +3475,15 @@ public final class AdvancedAI extends AI {
             time_since_attack = getStyleAdjustedStallSeconds();
             tracked_main_attack_target = null;
         }
+    }
+
+    // New Tides: half the spells need him among the warriors: he goes along with smaller armies too, and an
+    // army doesn't wait for one who isn't there. Not where the tribe falls with him.
+    public boolean chieftainMarches(int force) {
+        if (getOwner().getVariety() == null || (getOwner().getWorld().getGameMode() == GameMode.REGICIDE)) {
+            return force >= NUM_WARRIORS_FOR_CHIEFTAIN[difficulty];
+        }
+        return force >= (difficulty == 0 ? 20 : difficulty == 1 ? 14 : 10) && getOwner().hasActiveChieftain();
     }
 
     private void nodeAttackWithWarriorsAndChieftain(int num_warriors, boolean use_chieftain) {
@@ -4245,7 +4311,7 @@ public final class AdvancedAI extends AI {
         }
     }
 
-    private boolean objectOnBeach(@NonNull Selectable s) {
+    private boolean objectOnBeach(@NonNull Selectable<?> s) {
         var dock = getOwner().getWorld().getHeightMap().getDockGrid();
         var map_size = getOwner().getWorld().getHeightMap().getGridUnitsPerWorld();
         int x = s.getGridX();
@@ -4440,7 +4506,7 @@ public final class AdvancedAI extends AI {
         return home != null ? home.getIslandId() : -1;
     }
 
-    private boolean isShipNearIsland(Selectable s, IslandInfo info) {
+    private boolean isShipNearIsland(Selectable<?> s, IslandInfo info) {
         if (!(s instanceof Ship)) {
             return false;
         }
@@ -4733,7 +4799,10 @@ public final class AdvancedAI extends AI {
         for (Player p : getOwner().getWorld().getPlayers())
             if (p != getOwner() && getOwner().isEnemy(p) && p.isAlive())
                 enemies++;
-        return Math.max(1, Math.min(FLEET_SIZE, enemies + 1));
+        int fleet = Math.max(1, Math.min(FLEET_SIZE, enemies + 1));
+        // New Tides: more as the match goes on, as far as the fleet upgrades allow
+        return (getOwner().getWorld().isExtended() ? Math.max(fleet, Math.min(getOwner().getFleetCap(),
+                fleet + (int) (match_elapsed_seconds / 600f))) : fleet);
     }
 
     private void nodeBuildShip(int fleet_size) {
@@ -4794,7 +4863,8 @@ public final class AdvancedAI extends AI {
 
     private @Nullable Ship getIncompleteShip() {
         for (Selectable<?> s : getOwner().getUnits().getSet()) {
-            if (s instanceof Ship ship && !ship.isDead() && !ship.isComplete())
+            if (s instanceof Ship ship && !ship.isDead() && (!ship.isComplete()
+                    || ship.isDamaged() && ship.getOwner().getWorld().isExtended())) // (New Tides: a damaged ship is mended first)
                 return ship;
         }
         Selectable<?>[] placing = getPlaceBuildingPeons();
@@ -5139,7 +5209,12 @@ public final class AdvancedAI extends AI {
             int range) {
         BuildingSiteScanFilter filter = new BuildingSiteScanFilter(getOwner(),
                 getOwner().getRace().getBuildingTemplate(building_type), range, true);
+        filter.lanes = getOwner().getVariety() != null && building_type != Race.BUILDING_TOWER;
         getUnitGrid().scan(filter, grid_x, grid_y);
+        if (filter.lanes && filter.getResult().isEmpty()) {
+            filter.lanes = false;
+            getUnitGrid().scan(filter, grid_x, grid_y);
+        }
         List<? extends Target> target_list = filter.getResult();
         if (!target_list.isEmpty()) {
             Target target = target_list.getFirst();

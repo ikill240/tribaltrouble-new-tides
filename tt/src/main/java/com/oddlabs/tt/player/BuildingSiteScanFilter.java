@@ -43,6 +43,8 @@ public final class BuildingSiteScanFilter implements ScanFilter {
     }
 
     /** Sites where whoever stands there steps aside, whoever's they are (New Tides, and the AIs' surveys). */
+    public boolean lanes; // a computer tribe in New Tides keeps the ways between its buildings open
+
     public BuildingSiteScanFilter(UnitGrid unit_grid, BuildingTemplate template, int range, boolean one_target) {
         this.owner = null;
         this.unit_grid = unit_grid;
@@ -78,6 +80,9 @@ public final class BuildingSiteScanFilter implements ScanFilter {
                 && template.getType() == BuildingTemplate.TYPE_BUILDING;
         boolean can_dock = map.canDock(grid_x, grid_y) && (unit_grid.getRegion(grid_x, grid_y) != null)
                 && template.getType() == BuildingTemplate.TYPE_SHIP;
+        if (lanes && legal && can_build && !AiVariety.roomy(unit_grid, template, grid_x, grid_y)) {
+            return false;
+        }
         if ((can_build || can_dock) && legal) {
             result.add(new LandscapeTarget(grid_x, grid_y));
             if (one_target)

@@ -50,8 +50,8 @@ public final class AiBehaviorBandit {
     // match, 0.0 = AI lost). Flat maps rather than a 2D structure since (context, arm) pairs are a
     // small, fixed, known set - a properties file with composite keys is simplest to read/write/
     // hand-inspect.
-    private final java.util.Map<@NonNull String, Integer> counts = new java.util.HashMap<>();
-    private final java.util.Map<@NonNull String, Float> averages = new java.util.HashMap<>();
+    private final java.util.Map<@NonNull String, Integer> counts = new java.util.LinkedHashMap<>();
+    private final java.util.Map<@NonNull String, Float> averages = new java.util.LinkedHashMap<>();
 
     private AiBehaviorBandit() {
     }

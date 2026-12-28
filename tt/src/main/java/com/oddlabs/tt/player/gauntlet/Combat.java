@@ -5,6 +5,7 @@ import com.oddlabs.tt.model.Building;
 import com.oddlabs.tt.model.Race;
 import com.oddlabs.tt.model.Selectable;
 import com.oddlabs.tt.model.Unit;
+import com.oddlabs.tt.player.AiVariety;
 import org.jspecify.annotations.NonNull;
 
 import java.util.List;
@@ -38,6 +39,10 @@ final class Combat {
             return CHIEFTAIN * Math.max(.3f, unit.getHitPoints() / 60f);
         if (!unit.getAbilities().isWarrior()) // melee warriors too
             return PEON;
+        float worth = AiVariety.worth(unit);
+        if (worth > 0f) {
+            return worth;   // (New Tides: by what the kind can do)
+        }
         return switch (Intel.warriorType(unit)) {
             case IRON -> IRON;
             case CHICKEN -> CHICKEN;
