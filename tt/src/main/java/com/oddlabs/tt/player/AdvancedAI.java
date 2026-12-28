@@ -22,6 +22,7 @@ import com.oddlabs.tt.model.Unit;
 import com.oddlabs.tt.model.IronSupply;
 import com.oddlabs.tt.model.RockSupply;
 import com.oddlabs.tt.model.RubberSupply;
+import com.oddlabs.tt.model.Shipyard;
 import com.oddlabs.tt.model.Supply;
 import com.oddlabs.tt.landscape.TreeSupply;
 import com.oddlabs.tt.model.behaviour.Controller;
@@ -4806,6 +4807,12 @@ public final class AdvancedAI extends AI {
     }
 
     private void nodeBuildShip(int fleet_size) {
+        if (getOwner().getWorld().isExtended()) {
+            last_ship_site = true;
+            if (fleet_size + Shipyard.ordered(getOwner()) < wantedFleet())
+                NavalCommander.orderShip(getOwner());
+            return;
+        }
         Ship ship = getIncompleteShip();
         if (ship == null && fleet_size >= wantedFleet())
             return;

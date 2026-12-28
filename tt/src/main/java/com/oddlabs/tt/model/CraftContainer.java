@@ -13,7 +13,7 @@ import org.jspecify.annotations.Nullable;
  * made. Finished weapons go into the armory's store of that kind, where the warriors who use them are trained.
  * Crafting needs no peons and doesn't count against the unit limit. An armory near a finished Forge crafts faster.
  */
-public final class CraftContainer extends DeployContainer {
+public class CraftContainer extends DeployContainer {
     /** [wood, rock, iron, chicken, gold, crystal, herbs, coal, diamond] per weapon (ExtendedResources.STORES order). */
     public static final int[] CRYSTAL_COST = {3, 1, 1, 0, 1, 3, 0, 0}; // 3 wood, 1 rock, 1 iron, 1 gold, 3 crystal (was 2 wood, 1 rock, 3 crystal)
     public static final int[] DIAMOND_COST = {3, 0, 1, 0, 1, 2, 0, 2, 2}; // 3 wood, 1 iron, 1 gold, 2 crystal, 2 coal, 2 diamond (was 2 wood, 1 coal)
@@ -27,11 +27,11 @@ public final class CraftContainer extends DeployContainer {
     public static final float FORGE_SPEEDUP = 1.35f;
     private static final int MAX_QUEUE = 50;
 
-    private final int @NonNull [] cost;
+    final int @NonNull [] cost;
     private final boolean needs_forge;
-    private int queued;
+    int queued;
 
-    private CraftContainer(@NonNull Building building, @NonNull DeployType type, @NonNull Class<?> product,
+    CraftContainer(@NonNull Building building, @NonNull DeployType type, @NonNull Class<?> product,
             int @NonNull [] cost, float seconds, boolean needs_forge) {
         super(building, seconds, type, product);
         this.cost = cost;
@@ -142,7 +142,7 @@ public final class CraftContainer extends DeployContainer {
         }
     }
 
-    private int @NonNull [] scaled(int n) {
+    final int @NonNull [] scaled(int n) {
         int[] c = new int[cost.length];
         for (int i = 0; i < c.length; i++)
             c[i] = cost[i] * n;

@@ -22,6 +22,7 @@ import com.oddlabs.tt.model.ModelToolTip;
 import com.oddlabs.tt.model.MountUnitContainer;
 import com.oddlabs.tt.model.SceneryModel;
 import com.oddlabs.tt.model.Selectable;
+import com.oddlabs.tt.model.Shipyard;
 import com.oddlabs.tt.pathfinder.UnitGrid;
 import com.oddlabs.tt.player.Player;
 import com.oddlabs.tt.player.PlayerInterface;
@@ -664,6 +665,8 @@ public final class Picker implements Updatable<TimerAnimation> {
         } else if (nearestLandscape(Math.round(x * scale), Math.round(y * scale))) {
             int grid_x = UnitGrid.toGridCoordinate(patch_hit_x);
             int grid_y = UnitGrid.toGridCoordinate(patch_hit_y);
+            if (Shipyard.of(building) != null)
+                return new LandscapeTarget(grid_x, grid_y); // ships gather on the water
             return building.getUnitGrid().findGridTargets(grid_x, grid_y, 1, false)[0];
         } else {
             return null;

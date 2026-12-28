@@ -24,6 +24,7 @@ import com.oddlabs.tt.model.RareDeployContainer;
 import com.oddlabs.tt.model.ResearchContainer;
 import com.oddlabs.tt.model.RockSupply;
 import com.oddlabs.tt.model.Selectable;
+import com.oddlabs.tt.model.Shipyard;
 import com.oddlabs.tt.model.Unit;
 import com.oddlabs.tt.model.Unlocks;
 import com.oddlabs.tt.model.behaviour.AttackController;
@@ -851,6 +852,22 @@ public class AiVariety {
         ground.tick(armory, time, saving || craft_hold);
         city.tick(armory, time, saving);
         fund(armory, time);
+        // among islands a second ship waits on the Fleet, and that on gold: what the island hasn't got the market gives
+        if (
+            plan.sea &&
+                    owner.getUpgradeLevel(ResearchContainer.FLEET) == 0 &&
+                    !owner.isResearching(ResearchContainer.FLEET) &&
+                    !owner.isLocked(Unlocks.upgrade(ResearchContainer.FLEET)) &&
+                    Shipyard.any(owner)
+        ) {
+            if (
+                time >= plan.next_site[Race.BUILDING_MARKET] && !owner.isLocked(Unlocks.building(Race.BUILDING_MARKET))
+            ) plan.buildNear(armory, Race.BUILDING_MARKET);
+            if (time >= next_trade) {
+                next_trade = time + 8f;
+                raise(armory, ResearchContainer.getCost(ResearchContainer.FLEET, 0, owner));
+            }
+        }
         if (saving) return true;
         if (
             time >= SHRINE_TIME * pace &&

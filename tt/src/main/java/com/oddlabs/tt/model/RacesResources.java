@@ -78,7 +78,7 @@ public final class RacesResources {
     public static final int FORGE_HIT_POINTS = 260;
     public static final int TOTEM_SIZE = 1; // one cell, a post
     public static final int TOTEM_HIT_POINTS = 90;
-    public static final int DOCK_SIZE = 3;
+    public static final int DOCK_SIZE = 4;
     public static final int DOCK_HIT_POINTS = 220;
     public static final int MARKET_SIZE = 4;
     public static final int MARKET_HIT_POINTS = 200;
@@ -1328,9 +1328,9 @@ public final class RacesResources {
         // the Dock (ship upgrades, repairs) and the Market (trade, gifts)
         BuildingTemplate natives_dock_template = createBuildingTemplate(queues, Race.BUILDING_DOCK,
                 BuildingTemplate.TYPE_BUILDING,
-                "/geometry/natives/ship_start.binsprite", 2.5f, 5f,
-                "/geometry/natives/ship_start.binsprite", 2.5f, 3f,
-                "/geometry/natives/ship_start.binsprite", 2.5f, 1f,
+                "/geometry/natives/dock.binsprite", 4.5f, 5f,
+                "/geometry/natives/dock_halfbuilt.binsprite", 4.5f, 3f,
+                "/geometry/natives/dock_start.binsprite", 4.5f, 1f,
                 8f, .009f, DOCK_SIZE, 3f, 6f, 16, DOCK_HIT_POINTS,
                 new EmptyUnitContainerFactory(),
                 new Abilities(Abilities.TARGET),
@@ -1354,9 +1354,9 @@ public final class RacesResources {
                 i18n("market"));
         BuildingTemplate vikings_dock_template = createBuildingTemplate(queues, Race.BUILDING_DOCK,
                 BuildingTemplate.TYPE_BUILDING,
-                "/geometry/vikings/ship_start.binsprite", 2.5f, 5f,
-                "/geometry/vikings/ship_start.binsprite", 2.5f, 3f,
-                "/geometry/vikings/ship_start.binsprite", 2.5f, 1f,
+                "/geometry/vikings/dock.binsprite", 4.5f, 5f,
+                "/geometry/vikings/dock_halfbuilt.binsprite", 4.5f, 3f,
+                "/geometry/vikings/dock_start.binsprite", 4.5f, 1f,
                 8f, .009f, DOCK_SIZE, 3f, 6f, 16, DOCK_HIT_POINTS,
                 new EmptyUnitContainerFactory(),
                 new Abilities(Abilities.TARGET),
@@ -1378,6 +1378,9 @@ public final class RacesResources {
                 0f, 0f, 0f,
                 true,
                 i18n("market"));
+        // a rounded diamond as well: closer to the water than a full disc could get
+        natives_dock_template.setCompactFootprint(true);
+        vikings_dock_template.setCompactFootprint(true);
         BuildingTemplate natives_bridge_template = createBuildingTemplate(queues, Race.BUILDING_BRIDGE,
                 BuildingTemplate.TYPE_BRIDGE,
                 "/geometry/natives/tower_start.binsprite", 2f, 1f,

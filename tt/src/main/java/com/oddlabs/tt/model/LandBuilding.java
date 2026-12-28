@@ -1,5 +1,6 @@
 package com.oddlabs.tt.model;
 
+import com.oddlabs.tt.landscape.LandscapeTarget;
 import com.oddlabs.tt.audio.AudioParameters;
 import com.oddlabs.tt.audio.AudioPlayer;
 import com.oddlabs.tt.gui.BuildSpinner;
@@ -95,6 +96,9 @@ public final class LandBuilding extends Building {
     private @Nullable HallAura hall_aura;
     private @Nullable TotemAura totem_aura;
     private @Nullable DockAura dock_aura;
+    /** The ships on order at this dock (New Tides). */
+    @Nullable
+    Shipyard yard;
 
     private int armorLevel() {
         if (!getOwner().getWorld().isExtended())
@@ -239,6 +243,10 @@ public final class LandBuilding extends Building {
         float x = UnitGrid.coordinateFromGrid(grid_x);
         float y = UnitGrid.coordinateFromGrid(grid_y);
         setPosition(x, y);
+        if (template.getTemplateID() == Race.BUILDING_DOCK) { // its pier leads to the open sea
+            float[] seaward = Shipyard.seaward(unit_grid, grid_x, grid_y);
+            setDirection(seaward[0], seaward[1]);
+        }
         pushController(new NullController(this));
     }
 
@@ -310,14 +318,14 @@ public final class LandBuilding extends Building {
 
             int num_deploying = 0;
             for (DeployContainer deploy_container : deploy_containers.values()) {
-                if (deploy_container.getNumSupplies() > 0) {
+                if (deploy_container.getNumSupplies() > 0 && deploy_container != yard) {
                     num_deploying++;
                 }
             }
             if (num_deploying > 0) {
                 float amount = t / num_deploying;
                 for (DeployContainer deploy_container : deploy_containers.values()) {
-                    if (deploy_container.getNumSupplies() > 0) {
+                    if (deploy_container.getNumSupplies() > 0 && deploy_container != yard) {
                         deploy_container.deploy(amount);
                     }
                 }
@@ -330,6 +338,8 @@ public final class LandBuilding extends Building {
                 totem_aura.animate(t);
             if (dock_aura != null)
                 dock_aura.animate(t);
+            if (yard != null)
+                yard.deploy(t); // (the shipwrights don't wait for what is being studied)
             if (afflictions != null && !isDead()) // burning
                 afflictions.animate(t, this);
             if (!isDead() && getOwner().getWorld().isExtended())
@@ -929,7 +939,9 @@ public final class LandBuilding extends Building {
                             deploy_containers.put(DeployType.RESEARCH_RUNE_WARD, new ResearchContainer(this,
                                     DeployType.RESEARCH_RUNE_WARD, ResearchContainer.RUNE_WARD));
                         }
-                        case Race.BUILDING_DOCK -> { // ship upgrades
+                        case Race.BUILDING_DOCK -> { // ships and their upgrades
+                            yard = new Shipyard(this);
+                            deploy_containers.put(DeployType.BUILD_SHIP, yard);
                             deploy_containers.put(DeployType.RESEARCH_SHIP_OARS, new ResearchContainer(this,
                                     DeployType.RESEARCH_SHIP_OARS, ResearchContainer.SHIP_OARS));
                             deploy_containers.put(DeployType.RESEARCH_SHIP_HULL, new ResearchContainer(this,
@@ -993,9 +1005,14 @@ public final class LandBuilding extends Building {
 
     private static boolean isPlacingLegal(@Nullable Player owner, @NonNull UnitGrid unit_grid,
             @NonNull BuildingTemplate template, int grid_x, int grid_y) {
+        if (unit_grid.open_country && template.getTemplateID() == Race.BUILDING_DOCK
+                && !unit_grid.isShore(grid_x, grid_y))
+            return false; // a dock stands at the water
+        if (unit_grid.open_country && template.getTemplateID() == Race.BUILDING_DOCK) // cut into the shore, however steep
+            return freeFormPlacingLegal(unit_grid, grid_x, grid_y, template.getPlacingSize(), true, true);
         if (template.hasCompactFootprint() && (unit_grid.getHeightMap().getWorld().isFreeForm()
                 || unit_grid.getHeightMap().getWorld().isExtended()))
-            return freeFormPlacingLegal(unit_grid, grid_x, grid_y, template.getPlacingSize(), true);
+            return freeFormPlacingLegal(unit_grid, grid_x, grid_y, template.getPlacingSize(), true, false);
         return doIsPlacingLegal(owner, unit_grid, grid_x, grid_y, template.getPlacingSize());
     }
 
@@ -1102,11 +1119,11 @@ public final class LandBuilding extends Building {
     }
 
     private static boolean freeFormPlacingLegal(@NonNull UnitGrid unit_grid, int grid_x, int grid_y, int size) {
-        return freeFormPlacingLegal(unit_grid, grid_x, grid_y, size, false);
+        return freeFormPlacingLegal(unit_grid, grid_x, grid_y, size, false, false);
     }
 
     private static boolean freeFormPlacingLegal(@NonNull UnitGrid unit_grid, int grid_x, int grid_y, int size,
-            boolean compact) {
+            boolean compact, boolean on_slope) {
         int n = freeFormDiameter(size);
         int h = n / 2;
         int gsize = unit_grid.getGridSize();
@@ -1121,7 +1138,9 @@ public final class LandBuilding extends Building {
                 var occ = unit_grid.getOccupant(cx, cy);
                 if (occ != null && !(occ instanceof Unit))
                     return false;
-                if (!unit_grid.getHeightMap().canBuild(cx, cy, 1) && !unit_grid.isBridgeDeck(cx, cy)) // towers on a deck
+                boolean room = on_slope ? unit_grid.getHeightMap().canBuildOnSlope(cx,
+                        cy) : unit_grid.getHeightMap().canBuild(cx, cy, 1);
+                if (!room && !unit_grid.isBridgeDeck(cx, cy)) // towers on a deck
                     return false;
             }
         }
@@ -1383,6 +1402,8 @@ public final class LandBuilding extends Building {
 
     @Override
     protected void removeDying() {
+        if (yard != null)
+            yard.scrap();
         if (isBridge()) // whoever stands on it falls in
             BridgeSpan.close(this);
 
@@ -1440,6 +1461,8 @@ public final class LandBuilding extends Building {
             return;
         if (isValidRallyPoint(target)) {
             rally_point = target;
+        } else if (yard != null) {
+            rally_point = new LandscapeTarget(target.getGridX(), target.getGridY()); // for ships
         } else {
             // findGridTargets(...)[0] can legitimately return null when no valid, unoccupied cell is
             // found near the requested point. Previously this was assigned straight into rally_point
@@ -1558,6 +1581,8 @@ public final class LandBuilding extends Building {
             }
         }
         float level = count > 0 ? total / count : heightmap.getWrappedHeight(getGridX(), getGridY());
+        if (Shipyard.isDock(this) && getUnitGrid().isShore(getGridX(), getGridY()))
+            level = Math.min(level, heightmap.getSeaLevelMeters() + Shipyard.PIER);
         for (int y = 0; y < points; y++) {
             for (int x = 0; x < points; x++) {
                 float d = (float) Math.sqrt((x - c) * (x - c) + (y - c) * (y - c));

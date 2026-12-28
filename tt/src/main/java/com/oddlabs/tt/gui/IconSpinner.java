@@ -47,14 +47,16 @@ public abstract class IconSpinner extends GUIObject {
                 ModeIconQuads.Mode.NORMAL).getHeight());
 
         button_plus = new IconSpinnerButton(Skin.getSkin().getPlusButton(), action,
-                () -> i18n("increase", Renderer.getLocalInput().getInputManager().getBindingString(action)),
+                () -> i18n("increase", Renderer.getLocalInput().getInputManager().getBindingString(action)).replace(
+                        " ()", ""),
                 this);
         button_plus.setPos(0, 0);
         button_plus.addMouseButtonListener(new IncreaseListener());
         addChild(button_plus);
 
         button_minus = new IconSpinnerButton(Skin.getSkin().getMinusButton(), dec_action,
-                () -> i18n("decrease", Renderer.getLocalInput().getInputManager().getBindingString(dec_action)),
+                () -> i18n("decrease", Renderer.getLocalInput().getInputManager().getBindingString(dec_action)).replace(
+                        " ()", ""),
                 this);
         button_minus.setPos(button_plus.getWidth(), 0);
         button_minus.addMouseButtonListener(new DecreaseListener());

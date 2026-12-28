@@ -100,5 +100,6 @@ public enum DeployType {
     RESEARCH_WALL_LIMIT, // the tribe may have more palisades
     RESEARCH_FAR_SIGHT, // the tribe sees every enemy on the map
     CREW_CHIEF, // a ship on a shore lets its chief out
-    CREW_ALL // a ship on a shore lets everybody out
+    CREW_ALL, // a ship on a shore lets everybody out
+    BUILD_SHIP // a dock builds a ship
 }

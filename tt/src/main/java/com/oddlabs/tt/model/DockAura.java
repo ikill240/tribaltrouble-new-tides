@@ -9,7 +9,7 @@ import org.jspecify.annotations.NonNull;
  */
 final class DockAura {
     static final float PERIOD = 2f;
-    static final float REACH = 14f; // metres
+    static final float REACH = 30f; // metres: the ships that lie off the dock
     static final int REPAIR = 3;
 
     private final @NonNull LandBuilding dock;

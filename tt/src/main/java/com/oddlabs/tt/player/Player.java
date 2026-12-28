@@ -24,6 +24,7 @@ import com.oddlabs.tt.model.RockSupply;
 import com.oddlabs.tt.model.RubberSupply;
 import com.oddlabs.tt.model.Selectable;
 import com.oddlabs.tt.model.Ship;
+import com.oddlabs.tt.model.Shipyard;
 import com.oddlabs.tt.model.Supply;
 import com.oddlabs.tt.model.SupplyContainer;
 import com.oddlabs.tt.model.SupplyModel;
@@ -682,13 +683,15 @@ public final class Player implements PlayerInterface {
         return n;
     }
 
-    private boolean withinLimits(int building) {
+    public boolean withinLimits(int building) {
         if (building == Race.BUILDING_PALISADE)
             return countWalls() < getWallCap();
         if (building == Race.BUILDING_BRIDGE)
             return true;
         if (building == Race.BUILDING_SHIP)
-            return countOwn(true) < getFleetCap();
+            return countOwn(true) + Shipyard.ordered(this) < getFleetCap();
+        if (building == Race.BUILDING_DOCK && Shipyard.countDocks(this) >= Shipyard.MOST_DOCKS)
+            return false;
         return countOwn(false) < getBuildingCap();
     }
 
@@ -793,6 +796,10 @@ public final class Player implements PlayerInterface {
     // human players and AdvancedAI keep this project's rules. Deterministic on every lockstep client,
     // since each player's AI is fixed at game start.
     // Public: also used by Unit.updateStuckCheck() to leave these AIs' units to the AIs themselves.
+    /** A computer tribe that needs a ship and has no dock to build one. */
+    public boolean wants_dock;
+    /** A computer tribe whose dock is short of wood for the next ship. */
+    public boolean saves_wood;
     private boolean naval_commander; // the fleet of an archipelago, one per tribe
 
     public boolean hasNavalCommander() {
@@ -1245,7 +1252,7 @@ public final class Player implements PlayerInterface {
         ordered();
         if (isLocked(com.oddlabs.tt.model.Unlocks.building(template_id)))
             return;
-        if (world.isExtended() && !withinLimits(template_id)) // one ship, 40 buildings (upgradable)
+        if (world.isExtended() && (template_id == Race.BUILDING_SHIP || !withinLimits(template_id))) // (docks build ships)
             return;
         Building building = getRace().getBuildingTemplate(template_id).create(this, placing_grid_x, placing_grid_y);
         if (variety != null)
@@ -1275,7 +1282,7 @@ public final class Player implements PlayerInterface {
             int placing_grid_y, int offset_x, int offset_y, boolean queue) {
         if (isLocked(com.oddlabs.tt.model.Unlocks.building(template_id)))
             return;
-        if (world.isExtended() && !withinLimits(template_id))
+        if (world.isExtended() && (template_id == Race.BUILDING_SHIP || !withinLimits(template_id))) // (docks build ships)
             return;
         Building building = getRace().getBuildingTemplate(template_id).create(this, placing_grid_x, placing_grid_y);
         if (building instanceof LandBuilding land)
@@ -1366,10 +1373,11 @@ public final class Player implements PlayerInterface {
             return;
         notifyOrder(new LandscapeTarget(grid_x, grid_y));
         if (world.isExtended()) {
-            // the place for people is the free land nearest to the click; a ship goes to the water itself
+            // the place for people is the free land nearest to the click; a ship goes to the water itself, and so do
+            // the ones a dock builds
             List<Selectable<?>> people = new ArrayList<>();
             for (Selectable<?> s : selection) {
-                if (!(s instanceof Ship))
+                if (!(s instanceof Ship) && Shipyard.of(s) == null)
                     people.add(s);
                 else if (isValid(s))
                     s.initTarget(new LandscapeTarget(grid_x, grid_y), action, aggressive);

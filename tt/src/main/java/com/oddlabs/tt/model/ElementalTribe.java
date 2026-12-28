@@ -265,6 +265,8 @@ public final class ElementalTribe {
                 return B(e, 3);
             case "dock_tip":
                 return B(e, 9);
+            case "build_ship_tip":
+                return BUILDINGS[e][3] + ": {0} wood from an armory. The hull lies in the water off the dock until it is done ({1})";
             case "bridge_tip":
                 return B(e, 11);
             case "palisade_tip":
@@ -489,6 +491,8 @@ public final class ElementalTribe {
                 return B(e, 3);
             case "dock_tip":
                 return B(e, 9);
+            case "build_ship_tip":
+                return BUILDINGS[e][3] + ": {0} wood from an armory. The hull lies in the water off the dock until it is done ({1})";
             case "bridge_tip":
                 return B(e, 11);
             case "palisade_tip":

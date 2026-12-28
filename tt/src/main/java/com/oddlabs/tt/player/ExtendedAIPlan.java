@@ -1,5 +1,6 @@
 package com.oddlabs.tt.player;
 
+import com.oddlabs.tt.model.behaviour.IdleController;
 import com.oddlabs.tt.animation.Animated;
 import com.oddlabs.tt.landscape.TreeSupply;
 import com.oddlabs.tt.model.Abilities;
@@ -19,6 +20,7 @@ import com.oddlabs.tt.model.Race;
 import com.oddlabs.tt.model.RareDeployContainer;
 import com.oddlabs.tt.model.ResearchContainer;
 import com.oddlabs.tt.model.Selectable;
+import com.oddlabs.tt.model.Shipyard;
 import com.oddlabs.tt.model.SupplyContainer;
 import com.oddlabs.tt.model.TierContainer;
 import com.oddlabs.tt.model.Unit;
@@ -135,7 +137,8 @@ public final class ExtendedAIPlan implements Animated {
             buildNear(armory, Race.BUILDING_TOTEM);
         if (!saving && time >= FORGE_TIME)
             arsenal(armory); // craft and train the special weapons' warriors, and the gods
-        if (sea && time >= (owner.getWorld().isArchipelago() ? DOCK_TIME_ISLANDS : DOCK_TIME)
+        if ((sea || owner.wants_dock)
+                && time >= (owner.wants_dock ? 0f : owner.getWorld().isArchipelago() ? DOCK_TIME_ISLANDS : DOCK_TIME)
                 && time >= next_site[Race.BUILDING_DOCK]) // without a Dock's Fleet the tribe has one ship
             buildNear(armory, Race.BUILDING_DOCK);
         research(saving || variety.saves());
@@ -148,6 +151,8 @@ public final class ExtendedAIPlan implements Animated {
     public static final float MAJOR_GOD_TIME = 900f;   // (was 1200: most games were over by then)
     public static final float ELITE_TIME = 480f;   // (was 960: most games were over by then)
     public static final float RUNE_TIME = 1200f;   // (was 1500: most games were over by then)
+    /** So far from the armory (in cells) the plan looks for a piece of shore. */
+    private static final int DOCK_REACH = 120;
     private static final float DOCK_TIME = 360f;
     /**
      * Among islands the dock comes before the towers that use up the number of buildings: without it a tribe has one
@@ -169,7 +174,8 @@ public final class ExtendedAIPlan implements Animated {
     void buildNear(@NonNull LandBuilding armory, int id) {
         next_site[id] = time + 30f;
         LandBuilding site = sites[id];
-        if (site != null && !site.isDead() && !site.isPlaced() && (!NavalCommander.within(site, armory, 60)
+        if (site != null && !site.isDead() && !site.isPlaced() && (!NavalCommander.within(site, armory,
+                id == Race.BUILDING_DOCK ? 2 * DOCK_REACH : 60)
                 || owner.canBuild(id) && !site.isPlacingLegal())) {
             site = null; // chosen beside an armory that is gone, or something else stands there by now
             sites[id] = null;
@@ -188,9 +194,14 @@ public final class ExtendedAIPlan implements Animated {
         if (site == null || site.isDead()) {
             site = null;
             int ax = armory.getGridX(), ay = armory.getGridY();
+            if (id == Race.BUILDING_DOCK) {
+                int[] at = Shipyard.nearestSite(grid, template, ax, ay, DOCK_REACH, armory);
+                if (at != null)
+                    site = (LandBuilding) template.create(owner, at[0], at[1]);
+            }
             // (twice round: first only where a lane stays free to the other buildings, else the workers jam between them)
             search:
-            for (int round = 7; round <= 42; round++) {
+            for (int round = 7; round <= 42 && id != Race.BUILDING_DOCK; round++) {
                 int r = (round <= 24 ? round : round - 18);
                 boolean lane = round <= 24;
                 for (int i = 0; i < 8 * r; i++) {
@@ -224,7 +235,8 @@ public final class ExtendedAIPlan implements Animated {
                 at++;
         List<Unit> builders = new ArrayList<>();
         for (Selectable<?> s : owner.getUnits().getSet())
-            if (at + builders.size() < 3 && s instanceof Unit u && !u.isDead() && !u.isMounted()
+            if (at + builders.size() < (owner.wants_dock && Shipyard.isDock(site) ? 7 : 3) && s instanceof Unit u
+                    && !u.isDead() && !u.isMounted()
                     && u.getAbilities().hasAbilities(Abilities.BUILD)
                     && u.getPrimaryController() instanceof GatherController<?> g
                     && g.getSupplyType() == TreeSupply.class)
@@ -275,6 +287,15 @@ public final class ExtendedAIPlan implements Animated {
             for (int i = 0; i < cost.length; i++)
                 short_of |= cost[i] > 0 && stock(armory, ExtendedResources.STORES[i]) < cost[i];
             want = dock && short_of;
+        }
+        if (!want && owner.saves_wood && time >= hold_rest) {
+            // an army that stands about on its island needs a ship, and no more spears
+            int warriors = 0;
+            for (Selectable<?> s : owner.getUnits().getSet())
+                if (s instanceof Unit u && !u.isDead() && !u.isMounted() && u.isWarrior()
+                        && u.getPrimaryController() instanceof IdleController)
+                    warriors++;
+            want = warriors >= 60;
         }
         if (want && hold_since < 0) {
             hold_since = time;

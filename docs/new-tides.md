@@ -37,6 +37,9 @@ those off, units, buildings, costs and combat are the original game's.
   or its whole crew ashore, and its crew fights.
 - **Hills.** Every slope can be walked; buildings need level ground as ever. Climbing takes up to 70 percent off the
   speed, the steeper the more, and the way finders count it (`landscape/Hills.java`).
+- **Docks.** Ships are built at a dock instead of on open ground. A dock stands on the shore, where there is water deep
+  enough beside it, and a tribe can have three. A ship is ordered at the dock, takes the wood and the time it always
+  did, and sails to the dock's rally point (`model/Shipyard.java`).
 - **Sailing.** Ships plan their way over the deep water, berth beside each other and give way
   (`pathfinder/SeaRoute.java`). Computer tribes load a fleet, sail together, land near the enemy's houses and mend their
   ships at home (`player/NavalCommander.java`).

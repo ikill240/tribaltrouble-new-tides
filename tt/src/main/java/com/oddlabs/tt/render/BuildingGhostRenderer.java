@@ -4,6 +4,8 @@ import com.oddlabs.tt.landscape.HeightMap;
 import com.oddlabs.tt.landscape.LandscapeTarget;
 import com.oddlabs.tt.landscape.World;
 import com.oddlabs.tt.model.BuildingTemplate;
+import com.oddlabs.tt.model.Race;
+import com.oddlabs.tt.model.Shipyard;
 import com.oddlabs.tt.pathfinder.UnitGrid;
 import com.oddlabs.tt.player.BuildingSiteScanFilter;
 import com.oddlabs.tt.player.Player;
@@ -68,12 +70,17 @@ public final class BuildingGhostRenderer {
 
             if (posts == null) {
                 boolean legal = template.isPlacingLegal(owner, placing_center_grid_x, placing_center_grid_y);
-                renderGhost(world, context, built_renderer, sprite, center_x, center_y, legal, modelViewStack);
+                float angle = 0f;
+                if (template.getTemplateID() == Race.BUILDING_DOCK) {
+                    float[] seaward = Shipyard.seaward(unit_grid, placing_center_grid_x, placing_center_grid_y);
+                    angle = (float) Math.toDegrees(Math.atan2(seaward[1], seaward[0]));
+                }
+                renderGhost(world, context, built_renderer, sprite, center_x, center_y, angle, legal, modelViewStack);
             } else {
                 for (int[] post : posts)
                     renderGhost(world, context, built_renderer, sprite,
                             HeightMap.METERS_PER_UNIT_GRID * (post[0] + .5f),
-                            HeightMap.METERS_PER_UNIT_GRID * (post[1] + .5f), post[2] != 0, modelViewStack);
+                            HeightMap.METERS_PER_UNIT_GRID * (post[1] + .5f), 0f, post[2] != 0, modelViewStack);
             }
             spriteShader.setUniform(SpriteShader.Uniforms.DESATURATE, 0.0f);
             spriteShader.setUniform(SpriteShader.Uniforms.MODULATE_COLOR, false);
@@ -82,7 +89,7 @@ public final class BuildingGhostRenderer {
     }
 
     private void renderGhost(World world, RenderContext context, SpriteRenderer built_renderer, Sprite sprite,
-            float center_x, float center_y, boolean legal, MatrixStack modelViewStack) {
+            float center_x, float center_y, float angle, boolean legal, MatrixStack modelViewStack) {
         if (legal)
             spriteShader.setUniform(SpriteShader.Uniforms.COLOR, 1f, 1f, 1f, .8f);
         else
@@ -92,6 +99,7 @@ public final class BuildingGhostRenderer {
 
         modelViewStack.push();
         modelViewStack.translate(center_x, center_y, z);
+        modelViewStack.rotate(angle, 0f, 0f, 1f);
         spriteShader.setUniformMatrix4(SpriteShader.Uniforms.MODEL_VIEW_MATRIX, false, modelViewStack.current());
 
         try (var _ = context.withCullMode(CullMode.BACK)) {

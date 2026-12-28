@@ -252,6 +252,30 @@
 				<texture name="viking_ship" team="viking_ship_team"/>
 			</model>
 		</sprite>
+        <sprite name="dock">
+            <model path="vikings/dock/dock_built.xml" r="90" g="60" b="30">
+                <texture name="viking_buildings_hi" team="viking_buildings_hi_team"/>
+            </model>
+            <model path="vikings/dock/dock_built.xml" r="90" g="60" b="30">
+                <texture name="viking_buildings_hi" team="viking_buildings_hi_team"/>
+            </model>
+        </sprite>
+        <sprite name="dock_halfbuilt">
+            <model path="vikings/dock/dock_build.xml" r="90" g="60" b="30">
+                <texture name="viking_buildings_hi" team="viking_buildings_hi_team"/>
+            </model>
+            <model path="vikings/dock/dock_build.xml" r="90" g="60" b="30">
+                <texture name="viking_buildings_hi" team="viking_buildings_hi_team"/>
+            </model>
+        </sprite>
+        <sprite name="dock_start">
+            <model path="vikings/dock/dock_start.xml" r="90" g="60" b="30">
+                <texture name="viking_buildings_hi" team="viking_buildings_hi_team"/>
+            </model>
+            <model path="vikings/dock/dock_start.xml" r="90" g="60" b="30">
+                <texture name="viking_buildings_hi" team="viking_buildings_hi_team"/>
+            </model>
+        </sprite>
         <sprite name="peon_pumpkin_pants" base="peon" slot="belt" event="halloween" default="true">
             <model path="vikings/peon/pumpkin_pants.xml" r="90" g="60" b="30">
                 <texture name="pumpkins"/>
@@ -586,6 +610,30 @@
 				<texture name="native_ship" team="native_ship_team"/>
 			</model>
 		</sprite>
+        <sprite name="dock">
+            <model path="natives/dock/dock_built.xml" r="90" g="60" b="30">
+                <texture name="native_building_hi" team="native_building_hi_team"/>
+            </model>
+            <model path="natives/dock/dock_built.xml" r="90" g="60" b="30">
+                <texture name="native_building_hi" team="native_building_hi_team"/>
+            </model>
+        </sprite>
+        <sprite name="dock_halfbuilt">
+            <model path="natives/dock/dock_build.xml" r="90" g="60" b="30">
+                <texture name="native_building_hi" team="native_building_hi_team"/>
+            </model>
+            <model path="natives/dock/dock_build.xml" r="90" g="60" b="30">
+                <texture name="native_building_hi" team="native_building_hi_team"/>
+            </model>
+        </sprite>
+        <sprite name="dock_start">
+            <model path="natives/dock/dock_start.xml" r="90" g="60" b="30">
+                <texture name="native_building_hi" team="native_building_hi_team"/>
+            </model>
+            <model path="natives/dock/dock_start.xml" r="90" g="60" b="30">
+                <texture name="native_building_hi" team="native_building_hi_team"/>
+            </model>
+        </sprite>
         <sprite name="quarters_native_building_pumpkins" base="quarters" slot="prop" event="halloween">
             <model path="natives/quarters/native_building_pumpkins.xml" r="90" g="60" b="30">
                 <texture name="pumpkins" emissive="pumpkins_emissive" light_color="#ff8a3b" light_strength="1" light_reach="8"/>

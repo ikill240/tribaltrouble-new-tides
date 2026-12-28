@@ -9,6 +9,7 @@ import com.oddlabs.tt.input.InputPhase;
 import com.oddlabs.tt.model.Abilities;
 import com.oddlabs.tt.model.BuildingTemplate;
 import com.oddlabs.tt.model.Race;
+import com.oddlabs.tt.model.Shipyard;
 import com.oddlabs.tt.pathfinder.UnitGrid;
 import com.oddlabs.tt.render.BuildingGhostRenderer;
 import com.oddlabs.tt.render.LandscapeLocation;
@@ -174,6 +175,13 @@ public final class PlacingDelegate extends ControllableCameraDelegate {
         }
         int placing_grid_x = UnitGrid.toGridCoordinate(landscape_hit.x);
         int placing_grid_y = UnitGrid.toGridCoordinate(landscape_hit.y);
+        int[] shore = Shipyard.snap(getViewer().getWorld().getUnitGrid(), getTemplate(), placing_grid_x,
+                placing_grid_y);
+        boolean snapped = shore != null && (shore[0] != placing_grid_x || shore[1] != placing_grid_y);
+        if (snapped) { // a dock goes to the nearest piece of shore
+            placing_grid_x = shore[0];
+            placing_grid_y = shore[1];
+        }
         if (getTemplate().isPlacingLegal(getViewer().getLocalPlayer(), placing_grid_x, placing_grid_y)) {
             var peons = getViewer().getSelection().getCurrentSelection().filter(Abilities.BUILD);
             if (peons.length > 0) {
@@ -182,7 +190,7 @@ public final class PlacingDelegate extends ControllableCameraDelegate {
                 // builder(s) immediately (matching normal, non-repeat placement); every placement after
                 // that in the same streak queues instead, so the buildings actually get built in the
                 // order they were clicked rather than each new click abandoning the previous site.
-                if (getViewer().getWorld().isFreeForm()) { // exactly where the cursor is, not the cell's centre
+                if (getViewer().getWorld().isFreeForm() && !snapped) { // exactly where the cursor is, not the cell's centre
                     int offset_x = Math.round((landscape_hit.x - UnitGrid.coordinateFromGrid(placing_grid_x)) * 100f);
                     int offset_y = Math.round((landscape_hit.y - UnitGrid.coordinateFromGrid(placing_grid_y)) * 100f);
                     getViewer().getPeerHub().getPlayerInterface().placeBuildingFree(peons, building_index,
@@ -269,8 +277,11 @@ public final class PlacingDelegate extends ControllableCameraDelegate {
     public void render3D(@NonNull LandscapeRenderer renderer, @NonNull RenderQueues queues, @NonNull CameraState state,
             @NonNull MatrixStack modelViewStack, @NonNull MatrixStack projectionStack) {
         if (!getViewer().getPicker().pickLocation(getCamera().getState(), landscape_hit)) return;
+        int grid_x = UnitGrid.toGridCoordinate(landscape_hit.x);
+        int grid_y = UnitGrid.toGridCoordinate(landscape_hit.y);
+        int[] shore = Shipyard.snap(getViewer().getWorld().getUnitGrid(), getTemplate(), grid_x, grid_y);
         ghost.render(getViewer().getWorld(), getViewer().getLocalPlayer(), getTemplate(),
-                UnitGrid.toGridCoordinate(landscape_hit.x), UnitGrid.toGridCoordinate(landscape_hit.y),
+                shore != null ? shore[0] : grid_x, shore != null ? shore[1] : grid_y,
                 isWall() ? getWallPosts() : null, renderer, queues, modelViewStack, projectionStack);
     }
 }

@@ -118,6 +118,10 @@ public final class Unlocks {
         if (!p.isLocked(building(Race.BUILDING_HALL))) {
             p.unlock(upgrade(ResearchContainer.FAR_SIGHT));
         }
+        // whoever may have ships may have the dock that builds them
+        if (!p.isLocked(building(Race.BUILDING_SHIP))) {
+            p.unlock(building(Race.BUILDING_DOCK));
+        }
         for (int b = 0; b < Race.NUM_BUILDINGS; b++)
             if (p.isLocked(building(b)))
                 p.enableBuilding(b, false);

@@ -12,6 +12,7 @@ import com.oddlabs.tt.model.LandBuilding;
 import com.oddlabs.tt.model.Race;
 import com.oddlabs.tt.model.Selectable;
 import com.oddlabs.tt.model.Ship;
+import com.oddlabs.tt.model.Shipyard;
 import com.oddlabs.tt.model.Unit;
 import com.oddlabs.tt.model.behaviour.GatherController;
 import com.oddlabs.tt.model.behaviour.IdleController;
@@ -365,8 +366,25 @@ public final class NavalCommander implements Animated {
         return dx * dx + dy * dy <= cells * cells;
     }
 
+    /** Where ships come home to: the dock mends them there and new crews find them. */
+    private LandBuilding haven(LandBuilding home_v) {
+        if (owner.getWorld().isExtended()) {
+            for (Selectable<?> s : owner.getUnits().getSet()) {
+                if (Shipyard.of(s) != null && ((LandBuilding) s).getIslandId() == home_v.getIslandId()) {
+                    return (LandBuilding) s;
+                }
+            }
+        }
+        return home_v;
+    }
+
     private boolean atHome(@NonNull Ship ship) {
         LandBuilding h = home();
+        if (h != null && owner.getWorld().isExtended()) {
+            LandBuilding dock = haven(h);
+            if (dock != h && within(ship, dock, 40))
+                return true;
+        }
         if (h != null && !one_land && owner.getWorld().isExtended() && ship.atShore()
                 && ship.landedAt() == h.getIslandId()) {
             // (a camp may lie further inland than HOME_RANGE: such a ship went home again and again and never took
@@ -406,6 +424,52 @@ public final class NavalCommander implements Animated {
                 sail(ship, home);
     }
 
+    /** New Tides: a dock builds the ship; without one the tribe looks for a place for it. */
+    static void orderShip(Player owner) {
+        owner.wants_dock = !Shipyard.any(owner);
+        owner.saves_wood = false;
+        if (!owner.wants_dock && Shipyard.order(owner)) {
+            owner.saves_wood = true;
+            moreWood(owner);
+        }
+    }
+
+    /** A ship out of the dock has nobody aboard, as one built by hand had: people come out of the houses for it. */
+    private void callRowers(int n) {
+        LandBuilding from = null;
+        for (Selectable<?> s : owner.getUnits().getSet()) {
+            if (s instanceof LandBuilding b && !b.isDead() && b.isComplete() && b.getDeployContainer(
+                    DeployType.PEON) != null && b.getDeployContainer(DeployType.PEON).getNumSupplies() == 0
+                    && (from == null
+                            || b.getUnitContainer().getNumSupplies() > from.getUnitContainer().getNumSupplies())) {
+                from = b;
+            }
+        }
+        if (from != null && from.getUnitContainer().getNumSupplies() > 8) {
+            owner.deployUnits(from, DeployType.PEON, Math.min(n, from.getUnitContainer().getNumSupplies() - 8));
+        }
+    }
+
+    /** The hands that used to build the ship go for the wood. */
+    private static void moreWood(Player owner) {
+        int cutters = 0;
+        LandBuilding armory = null;
+        for (Selectable<?> s : owner.getUnits().getSet()) {
+            if (s instanceof Unit u && !u.isDead() && u.getPrimaryController() instanceof GatherController g
+                    && (g.getSupplyType() == TreeSupply.class)) {
+                cutters++;
+            } else if (s instanceof LandBuilding b && !b.isDead() && b.isComplete() && b.getAbilities().hasAbilities(
+                    Abilities.BUILD_ARMIES) && (armory == null
+                            || b.getUnitContainer().getNumSupplies() > armory.getUnitContainer().getNumSupplies())) {
+                                armory = b;
+                            }
+        }
+        if (cutters < 3 * SHIP_BUILDERS && armory != null && armory.getUnitContainer().getNumSupplies() > 4
+                && armory.getDeployContainer(DeployType.PEON_HARVEST_TREE).getNumSupplies() == 0) {
+            owner.deployUnits(armory, DeployType.PEON_HARVEST_TREE, 2);
+        }
+    }
+
     private void buildShip(@NonNull List<Ship> fleet, @NonNull LandBuilding home) {
         Ship building = null;
         for (Ship s : fleet)
@@ -415,6 +479,15 @@ public final class NavalCommander implements Animated {
         for (Ship s : fleet)
             if (s.isComplete() && !tooDamaged(s)) // a wreck doesn't count
                 complete++;
+        if (owner.getWorld().isExtended()) {
+            int coming = Shipyard.ordered(owner);
+            for (Ship s : fleet)
+                if (!s.isComplete())
+                    coming++;
+            if (complete + coming < fleetWanted())
+                orderShip(owner);
+            return;
+        }
         if (building == null && complete >= fleetWanted())
             return;
         List<Unit> wood = woodcutters();
@@ -548,6 +621,8 @@ public final class NavalCommander implements Animated {
                 send.add(wood.get(i));
             if (!send.isEmpty())
                 owner.setTarget(send.toArray(new Selectable<?>[0]), ship, Action.DEFAULT, false);
+            if (owner.getWorld().isExtended() && send.size() < ROWERS - peons)
+                callRowers(ROWERS - peons - send.size());
         }
         int w = warriors(ship);
         if (w < LAUNCH_WARRIORS + 6) {
@@ -820,13 +895,15 @@ public final class NavalCommander implements Animated {
         boolean at_home = atHome(ship);
         if (tooDamaged(ship)) {
             if (!at_home) {
-                owner.setTarget(Selectable.newArray(ship), home, Action.MOVE, false);
+                owner.setTarget(Selectable.newArray(ship), haven(home), Action.MOVE, false);
             } else if (ship.getShipHR().countUnits() > 0) {
                 // a wreck: everyone ashore
                 ship.setRallyPoint(home);
                 unloadWarriors(ship);
                 owner.deployUnits(ship, DeployType.PEON, ship.getShipHR().countPeons());
                 unloading.put(ship, time);
+            } else if (owner.getWorld().isExtended()) {
+                mend(ship); // (an empty wreck used to lie at home for good)
             }
             return;
         }
@@ -839,7 +916,7 @@ public final class NavalCommander implements Animated {
                 owner.setTarget(Selectable.newArray(ship), foe, Action.MOVE, true);
                 return;
             }
-            owner.setTarget(Selectable.newArray(ship), home, Action.MOVE, false);
+            owner.setTarget(Selectable.newArray(ship), haven(home), Action.MOVE, false);
             return;
         }
         if (owner.getWorld().isExtended() && !one_land && warriors(ship) > 0 && raiders(home.getIslandId()) > 10) {

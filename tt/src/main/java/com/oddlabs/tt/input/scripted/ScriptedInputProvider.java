@@ -51,7 +51,7 @@ import java.util.logging.Logger;
  * choose LABEL=ITEM open the pulldown on LABEL's row and pick ITEM
  * edit LABEL=TEXT set the edit field on the row of LABEL (or the field showing LABEL) to TEXT
  * state players, camera, and every unit and building with world and screen coordinates, terminated by END
- * sites [QUARTERS|ARMORY|TOWER|SHIP] [radius] legal placement cells near the selection with screen coordinates,
+ * sites [QUARTERS|ARMORY|TOWER|SHIP|DOCK] [radius] legal placement cells near the selection with screen coordinates,
  * terminated by END
  * tick current simulation tick (4 ms high-precision ticks)
  * warp MILLIS fast-forward the simulation by MILLIS of game time; answers once it has caught up
@@ -372,6 +372,7 @@ public final class ScriptedInputProvider implements InputProvider<Long> {
                         case "ARMORY" -> Race.BUILDING_ARMORY;
                         case "TOWER" -> Race.BUILDING_TOWER;
                         case "SHIP" -> Race.BUILDING_SHIP;
+                        case "DOCK" -> Race.BUILDING_DOCK;
                         default -> Race.BUILDING_QUARTERS;
                     };
                     int radius = parts.length > 2 ? Integer.parseInt(parts[2]) : 20;

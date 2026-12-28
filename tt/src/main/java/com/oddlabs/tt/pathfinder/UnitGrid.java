@@ -2,6 +2,7 @@ package com.oddlabs.tt.pathfinder;
 
 import com.oddlabs.tt.fog.FogOfWar;
 import com.oddlabs.tt.landscape.HeightMap;
+import com.oddlabs.tt.model.Shipyard;
 import com.oddlabs.tt.util.DebugRender;
 import com.oddlabs.tt.util.Target;
 import org.joml.Vector4fc;
@@ -58,6 +59,65 @@ public final class UnitGrid {
      * people.
      */
     private int @Nullable [] nearest_land;
+
+    /**
+     * Where a dock may stand (New Tides): land close to the water, low, with water near by that is deep enough for
+     * ships.
+     */
+    private boolean @Nullable [] shore;
+
+    public boolean isShore(int x, int y) {
+        int n = getGridSize();
+        return shore != null && x >= 0 && y >= 0 && x < n && y < n && shore[y * n + x];
+    }
+
+    public void findShores() {
+        int n = getGridSize();
+        byte[][] water = heightmap.getWaterGrid();
+        byte[] to_water = cellsTo(water, 1, Shipyard.TO_WATER);
+        byte[] to_sea = cellsTo(water, 2, Shipyard.TO_SEA);
+        float highest = heightmap.getSeaLevelMeters() + Shipyard.HIGHEST;
+        shore = new boolean[n * n];
+        for (int y = 0; y < n; y++) {
+            for (int x = 0; x < n; x++) {
+                int at = y * n + x;
+                shore[at] = to_water[at] > 0 && to_sea[at] > 0 && getRegion(x, y) != null && heightmap.getWrappedHeight(
+                        x, y) <= highest;
+            }
+        }
+    }
+
+    /** How many cells it is to water of this kind, as far as is asked for; -1 farther off. */
+    private static byte[] cellsTo(byte[][] water, int kind, int most) {
+        int n = water.length;
+        byte[] cells = new byte[n * n];
+        int[] queue = new int[n * n];
+        int tail = 0;
+        for (int y = 0; y < n; y++) {
+            for (int x = 0; x < n; x++) {
+                boolean wet = water[y][x] >= kind;
+                cells[y * n + x] = (byte) (wet ? 0 : -1);
+                if (wet) {
+                    queue[tail++] = y * n + x;
+                }
+            }
+        }
+        for (int head = 0; head < tail; head++) {
+            int at = queue[head];
+            if (cells[at] >= most) {
+                break;
+            }
+            for (int k = 0; k < 9; k++) {
+                int x = at % n + k % 3 - 1;
+                int y = at / n + k / 3 - 1;
+                if (x >= 0 && y >= 0 && x < n && y < n && cells[y * n + x] < 0) {
+                    cells[y * n + x] = (byte) (cells[at] + 1);
+                    queue[tail++] = y * n + x;
+                }
+            }
+        }
+        return cells;
+    }
 
     public void findNearestLand() {
         int n = getGridSize() / 2;

@@ -840,6 +840,24 @@ public class Ship extends Building implements Movable {
         occupy();
     }
 
+    /** New Tides: a hull that a dock works on, afloat from the start. */
+    void layDown() {
+        setLayer(UnitGrid.SEA);
+        createEmitters();
+        register();
+        occupy();
+        int result = getOwner().getBuildingCountContainer().increaseSupply(1);
+        assert (result == 1) : "Too many buildings";
+        hit_points = 1;
+        build_points = 1;
+        slid = true;
+        reinsert();
+    }
+
+    int getBuildPoints() {
+        return build_points;
+    }
+
     public final void instantBuild() {
         setLayer(UnitGrid.SEA);
         createEmitters();

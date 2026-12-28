@@ -72,7 +72,7 @@ Commands:
 | `choose LABEL=ITEM` | Open the pulldown on LABEL's row and pick ITEM, e.g. `choose Game speed:=Ludicrous` |
 | `edit LABEL=TEXT` | Set the edit field on LABEL's row (or the field currently showing LABEL) to TEXT |
 | `state` | Game state, ends with `END`; `err not in game` from menus |
-| `sites [QUARTERS\|ARMORY\|TOWER\|SHIP] [radius]` | Legal placement cells, ends with `END` |
+| `sites [QUARTERS\|ARMORY\|TOWER\|SHIP\|DOCK] [radius]` | Legal placement cells, ends with `END` |
 | `tick` | Current simulation tick (high-precision ticks, 4 ms each) |
 | `warp MILLIS` | Fast-forward the simulation by that much game time; answers once it has caught up |
 | `wait tick N` | Answers once the simulation reaches tick N |
