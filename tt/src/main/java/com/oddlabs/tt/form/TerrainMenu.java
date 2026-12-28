@@ -1423,8 +1423,8 @@ public final class TerrainMenu extends Group {
             button_mapcode.place(button_ok, LEFT_MID);
             button_custom_map.place(button_mapcode, LEFT_MID);
         } else {
-            // Singleplayer: map buttons stacked above OK/Cancel (a single row is too wide here).
-            button_mapcode.place(button_cancel, TOP_RIGHT);
+            // Singleplayer: one row as well, a second one would make the dialog too high for a small window.
+            button_mapcode.place(button_ok, LEFT_MID);
             button_custom_map.place(button_mapcode, LEFT_MID);
             button_editor_map.place(button_custom_map, LEFT_MID);
         }
@@ -1449,18 +1449,20 @@ public final class TerrainMenu extends Group {
                     Skin.getSkin().getFormData().sectionSpacing());
             units_options.compileCanvas();
         } else {
-            // Max buildings directly under terrain type; Starting Units (initial/max units and the
-            // warrior tiers) below it. Both must be placed before group_map_options.compileCanvas(),
-            // which throws "Group compiled before being placed" otherwise.
+            // Max buildings directly under terrain type, and Starting Units (initial/max units and the
+            // warrior tiers) beside them: below, the dialog would be too high for a small window.
             group_max_buildings.place(group_terrain_type, BOTTOM_RIGHT);
-            group_starting_warriors.place(group_max_buildings, BOTTOM_RIGHT);
         }
         // the official time of day and weather, under the last row of its column
-        group_weather.place(multiplayer ? group_terrain_type : group_starting_warriors, BOTTOM_LEFT);
+        group_weather.place(multiplayer ? group_terrain_type : group_max_buildings, BOTTOM_LEFT);
         // that narrower row lines up on its label
-        group_weather.setPos(group_weather.getX() + Math.max(0,
-                label_terrain_type.getWidth() - label_weather.getWidth()),
+        Label label_above = multiplayer ? label_terrain_type : label_max_buildings;
+        group_weather.setPos(group_weather.getX() + Math.max(0, label_above.getWidth() - label_weather.getWidth()),
                 group_weather.getY());
+        if (!multiplayer)
+            group_starting_warriors.place(group_size, RIGHT_TOP,
+                    Skin.getSkin().getFormData().sectionSpacing() + Math.max(0,
+                            group_weather.getX() + group_weather.getWidth() - group_size.getX() - group_size.getWidth()));
         group_map_options.compileCanvas();
         standard.addChild(group_map_options);
 
