@@ -95,7 +95,7 @@ public final class WalkBehaviour implements Behaviour {
     }
 
     private void switchToMoving() {
-        unit.switchAnimation(unit.getMetersPerSecond(), Unit.Animation.MOVING);
+        unit.switchAnimation(unit.getMetersPerSecond() * unit.hillPace(), Unit.Animation.MOVING);
     }
 
     @Override
@@ -111,7 +111,7 @@ public final class WalkBehaviour implements Behaviour {
         retry_delay_counter = 0;
         blocking_movable = null;
         PathTracker tracker = unit.getTracker();
-        state = tracker.animate(unit.getMetersPerSecond() * t);
+        state = tracker.animate(unit.getMetersPerSecond() * unit.hillPace() * t);
         return switch (state) {
             case OK -> {
                 blocked_time = 0;

@@ -1,5 +1,6 @@
 package com.oddlabs.tt.pathfinder;
 
+import com.oddlabs.tt.landscape.Hills;
 import com.oddlabs.tt.landscape.HeightMap;
 import com.oddlabs.tt.model.Unit;
 import com.oddlabs.tt.player.Player;
@@ -98,7 +99,7 @@ final class GridNode extends Node {
     private boolean addNeighbour(@NonNull PathFinderAlgorithm finder, @NonNull UnitGrid unit_grid, int x, int y,
             int cost) {
         GridNode node = getPathfinderNode(offset, x, y);
-        if (node == null || node.isVisited())
+        if (node == null || node.isVisited() && (!unit_grid.open_country || node.settled))
             return false;
         Occupant occupant = unit_grid.getOccupant(node.getGridX(), node.getGridY());
         if (occupant != null) {
@@ -113,6 +114,13 @@ final class GridNode extends Node {
                 penalty = Occupant.STATIC;
             }
             cost += penalty;
+        }
+        if (unit_grid.open_country) {
+            HeightMap map = unit_grid.getHeightMap();
+            cost += Hills.climb(map.getHeight(node.getGridX(), node.getGridY()) - map.getHeight(getGridX(), getGridY()),
+                    node.getGridX() != getGridX() && node.getGridY() != getGridY());
+            if (node.isVisited() && !node.isBetterFrom(this, cost))
+                return false;
         }
         PathFinder.addToOpenList(finder, node, this, cost);
         return false;

@@ -4,6 +4,8 @@ import com.oddlabs.tt.util.Target;
 import org.jspecify.annotations.NonNull;
 
 final class TargetGridPathFinder extends GridPathFinder {
+    /** New Tides: the search looks further in the hills. */
+    private static final int HILL_NODES = 1600;
     private final float max_dist_squared;
     private final Target target;
 
@@ -12,6 +14,8 @@ final class TargetGridPathFinder extends GridPathFinder {
         super(unit_grid, dst_region, dst_region2, dst_x, dst_y, allow_second_best);
         this.max_dist_squared = max_dist * max_dist;
         this.target = t;
+        if (unit_grid.open_country) // the good way is not the straight one
+            most_nodes = HILL_NODES;
     }
 
     @Override

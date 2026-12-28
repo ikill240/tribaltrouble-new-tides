@@ -10,6 +10,8 @@ abstract class Node {
     private int total_cost;
     private @Nullable Node parent;
     private boolean visited;
+    /** New Tides: the search has taken it off its list; its cost is final. */
+    boolean settled;
 
     protected Node() {
         reset();
@@ -43,6 +45,7 @@ abstract class Node {
 
     public final void reset() {
         visited = false;
+        settled = false;
     }
 
     public final void setPathInitial(int initial_cost) {
@@ -55,6 +58,11 @@ abstract class Node {
         this.cost = parent.cost + cost;
         this.parent = parent;
         setTotalCost(this.cost + estimated_cost);
+    }
+
+    /** New Tides: a better way to a node that is still on the list. */
+    final boolean isBetterFrom(@NonNull Node parent, int cost) {
+        return !settled && parent.cost + cost < this.cost;
     }
 
     protected final void setVisited(boolean visited) {

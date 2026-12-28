@@ -11,6 +11,10 @@ abstract class AStarAlgorithm implements PathFinderAlgorithm {
     private final @NonNull UnitGrid unit_grid;
 
     private int nodes_visited;
+    /** The search gives up after so many nodes. */
+    protected int most_nodes = RegionBuilder.MAX_EXAMINED_NODES_PER_PATH;
+    private @Nullable Node nearest;
+    private int nearest_dist = Integer.MAX_VALUE;
     private int best_dist_squared = Integer.MAX_VALUE;
     private @Nullable Node second_best_node;
 
@@ -35,9 +39,10 @@ abstract class AStarAlgorithm implements PathFinderAlgorithm {
 
     private @Nullable NodeResult defaultTouchNode() {
         nodes_visited++;
-        if (nodes_visited == RegionBuilder.MAX_EXAMINED_NODES_PER_PATH) {
+        if (nodes_visited == most_nodes) {
             if (allow_second_best) {
-                Node result = second_best_node;
+                // (in the hills: as near as it got rather than nowhere)
+                Node result = second_best_node != null || !unit_grid.open_country ? second_best_node : nearest;
                 second_best_node = null;
                 return new NodeResult(result);
             } else
@@ -59,6 +64,10 @@ abstract class AStarAlgorithm implements PathFinderAlgorithm {
         if (isPathComplete(dist_squared, node)) {
             assert node != null : this + " " + dist_squared + " " + dx + " " + dy;
             return new NodeResult(node);
+        }
+        if (unit_grid.open_country && dist_squared < nearest_dist) {
+            nearest = node;
+            nearest_dist = dist_squared;
         }
         return defaultTouchNode();
     }

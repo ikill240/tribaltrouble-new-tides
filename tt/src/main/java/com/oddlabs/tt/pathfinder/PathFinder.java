@@ -67,6 +67,11 @@ public final class PathFinder {
         addToLists(current_node);
         while (!open_list.isEmpty()) {
             current_node = open_list.removeBest();
+            if (unit_grid.open_country) {
+                if (current_node.settled) // (a dearer way to a node that is settled already)
+                    continue;
+                current_node.settled = true;
+            }
             NodeResult result = finder.touchNode(current_node);
             if (result != null)
                 return result.get();
@@ -80,6 +85,7 @@ public final class PathFinder {
 
     public static void addToOpenList(@NonNull PathFinderAlgorithm finder, @NonNull Node current_node,
             @NonNull Node parent, int cost) {
+        current_node.setVisited(false);
         current_node.setPath(parent, cost, finder.computeEstimatedCost(current_node));
         addToLists(current_node);
     }

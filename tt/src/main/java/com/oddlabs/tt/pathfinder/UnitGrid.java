@@ -12,6 +12,8 @@ import java.util.List;
 
 public final class UnitGrid {
     private final @NonNull HeightMap heightmap;
+    /** New Tides: the way finders count the climb, look as far as the map goes and take the better of two ways. */
+    public final boolean open_country;
 
     public static final int LAND = 0;
     public static final int SEA = 1;
@@ -31,6 +33,7 @@ public final class UnitGrid {
 
     public UnitGrid(@NonNull HeightMap heightmap) {
         this.heightmap = heightmap;
+        this.open_country = heightmap.getWorld() != null && heightmap.getWorld().isExtended();
         int unit_grid_size = heightmap.getAccessGrid().length;
         layers = new Layer[2];
         layers[LAND] = new Layer(unit_grid_size);

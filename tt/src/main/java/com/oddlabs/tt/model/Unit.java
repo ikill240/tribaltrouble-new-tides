@@ -1,5 +1,6 @@
 package com.oddlabs.tt.model;
 
+import com.oddlabs.tt.landscape.Hills;
 import com.oddlabs.geometry.AnimationInfo;
 import com.oddlabs.tt.audio.AudioParameters;
 import com.oddlabs.tt.audio.AudioPlayer;
@@ -1101,6 +1102,17 @@ public class Unit extends Selectable<UnitTemplate> implements Occupant, Movable 
     @Override
     public final boolean isEnabled() {
         return !isDead() && !mounted;
+    }
+
+    /**
+     * New Tides: what a climb leaves of his speed, the way he faces (1 on the flat and downhill, 0.3 up the steepest
+     * slope).
+     */
+    public final float hillPace() {
+        if (mounted || !getOwner().getWorld().isExtended())
+            return 1f;
+        return Hills.pace(getOwner().getWorld().getHeightMap(), getPositionX(), getPositionY(), getDirectionX(),
+                getDirectionY());
     }
 
     public final float getMetersPerSecond() {

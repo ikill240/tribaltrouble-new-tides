@@ -28,6 +28,8 @@ public final class Region extends Node {
 
     private int center_x;
     private int center_y;
+    /** New Tides: what the hills in this region add to a way through it, in percent of its length. */
+    int climb;
 
     @Override
     public int getGridX() {
@@ -156,7 +158,12 @@ public final class Region extends Node {
     public boolean addNeighbours(@NonNull PathFinderAlgorithm finder, UnitGrid unit_grid) {
         for (int i = 0, n = neighbour_list.size(); i < n; i++) {
             Region neighbour = neighbour_list.get(i);
-            if (!neighbour.isVisited())
+            if (unit_grid.open_country) {
+                int way = estimateCost(neighbour.getGridX(), neighbour.getGridY());
+                way += way * (climb + neighbour.climb) / 200;
+                if (!neighbour.isVisited() || neighbour.isBetterFrom(this, way))
+                    PathFinder.addToOpenList(finder, neighbour, this, way);
+            } else if (!neighbour.isVisited())
                 PathFinder.addToOpenList(finder, neighbour, this, estimateCost(neighbour.getGridX(),
                         neighbour.getGridY()));
         }

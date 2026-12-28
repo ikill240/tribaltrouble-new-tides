@@ -369,7 +369,7 @@ public final class World {
                 "****************** Finished landscape in " + ((time_stop - time_start) / 1000f) + " sec ********************");
         this.supply_managers = new SupplyManagers(this);
         this.unit_grid = new UnitGrid(world);
-        boolean archipelago = world_info.island_infos().size() > 1;
+        boolean archipelago = world.getIslandInfos().size() > 1;
         this.many_islands = archipelago;
         if (archipelago) {
             RegionBuilder.buildRegions(unit_grid);

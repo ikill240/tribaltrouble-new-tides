@@ -35,6 +35,20 @@ public class IslandInfo {
         generateContourPoints(edge_grid, island_ids);
     }
 
+    /** An island that the opened hills have made of several (Hills); its shore is theirs. */
+    public IslandInfo(int id, int area, int min_x, int min_y, int max_x, int max_y, int start_x, int start_y,
+            List<int[]> contour) {
+        this.id = id;
+        this.area = area;
+        this.min_x = min_x;
+        this.min_y = min_y;
+        this.max_x = max_x;
+        this.max_y = max_y;
+        this.start_x = start_x;
+        this.start_y = start_y;
+        contour_points.addAll(contour);
+    }
+
     private void generateContourPoints(boolean[][] edge_grid, Channel island_ids) {
         for (int y = min_y; y <= max_y; y++) {
             for (int x = min_x; x <= max_x; x++) {

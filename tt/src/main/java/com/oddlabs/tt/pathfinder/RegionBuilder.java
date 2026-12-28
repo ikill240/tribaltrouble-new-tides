@@ -1,5 +1,7 @@
 package com.oddlabs.tt.pathfinder;
 
+import com.oddlabs.tt.landscape.Hills;
+import com.oddlabs.tt.landscape.HeightMap;
 import com.oddlabs.tt.form.ProgressForm;
 import com.oddlabs.tt.landscape.IslandInfo;
 import com.oddlabs.tt.util.PocketList;
@@ -63,6 +65,7 @@ public final class RegionBuilder {
                     updateRegionNeighbours(unit_grid, x, y, region);
             }
         }
+        measureClimbs(unit_grid);
         buildWaterRegions(unit_grid);
         ProgressForm.progress(1f);
         IO.println("actual_num_regions = " + actual_num_regions);
@@ -119,9 +122,43 @@ public final class RegionBuilder {
                     updateRegionNeighbours(unit_grid, x, y, region);
             }
         }
+        measureClimbs(unit_grid);
         buildWaterRegions(unit_grid);
         ProgressForm.progress(.5f);
         IO.println("actual_num_regions = " + actual_num_regions);
+    }
+
+    /** New Tides: what the hills add to a way through each region, all directions taken together. */
+    private static void measureClimbs(UnitGrid unit_grid) {
+        if (!unit_grid.open_country) {
+            return;
+        }
+        HeightMap map = unit_grid.getHeightMap();
+        int n = unit_grid.getGridSize();
+        LinkedHashMap<Region, int[]> sums = new LinkedHashMap<>();     // region -> { climbs, steps }
+        for (int y = 1; y < n - 1; y++) {
+            for (int x = 1; x < n - 1; x++) {
+                Region region = unit_grid.getRegion(x, y);
+                if (region == null) {
+                    continue;
+                }
+                int[] sum = sums.get(region);
+                if (sum == null) {
+                    sum = new int[2];
+                    sums.put(region, sum);
+                }
+                float h = map.getHeight(x, y);
+                sum[0] += Hills.climb((map.getHeight(x + 1, y) - h), false);
+                sum[0] += Hills.climb((map.getHeight(x - 1, y) - h), false);
+                sum[0] += Hills.climb((map.getHeight(x, y + 1) - h), false);
+                sum[0] += Hills.climb((map.getHeight(x, y - 1) - h), false);
+                sum[1] += 4 * STRAIGHT;
+            }
+        }
+        for (Region region : sums.keySet()) {
+            int[] sum = sums.get(region);
+            region.climb = 100 * sum[0] / sum[1];
+        }
     }
 
     public static void buildWaterRegions(@NonNull UnitGrid unit_grid) {

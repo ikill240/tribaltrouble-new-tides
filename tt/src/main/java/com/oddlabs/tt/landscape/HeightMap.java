@@ -27,6 +27,8 @@ public final class HeightMap {
     private final int[][] island_ids;
     private final Map<Integer, IslandInfo> island_info;
     private final byte[][] build_grid;
+    /** As build_grid with the slopes counted in, for what can cut its place into a hill. */
+    private final byte[][] slope_grid;
     private final int meters_per_world;
     private final int patches_per_world;
     private final int meters_per_patch;
@@ -59,10 +61,19 @@ public final class HeightMap {
         this.world = world;
         this.world_instance = world_instance;
         this.trees = trees;
+        byte[][] slope_grid = build_grid;
+        if (world_instance != null && world_instance.isExtended()) {
+            access_grid = copyOf(access_grid);
+            slope_grid = copyOf(build_grid);
+            island_ids = copyOf(island_ids);
+            island_infos = Hills.open(world, sea_level_meters, access_grid, slope_grid, water_grid, island_ids,
+                    island_infos);
+        }
         this.access_grid = access_grid;
         this.dock_grid = dock_grid;
         this.water_grid = water_grid;
         this.build_grid = build_grid;
+        this.slope_grid = slope_grid;
         this.island_ids = island_ids;
         Map<Integer, IslandInfo> island_info_map = new LinkedHashMap<>();
         for (IslandInfo info : island_infos)
@@ -375,6 +386,32 @@ public final class HeightMap {
 
     private int wrapGridCoord(int coord) {
         return (coord + getGridUnitsPerWorld()) & (getGridUnitsPerWorld() - 1);
+    }
+
+    private static boolean[][] copyOf(boolean[][] grid) {
+        boolean[][] copy = new boolean[grid.length][];
+        for (int y = 0; y < grid.length; y++)
+            copy[y] = grid[y].clone();
+        return copy;
+    }
+
+    private static byte[][] copyOf(byte[][] grid) {
+        byte[][] copy = new byte[grid.length][];
+        for (int y = 0; y < grid.length; y++)
+            copy[y] = grid[y].clone();
+        return copy;
+    }
+
+    private static int[][] copyOf(int[][] grid) {
+        int[][] copy = new int[grid.length][];
+        for (int y = 0; y < grid.length; y++)
+            copy[y] = grid[y].clone();
+        return copy;
+    }
+
+    /** {@return whether something may stand here that needs no level ground, unlike what {@link #canBuild} is for} */
+    public boolean canBuildOnSlope(int grid_x, int grid_y) {
+        return slope_grid[wrapGridCoord(grid_y)][wrapGridCoord(grid_x)] >= 1;
     }
 
     public float getHeight(int grid_x, int grid_y) {
