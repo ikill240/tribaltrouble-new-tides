@@ -1,12 +1,21 @@
 package com.oddlabs.tt.gui;
 
+import com.oddlabs.tt.input.GameAction;
 import com.oddlabs.tt.model.Building;
 import com.oddlabs.tt.model.DeployContainer;
 import com.oddlabs.tt.model.DeployType;
-import com.oddlabs.tt.input.GameAction;
-import com.oddlabs.tt.model.Supply;
+import com.oddlabs.tt.model.ExtendedCombat;
+import com.oddlabs.tt.model.MultiWeaponDeployContainer;
+import com.oddlabs.tt.model.RareDeployContainer;
 import com.oddlabs.tt.model.Ship;
+import com.oddlabs.tt.model.Supply;
 import com.oddlabs.tt.model.SupplyContainer;
+import com.oddlabs.tt.model.weapon.CrystalWeapon;
+import com.oddlabs.tt.model.weapon.DartWeapon;
+import com.oddlabs.tt.model.weapon.DiamondWeapon;
+import com.oddlabs.tt.model.weapon.IronAxeWeapon;
+import com.oddlabs.tt.model.weapon.RockAxeWeapon;
+import com.oddlabs.tt.model.weapon.RubberAxeWeapon;
 import com.oddlabs.tt.player.Player;
 import com.oddlabs.tt.player.PlayerInterface;
 import com.oddlabs.tt.viewer.WorldViewer;
@@ -200,7 +209,48 @@ public final class DeploySpinner extends IconSpinner {
         if (isLocked())
             tool_tip_box.append(" - " + UnitInfoText.locked());
         int unit = UnitInfoText.unitFor(deploy_type);
-        if (unit >= 0 && viewer.getWorld().isExtended())
+        if (unit >= 0 && viewer.getWorld().isExtended()) {
+            String uses = usesLine();
+            if (uses != null)
+                tool_tip_box.append("\n" + uses);
             tool_tip_box.append("\n" + UnitInfoText.forTraining(viewer.getLocalPlayer(), unit));
+        }
+    }
+
+    /** What one of them takes, and for how long. */
+    private @Nullable String usesLine() {
+        if (current_building == null || current_building.isDead())
+            return null;
+        DeployContainer c = current_building.getDeployContainer(deploy_type);
+        String key = c == null ? null : weaponKey(c.getDeploySupplyType(), ExtendedCombat.isVikings(
+                current_building.getOwner()));
+        if (key == null)
+            return null;
+        int per = c instanceof MultiWeaponDeployContainer m ? m.getWeaponsPerUnit() : c instanceof RareDeployContainer r ? r.getWeaponsPerUnit() : 1;
+        String what = ActionButtonPanel.i18n(key, per);
+        if (c instanceof RareDeployContainer rare) {
+            String extra = TierButton.costText(rare.getCost());
+            if (!extra.isEmpty())
+                what += ", " + extra;
+        }
+        int tenths = Math.round(c.getSecondsPerDeploy() * 10);
+        String time = tenths % 10 == 0 ? "" + tenths / 10 : tenths / 10 + "." + tenths % 10;
+        return ActionButtonPanel.i18n("train_uses", what, time);
+    }
+
+    private static @Nullable String weaponKey(@Nullable Class<?> weapon, boolean vikings) {
+        if (weapon == RockAxeWeapon.class)
+            return "uses_rock";
+        if (weapon == IronAxeWeapon.class)
+            return "uses_iron";
+        if (weapon == RubberAxeWeapon.class)
+            return "uses_chicken";
+        if (weapon == CrystalWeapon.class)
+            return "uses_crystal";
+        if (weapon == DiamondWeapon.class)
+            return "uses_diamond";
+        if (weapon == DartWeapon.class)
+            return vikings ? "uses_firepots" : "uses_darts";
+        return null;
     }
 }

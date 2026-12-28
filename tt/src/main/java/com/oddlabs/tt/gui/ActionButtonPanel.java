@@ -19,6 +19,7 @@ import com.oddlabs.tt.model.IronSupply;
 import com.oddlabs.tt.model.LandBuilding;
 import com.oddlabs.tt.model.Race;
 import com.oddlabs.tt.model.RacesResources;
+import com.oddlabs.tt.model.RareDeployContainer;
 import com.oddlabs.tt.model.ResearchContainer;
 import com.oddlabs.tt.model.RockSupply;
 import com.oddlabs.tt.model.RubberSupply;
@@ -186,7 +187,6 @@ public final class ActionButtonPanel extends GUIObject implements Animated {
     private final @NonNull NonFocusIconButton ship_rally_point_button;
     private final @NonNull NonFocusIconButton ship_transport_button;
     private final @NonNull NonFocusIconButton ship_sail_button;
-
 
     private final @NonNull StatusIcon unit_status;
     private final @NonNull StatusIcon weapon_rock_status;
@@ -507,7 +507,7 @@ public final class ActionButtonPanel extends GUIObject implements Animated {
         tower_exit_button.place(tower_attack_button, Placement.BOTTOM_MID);
         // Extended rules: every building researches its own upgrades
         DeployType[] research_types = {DeployType.RESEARCH_ARMOR, DeployType.RESEARCH_SPEED, DeployType.RESEARCH_TOOLS, DeployType.RESEARCH_RANGE, DeployType.RESEARCH_GROWTH, DeployType.RESEARCH_TOWER_RANGE, DeployType.RESEARCH_TOWER_ARMOR, DeployType.RESEARCH_BLESSING, DeployType.RESEARCH_LORE, DeployType.RESEARCH_WALLS, DeployType.RESEARCH_RACE_1, DeployType.RESEARCH_RACE_2, DeployType.RESEARCH_SMITHING, DeployType.RESEARCH_DRILL, DeployType.RESEARCH_STURDY, DeployType.RESEARCH_BASKETS, DeployType.RESEARCH_VOLLEY, DeployType.RESEARCH_STAKES, DeployType.RESEARCH_FOCUS, DeployType.RESEARCH_PROSPECTING, DeployType.RESEARCH_VIGOR, DeployType.RESEARCH_CRYSTAL_CRAFT, DeployType.RESEARCH_DIAMOND_CRAFT, DeployType.RESEARCH_ROCK_EDGE, DeployType.RESEARCH_IRON_TEMPER, DeployType.RESEARCH_CHICKEN_BOUNCE, DeployType.RESEARCH_CRYSTAL_FACET, DeployType.RESEARCH_DIAMOND_EDGE, DeployType.RESEARCH_SHIP_OARS, DeployType.RESEARCH_SHIP_HULL, DeployType.RESEARCH_ARCANE_POWER, DeployType.RESEARCH_COURAGE_MASTERY, DeployType.RESEARCH_FLEET, DeployType.RESEARCH_CARGO, DeployType.RESEARCH_BUILDINGS, DeployType.RESEARCH_ELITE_RANKS, DeployType.RESEARCH_ELITE_TRAINING, DeployType.RESEARCH_GREAT_TRIBE, DeployType.RESEARCH_BRIDGES, DeployType.RESEARCH_RUNE_REACH, DeployType.RESEARCH_RUNE_MIGHT, DeployType.RESEARCH_RUNE_WARD, DeployType.RESEARCH_WALL_LIMIT, DeployType.RESEARCH_FAR_SIGHT};
-        String[] research_icons = {"research_armor_icon", "research_speed_icon", "research_tools_icon", "research_range_icon", "research_growth_icon", "research_tower_range_icon", "research_tower_armor_icon", "research_blessing_icon", "research_lore_icon", "research_walls_icon", "research_race1_icon", "research_race2_icon", "research_smithing_icon", "research_drill_icon", "research_sturdy_icon", "research_baskets_icon", "research_volley_icon", "research_stakes_icon", "research_focus_icon", "research_prospecting_icon", "research_vigor_icon", "research_crystal_craft_icon", "research_diamond_craft_icon", "research_rock_edge_icon", "research_iron_temper_icon", "research_chicken_bounce_icon", "research_crystal_facet_icon", "research_diamond_edge_icon", "research_ship_oars_icon", "research_ship_hull_icon", "research_arcane_icon", "research_courage_icon", "research_fleet_icon", "research_cargo_icon", "research_buildings_icon", "research_elite_ranks_icon", "research_elite_training_icon", "research_great_tribe_icon", "research_bridges_icon", "research_rune_reach_icon", "research_rune_might_icon", "research_rune_ward_icon"};
+        String[] research_icons = {"research_armor_icon", "research_speed_icon", "research_tools_icon", "research_range_icon", "research_growth_icon", "research_tower_range_icon", "research_tower_armor_icon", "research_blessing_icon", "research_lore_icon", "research_walls_icon", "research_race1_icon", "research_race2_icon", "research_smithing_icon", "research_drill_icon", "research_sturdy_icon", "research_baskets_icon", "research_volley_icon", "research_stakes_icon", "research_focus_icon", "research_prospecting_icon", "research_vigor_icon", "research_crystal_craft_icon", "research_diamond_craft_icon", "research_rock_edge_icon", "research_iron_temper_icon", "research_chicken_bounce_icon", "research_crystal_facet_icon", "research_diamond_edge_icon", "research_ship_oars_icon", "research_ship_hull_icon", "research_arcane_icon", "research_courage_icon", "research_fleet_icon", "research_cargo_icon", "research_buildings_icon", "research_elite_ranks_icon", "research_elite_training_icon", "research_great_tribe_icon", "research_bridges_icon", "research_rune_reach_icon", "research_rune_might_icon", "research_rune_ward_icon", "research_walls_icon", "research_prospecting_icon"};
         for (int u = 0; u < ResearchContainer.NUM_UPGRADES; u++)
             research_buttons[u] = new ResearchButton(player_interface, viewer.getLocalPlayer(),
                     extended_icons.get(race, research_icons[u]), research_types[u], u);
@@ -1544,6 +1544,19 @@ public final class ActionButtonPanel extends GUIObject implements Animated {
                 magic6_button.doUpdate();
             }
         }
+        refreshShown(this); // whatever else is shown: the armory's tiers, the hall's gods, later upgrades ...
+    }
+
+    private static void refreshShown(@NonNull Renderable of) {
+        for (Renderable c = of.getFirstChild(); c != null; c = (Renderable) c.getNext()) {
+            switch (c) {
+                case IconSpinner spinner -> spinner.doUpdate();
+                case NonFocusIconButton button -> button.doUpdate();
+                case Group group -> refreshShown(group);
+                default -> {
+                }
+            }
+        }
     }
 
     private void removeGroups() {
@@ -1659,20 +1672,15 @@ public final class ActionButtonPanel extends GUIObject implements Animated {
             army_shaman_button.setIconDisabler(() -> suppliesEmpty(unit_counter, weapon_rock_counter));
             army_slinger_button.setContainers(current_building, DeployType.SLINGER, RockAxeWeapon.class);
             army_slinger_button.setIconDisabler(() -> suppliesEmpty(unit_counter, weapon_rock_counter));
-            if (current_building.getDeployContainer(
-                    DeployType.UNIQUE_1) instanceof com.oddlabs.tt.model.RareDeployContainer u1
-                    && current_building.getDeployContainer(
-                            DeployType.UNIQUE_2) instanceof com.oddlabs.tt.model.RareDeployContainer u2) {
+            if (current_building.getDeployContainer(DeployType.UNIQUE_1) instanceof RareDeployContainer u1
+                    && current_building.getDeployContainer(DeployType.UNIQUE_2) instanceof RareDeployContainer u2) {
                 SupplyCounter darts_counter = new SupplyCounter(current_building,
                         com.oddlabs.tt.model.weapon.DartWeapon.class);
                 army_unique1_button.setContainers(current_building, DeployType.UNIQUE_1,
                         com.oddlabs.tt.model.weapon.DartWeapon.class);
-                army_unique1_button.setIconDisabler(() -> suppliesEmpty(unit_counter, darts_counter) || !u1.hallReady()
-                        || u1.affordable() == 0);
+                army_unique1_button.setIconDisabler(() -> lacking(u1, unit_counter, darts_counter));
                 army_unique2_button.setContainers(current_building, DeployType.UNIQUE_2, IronAxeWeapon.class);
-                army_unique2_button.setIconDisabler(() -> suppliesEmpty(unit_counter, weapon_iron_counter)
-                        || !u2.hallReady()
-                        || u2.affordable() == 0);
+                army_unique2_button.setIconDisabler(() -> lacking(u2, unit_counter, weapon_iron_counter));
             }
             if (current_building.getDeployContainer(DeployType.CRYSTAL_WARRIOR) != null) {
                 SupplyCounter[] arsenal = new SupplyCounter[ARSENAL.length];
@@ -1684,24 +1692,19 @@ public final class ActionButtonPanel extends GUIObject implements Animated {
                     c.setBuilding(current_building);
                 army_crystal_button.setContainers(current_building, DeployType.CRYSTAL_WARRIOR, ARSENAL[0]);
                 army_crystal_button.setIconDisabler(() -> suppliesEmpty(unit_counter, arsenal[0]));
-                if (current_building.getDeployContainer(
-                        DeployType.DIAMOND_GUARD) instanceof com.oddlabs.tt.model.RareDeployContainer d
-                        && current_building.getDeployContainer(
-                                DeployType.UNIQUE_3) instanceof com.oddlabs.tt.model.RareDeployContainer u3) {
+                if (current_building.getDeployContainer(DeployType.DIAMOND_GUARD) instanceof RareDeployContainer d
+                        && current_building.getDeployContainer(DeployType.UNIQUE_3) instanceof RareDeployContainer u3) {
                     army_diamond_button.setContainers(current_building, DeployType.DIAMOND_GUARD, ARSENAL[1]);
-                    army_diamond_button.setIconDisabler(() -> suppliesEmpty(unit_counter, arsenal[1])
-                            || !d.hallReady());
+                    army_diamond_button.setIconDisabler(() -> lacking(d, unit_counter, arsenal[1]));
                     boolean vik = com.oddlabs.tt.model.ExtendedCombat.isVikings(current_building.getOwner());
                     Class<?> u3_weapon = vik ? IronAxeWeapon.class : ARSENAL[2];
                     SupplyCounter u3_counter = vik ? weapon_iron_counter : arsenal[2];
                     army_unique3_button.setContainers(current_building, DeployType.UNIQUE_3, u3_weapon);
-                    army_unique3_button.setIconDisabler(() -> suppliesEmpty(unit_counter, u3_counter) || !u3.hallReady()
-                            || u3.affordable() == 0);
+                    army_unique3_button.setIconDisabler(() -> lacking(u3, unit_counter, u3_counter));
                     { // the gods went to the race hall; the elites stay
                         DeployType[] elite_types = {DeployType.ELITE_1, DeployType.ELITE_2, DeployType.ELITE_3};
                         for (int k = 0; k < elite_types.length; k++) {
-                            if (!(current_building.getDeployContainer(
-                                    elite_types[k]) instanceof com.oddlabs.tt.model.RareDeployContainer e))
+                            if (!(current_building.getDeployContainer(elite_types[k]) instanceof RareDeployContainer e))
                                 continue;
                             Class<?> w = k == 2 ? RockAxeWeapon.class : IronAxeWeapon.class;
                             SupplyCounter wc = k == 2 ? weapon_rock_counter : weapon_iron_counter;
@@ -1754,6 +1757,13 @@ public final class ActionButtonPanel extends GUIObject implements Animated {
         updateGroups();
     }
 
+    /** Whether a unit can't be trained now: no peon, weapons, hall, resources or room for it. */
+    private static boolean lacking(@NonNull RareDeployContainer c, @NonNull SupplyCounter units,
+            @NonNull SupplyCounter weapons) {
+        return weapons.getNumSupplies() < c.getWeaponsPerUnit() || units.getNumSupplies() == 0 || !c.hallReady()
+                || c.affordable() == 0 || c.room() == 0;
+    }
+
     private void updateGroups() {
         int width = getWidth();
         int height = getHeight();
@@ -1763,6 +1773,18 @@ public final class ActionButtonPanel extends GUIObject implements Animated {
             chieftain_group.setPos(width - chieftain_group.getWidth(), peon_group.getY() - chieftain_group.getHeight());
         else
             chieftain_group.setPos(width - chieftain_group.getWidth(), unit_group.getY() - chieftain_group.getHeight());
+        // workers, warriors and the chief selected together: what doesn't fit under the top of the window starts a new
+        // column beside it
+        int column = Math.max(unit_group.getWidth(), current_peon ? peon_group.getWidth() : 0);
+        if (current_peon && peon_group.getY() < 0) {
+            peon_group.setPos(width - unit_group.getWidth() - peon_group.getWidth(), height - peon_group.getHeight());
+            column = unit_group.getWidth() + peon_group.getWidth();
+            if (unit_group.getY() >= chieftain_group.getHeight())
+                chieftain_group.setPos(width - chieftain_group.getWidth(),
+                        unit_group.getY() - chieftain_group.getHeight());
+        }
+        if (chieftain_group.getY() < 0)
+            chieftain_group.setPos(width - column - chieftain_group.getWidth(), height - chieftain_group.getHeight());
         tower_group.setPos(width - tower_group.getWidth(), height - tower_group.getHeight());
         quarters_status_group.setPos(width - quarters_status_group.getWidth(),
                 height - quarters_status_group.getHeight());
@@ -1910,188 +1932,199 @@ public final class ActionButtonPanel extends GUIObject implements Animated {
                                                                                                                                                 event,
                                                                                                                                                 quarters_button);
                                                                                                                                     } else
-                                                                                                                        if (current_unit
-                                                                                                                                && current_peon
+                                                                                                                        if (current_chieftain != null
+                                                                                                                                && extended
+                                                                                                                                && viewer.getLocalPlayer().canDoMagic(
+                                                                                                                                        0)
                                                                                                                                 && event.consumeAction(
-                                                                                                                                        GameAction.UNIT_BUILD_SHIP)) {
-                                                                                                                                            if (viewer.getWorld().isShipsEnabled()) {
-                                                                                                                                                activate(
-                                                                                                                                                        event,
-                                                                                                                                                        ship_button);
-                                                                                                                                            }
+                                                                                                                                        GameAction.MAGIC_1)) {
+                                                                                                                                            // (the first spell and "build a ship" share a key: with the chief in the selection it casts)
+                                                                                                                                            activate(
+                                                                                                                                                    event,
+                                                                                                                                                    magic1_button);
                                                                                                                                         } else
-                                                                                                                            if ((current_unit
-                                                                                                                                    || current_tower)
+                                                                                                                            if (current_unit
+                                                                                                                                    && current_peon
                                                                                                                                     && event.consumeAction(
-                                                                                                                                            GameAction.UNIT_ATTACK)) {
-                                                                                                                                                if (current_unit) {
+                                                                                                                                            GameAction.UNIT_BUILD_SHIP)) {
+                                                                                                                                                if (viewer.getWorld().isShipsEnabled()) {
                                                                                                                                                     activate(
                                                                                                                                                             event,
-                                                                                                                                                            attack_button);
-                                                                                                                                                } else
-                                                                                                                                                    if (current_tower) {
+                                                                                                                                                            ship_button);
+                                                                                                                                                }
+                                                                                                                                            } else
+                                                                                                                                if ((current_unit
+                                                                                                                                        || current_tower)
+                                                                                                                                        && event.consumeAction(
+                                                                                                                                                GameAction.UNIT_ATTACK)) {
+                                                                                                                                                    if (current_unit) {
                                                                                                                                                         activate(
                                                                                                                                                                 event,
-                                                                                                                                                                tower_attack_button);
-                                                                                                                                                    }
-                                                                                                                                            } else
-                                                                                                                                if (current_unit
-                                                                                                                                        && event.consumeAction(
-                                                                                                                                                GameAction.UNIT_GUARD)) {
-                                                                                                                                                    // A real Guard button now exists (reusing the attack icon - see its own
-                                                                                                                                                    // construction comment) - activate() routes through it the same way UNIT_ATTACK
-                                                                                                                                                    // routes through attack_button above, so the keyboard shortcut respects the
-                                                                                                                                                    // button's own disabled state (!canAttack()) instead of bypassing it via a
-                                                                                                                                                    // direct pushDelegate() call.
-                                                                                                                                                    activate(
-                                                                                                                                                            event,
-                                                                                                                                                            guard_button);
+                                                                                                                                                                attack_button);
+                                                                                                                                                    } else
+                                                                                                                                                        if (current_tower) {
+                                                                                                                                                            activate(
+                                                                                                                                                                    event,
+                                                                                                                                                                    tower_attack_button);
+                                                                                                                                                        }
                                                                                                                                                 } else
                                                                                                                                     if (current_unit
                                                                                                                                             && event.consumeAction(
-                                                                                                                                                    GameAction.UNIT_PATROL)) {
+                                                                                                                                                    GameAction.UNIT_GUARD)) {
+                                                                                                                                                        // A real Guard button now exists (reusing the attack icon - see its own
+                                                                                                                                                        // construction comment) - activate() routes through it the same way UNIT_ATTACK
+                                                                                                                                                        // routes through attack_button above, so the keyboard shortcut respects the
+                                                                                                                                                        // button's own disabled state (!canAttack()) instead of bypassing it via a
+                                                                                                                                                        // direct pushDelegate() call.
                                                                                                                                                         activate(
                                                                                                                                                                 event,
-                                                                                                                                                                patrol_button);
+                                                                                                                                                                guard_button);
                                                                                                                                                     } else
-                                                                                                                                        if ((current_unit
-                                                                                                                                                || current_armory
-                                                                                                                                                || current_ship)
-                                                                                                                                                && (event.consumeAction(
-                                                                                                                                                        GameAction.UNIT_GATHER)
-                                                                                                                                                        || event.consumeAction(
-                                                                                                                                                                GameAction.PROD_HARVEST))) {
-                                                                                                                                                                    // G - Gather or Harvest
-                                                                                                                                                                    if (current_unit) {
-                                                                                                                                                                        activate(
-                                                                                                                                                                                event,
-                                                                                                                                                                                gather_repair_button);
-                                                                                                                                                                    } else
-                                                                                                                                                                        if (current_armory
-                                                                                                                                                                                && current_submenu == null) {
-                                                                                                                                                                                    // Legacy gather alias only works from the top level; direct submenu
-                                                                                                                                                                                    // switching is reserved for the PROD_HARVEST binding handled above.
-                                                                                                                                                                                    activate(
-                                                                                                                                                                                            event,
-                                                                                                                                                                                            harvest_button);
-                                                                                                                                                                                } else
-                                                                                                                                                                            if (current_ship
-                                                                                                                                                                                    && current_submenu == null) {
-                                                                                                                                                                                        activate(
-                                                                                                                                                                                                event,
-                                                                                                                                                                                                ship_harvest_button);
-                                                                                                                                                                                    }
-                                                                                                                                                                } else
-                                                                                                                                            if ((current_peon
+                                                                                                                                        if (current_unit
+                                                                                                                                                && event.consumeAction(
+                                                                                                                                                        GameAction.UNIT_PATROL)) {
+                                                                                                                                                            activate(
+                                                                                                                                                                    event,
+                                                                                                                                                                    patrol_button);
+                                                                                                                                                        } else
+                                                                                                                                            if ((current_unit
                                                                                                                                                     || current_armory
                                                                                                                                                     || current_ship)
-                                                                                                                                                    && event.consumeAction(
-                                                                                                                                                            GameAction.UNIT_BUILD_TOWER)) {
-                                                                                                                                                                if (current_peon) {
-                                                                                                                                                                    activate(
-                                                                                                                                                                            event,
-                                                                                                                                                                            tower_button);
-                                                                                                                                                                }
-                                                                                                                                                            } else
-                                                                                                                                                if (current_quarters
-                                                                                                                                                        && event.consumeAction(
-                                                                                                                                                                GameAction.TRAIN_CHIEFTAIN)) {
-                                                                                                                                                                    activate(
-                                                                                                                                                                            event,
-                                                                                                                                                                            quarters_chieftain_button);
-                                                                                                                                                                } else
-                                                                                                                                                    if (current_chieftain != null
-                                                                                                                                                            && event.consumeAction(
-                                                                                                                                                                    GameAction.MAGIC_2)) {
-                                                                                                                                                                        if (viewer.getLocalPlayer().canDoMagic(
-                                                                                                                                                                                1)) {
+                                                                                                                                                    && (event.consumeAction(
+                                                                                                                                                            GameAction.UNIT_GATHER)
+                                                                                                                                                            || event.consumeAction(
+                                                                                                                                                                    GameAction.PROD_HARVEST))) {
+                                                                                                                                                                        // G - Gather or Harvest
+                                                                                                                                                                        if (current_unit) {
                                                                                                                                                                             activate(
                                                                                                                                                                                     event,
-                                                                                                                                                                                    magic2_button);
-                                                                                                                                                                        }
+                                                                                                                                                                                    gather_repair_button);
+                                                                                                                                                                        } else
+                                                                                                                                                                            if (current_armory
+                                                                                                                                                                                    && current_submenu == null) {
+                                                                                                                                                                                        // Legacy gather alias only works from the top level; direct submenu
+                                                                                                                                                                                        // switching is reserved for the PROD_HARVEST binding handled above.
+                                                                                                                                                                                        activate(
+                                                                                                                                                                                                event,
+                                                                                                                                                                                                harvest_button);
+                                                                                                                                                                                    } else
+                                                                                                                                                                                if (current_ship
+                                                                                                                                                                                        && current_submenu == null) {
+                                                                                                                                                                                            activate(
+                                                                                                                                                                                                    event,
+                                                                                                                                                                                                    ship_harvest_button);
+                                                                                                                                                                                        }
+                                                                                                                                                                    } else
+                                                                                                                                                if ((current_peon
+                                                                                                                                                        || current_armory
+                                                                                                                                                        || current_ship)
+                                                                                                                                                        && event.consumeAction(
+                                                                                                                                                                GameAction.UNIT_BUILD_TOWER)) {
+                                                                                                                                                                    if (current_peon) {
+                                                                                                                                                                        activate(
+                                                                                                                                                                                event,
+                                                                                                                                                                                tower_button);
+                                                                                                                                                                    }
+                                                                                                                                                                } else
+                                                                                                                                                    if (current_quarters
+                                                                                                                                                            && event.consumeAction(
+                                                                                                                                                                    GameAction.TRAIN_CHIEFTAIN)) {
+                                                                                                                                                                        activate(
+                                                                                                                                                                                event,
+                                                                                                                                                                                quarters_chieftain_button);
                                                                                                                                                                     } else
                                                                                                                                                         if (current_chieftain != null
                                                                                                                                                                 && event.consumeAction(
-                                                                                                                                                                        GameAction.MAGIC_3)) {
+                                                                                                                                                                        GameAction.MAGIC_2)) {
                                                                                                                                                                             if (viewer.getLocalPlayer().canDoMagic(
-                                                                                                                                                                                    2)) {
+                                                                                                                                                                                    1)) {
                                                                                                                                                                                 activate(
                                                                                                                                                                                         event,
-                                                                                                                                                                                        magic3_button);
+                                                                                                                                                                                        magic2_button);
                                                                                                                                                                             }
                                                                                                                                                                         } else
-                                                                                                                                                            if ((current_armory
-                                                                                                                                                                    || current_ship)
-                                                                                                                                                                    && current_submenu != null
+                                                                                                                                                            if (current_chieftain != null
                                                                                                                                                                     && event.consumeAction(
-                                                                                                                                                                            GameAction.GAMEPLAY_BACK)) {
-                                                                                                                                                                                if (current_submenu == harvest_group)
+                                                                                                                                                                            GameAction.MAGIC_3)) {
+                                                                                                                                                                                if (viewer.getLocalPlayer().canDoMagic(
+                                                                                                                                                                                        2)) {
                                                                                                                                                                                     activate(
                                                                                                                                                                                             event,
-                                                                                                                                                                                            harvest_back_button);
-                                                                                                                                                                                else if (current_submenu == build_group)
-                                                                                                                                                                                    activate(
-                                                                                                                                                                                            event,
-                                                                                                                                                                                            build_back_button);
-                                                                                                                                                                                else if (current_submenu == army_group)
-                                                                                                                                                                                    activate(
-                                                                                                                                                                                            event,
-                                                                                                                                                                                            army_back_button);
-                                                                                                                                                                                else if (current_submenu == transport_group)
-                                                                                                                                                                                    activate(
-                                                                                                                                                                                            event,
-                                                                                                                                                                                            transport_back_button);
-                                                                                                                                                                                else if (current_submenu == research_group)
-                                                                                                                                                                                    activate(
-                                                                                                                                                                                            event,
-                                                                                                                                                                                            research_back_button);
+                                                                                                                                                                                            magic3_button);
+                                                                                                                                                                                }
                                                                                                                                                                             } else
-                                                                                                                                                                if (current_building == null
-                                                                                                                                                                        && current_peon
+                                                                                                                                                                if ((current_armory
+                                                                                                                                                                        || current_ship)
+                                                                                                                                                                        && current_submenu != null
                                                                                                                                                                         && event.consumeAction(
-                                                                                                                                                                                GameAction.UNIT_BUILD_ARMORY)) {
-                                                                                                                                                                                    activate(
-                                                                                                                                                                                            event,
-                                                                                                                                                                                            armory_button);
+                                                                                                                                                                                GameAction.GAMEPLAY_BACK)) {
+                                                                                                                                                                                    if (current_submenu == harvest_group)
+                                                                                                                                                                                        activate(
+                                                                                                                                                                                                event,
+                                                                                                                                                                                                harvest_back_button);
+                                                                                                                                                                                    else if (current_submenu == build_group)
+                                                                                                                                                                                        activate(
+                                                                                                                                                                                                event,
+                                                                                                                                                                                                build_back_button);
+                                                                                                                                                                                    else if (current_submenu == army_group)
+                                                                                                                                                                                        activate(
+                                                                                                                                                                                                event,
+                                                                                                                                                                                                army_back_button);
+                                                                                                                                                                                    else if (current_submenu == transport_group)
+                                                                                                                                                                                        activate(
+                                                                                                                                                                                                event,
+                                                                                                                                                                                                transport_back_button);
+                                                                                                                                                                                    else if (current_submenu == research_group)
+                                                                                                                                                                                        activate(
+                                                                                                                                                                                                event,
+                                                                                                                                                                                                research_back_button);
                                                                                                                                                                                 } else
-                                                                                                                                                                    if (current_building != null
+                                                                                                                                                                    if (current_building == null
+                                                                                                                                                                            && current_peon
                                                                                                                                                                             && event.consumeAction(
-                                                                                                                                                                                    GameAction.UNIT_SET_RALLY)) {
-                                                                                                                                                                                        if (current_armory
-                                                                                                                                                                                                && current_submenu == null) {
-                                                                                                                                                                                            activate(
-                                                                                                                                                                                                    event,
-                                                                                                                                                                                                    rally_point_button);
-                                                                                                                                                                                        } else
-                                                                                                                                                                                            if (current_ship
+                                                                                                                                                                                    GameAction.UNIT_BUILD_ARMORY)) {
+                                                                                                                                                                                        activate(
+                                                                                                                                                                                                event,
+                                                                                                                                                                                                armory_button);
+                                                                                                                                                                                    } else
+                                                                                                                                                                        if (current_building != null
+                                                                                                                                                                                && event.consumeAction(
+                                                                                                                                                                                        GameAction.UNIT_SET_RALLY)) {
+                                                                                                                                                                                            if (current_armory
                                                                                                                                                                                                     && current_submenu == null) {
+                                                                                                                                                                                                activate(
+                                                                                                                                                                                                        event,
+                                                                                                                                                                                                        rally_point_button);
+                                                                                                                                                                                            } else
+                                                                                                                                                                                                if (current_ship
+                                                                                                                                                                                                        && current_submenu == null) {
+                                                                                                                                                                                                            activate(
+                                                                                                                                                                                                                    event,
+                                                                                                                                                                                                                    ship_rally_point_button);
+                                                                                                                                                                                                        } else
+                                                                                                                                                                                                    if (current_quarters) {
                                                                                                                                                                                                         activate(
                                                                                                                                                                                                                 event,
-                                                                                                                                                                                                                ship_rally_point_button);
-                                                                                                                                                                                                    } else
-                                                                                                                                                                                                if (current_quarters) {
-                                                                                                                                                                                                    activate(
-                                                                                                                                                                                                            event,
-                                                                                                                                                                                                            quarters_rally_point_button);
-                                                                                                                                                                                                }
-                                                                                                                                                                                    } else
-                                                                                                                                                                        if (current_tower
-                                                                                                                                                                                && event.consumeAction(
-                                                                                                                                                                                        GameAction.UNIT_EXIT_TOWER)) {
-                                                                                                                                                                                            activate(
-                                                                                                                                                                                                    event,
-                                                                                                                                                                                                    tower_exit_button);
+                                                                                                                                                                                                                quarters_rally_point_button);
+                                                                                                                                                                                                    }
                                                                                                                                                                                         } else
-                                                                                                                                                                            if (current_chieftain != null
+                                                                                                                                                                            if (current_tower
                                                                                                                                                                                     && event.consumeAction(
-                                                                                                                                                                                            GameAction.MAGIC_1)) {
-                                                                                                                                                                                                if (viewer.getLocalPlayer().canDoMagic(
-                                                                                                                                                                                                        0)) {
-                                                                                                                                                                                                    activate(
-                                                                                                                                                                                                            event,
-                                                                                                                                                                                                            magic1_button);
+                                                                                                                                                                                            GameAction.UNIT_EXIT_TOWER)) {
+                                                                                                                                                                                                activate(
+                                                                                                                                                                                                        event,
+                                                                                                                                                                                                        tower_exit_button);
+                                                                                                                                                                                            } else
+                                                                                                                                                                                if (current_chieftain != null
+                                                                                                                                                                                        && event.consumeAction(
+                                                                                                                                                                                                GameAction.MAGIC_1)) {
+                                                                                                                                                                                                    if (viewer.getLocalPlayer().canDoMagic(
+                                                                                                                                                                                                            0)) {
+                                                                                                                                                                                                        activate(
+                                                                                                                                                                                                                event,
+                                                                                                                                                                                                                magic1_button);
+                                                                                                                                                                                                    }
                                                                                                                                                                                                 }
-                                                                                                                                                                                            }
 
                 if (event.isConsumed()) return;
             }
@@ -2351,7 +2384,6 @@ public final class ActionButtonPanel extends GUIObject implements Animated {
     public boolean inTransportMenu() {
         return current_submenu == transport_group;
     }
-
 
     @Override
     public void mouseDragged(@NonNull MouseButton button, int x, int y, int relative_x, int relative_y, int absolute_x,
