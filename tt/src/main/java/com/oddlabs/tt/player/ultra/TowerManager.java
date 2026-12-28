@@ -105,9 +105,9 @@ final class TowerManager {
     }
 
     boolean slotAvailableForQuarters() {
-        int used = ctx.owner.getBuildingCountContainer().getNumSupplies() + ctx.build.pendingSlots();
+        int used = ctx.owner.buildingsUsed() + ctx.build.pendingSlots();
         int reserve = Math.max(0, Math.min(4, tower_max) - ctx.model.me.towers.size());
-        return used + 1 <= ctx.world.getMaxBuildingCount() - reserve;
+        return used + 1 <= ctx.owner.buildingLimit() - reserve;
     }
 
     private int desiredTowers() {
@@ -149,8 +149,8 @@ final class TowerManager {
         // free for a new armory or quarters) become towers, each one multiplying its garrison's worth.
         if (late_towers > 0 && ctx.now >= late_time && ctx.economy.phase() == EconomyManager.Phase.CAP
                 && ctx.owner.getUnitCountContainer().getNumSupplies() >= ctx.world.getMaxUnitCount() - 15) {
-            int used = ctx.owner.getBuildingCountContainer().getNumSupplies() + ctx.build.pendingSlots();
-            int spare = ctx.world.getMaxBuildingCount() - late_reserve - used;
+            int used = ctx.owner.buildingsUsed() + ctx.build.pendingSlots();
+            int spare = ctx.owner.buildingLimit() - late_reserve - used;
             int have = ctx.model.me.towers.size() + ctx.build.openCount(Race.BUILDING_TOWER);
             if (spare > 0)
                 n = Math.max(n, Math.min(slots.size(), Math.min(tower_max + late_towers, have + 1)));
@@ -173,10 +173,9 @@ final class TowerManager {
         Building a = ctx.economy.armory();
         if (a != null && !a.isDead() && enemyWarriorsNear(a, 45) >= 4)
             n++;
-        // Two building slots stay free for a new armory or quarters.
-        int others = ctx.owner.getBuildingCountContainer().getNumSupplies() + ctx.build.pendingSlots() - ctx.model.me.towers.size() - ctx.build.openCount(
+        int others = ctx.owner.buildingsUsed() + ctx.build.pendingSlots() - ctx.model.me.towers.size() - ctx.build.openCount(
                 Race.BUILDING_TOWER);
-        n = Math.min(n, Math.max(2, ctx.world.getMaxBuildingCount() - 2 - others));
+        n = Math.min(n, Math.max(2, ctx.owner.buildingLimit() - 2 - others));
         return Math.min(n, slots.size());
     }
 

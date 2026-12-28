@@ -72,7 +72,7 @@ final class ProxyManager {
         if (n < 8 || c == null || c.getNumSupplies() > 0)
             return;
         if (!ctx.owner.canBuild(Race.BUILDING_TOWER)
-                || ctx.owner.getBuildingCountContainer().getNumSupplies() + ctx.build.pendingSlots() >= ctx.world.getMaxBuildingCount() - 1)
+                || ctx.owner.buildingsUsed() + ctx.build.pendingSlots() >= ctx.owner.buildingLimit() - 1)
             return;
         int[] focus = gathererCluster();
         if (focus == null) {

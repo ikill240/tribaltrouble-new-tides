@@ -449,7 +449,7 @@ final class EconomyManager {
             return;
         if (ctx.model.me.armories.size() != 1 || ctx.build.openCount(Race.BUILDING_ARMORY) > 0
                 || ctx.military.isDefending() || !ctx.owner.canBuild(Race.BUILDING_ARMORY)
-                || ctx.owner.getBuildingCountContainer().getNumSupplies() + ctx.build.pendingSlots() >= ctx.world.getMaxBuildingCount() - 1)
+                || ctx.owner.buildingsUsed() + ctx.build.pendingSlots() >= ctx.owner.buildingLimit() - 1)
             return;
         Building a = armory;
         float ti = ctx.resources.tripTime(IronSupply.class, a, 12);

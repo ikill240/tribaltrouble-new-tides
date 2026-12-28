@@ -211,11 +211,11 @@ public final class Roster {
     }
 
     public int buildingCount() {
-        return player.getBuildingCountContainer().getNumSupplies();
+        return player.buildingsUsed();
     }
 
     public int buildingCap() {
-        return player.getWorld().getMaxBuildingCount();
+        return player.buildingLimit();
     }
 
     public @Nullable LandBuilding mainArmory() {

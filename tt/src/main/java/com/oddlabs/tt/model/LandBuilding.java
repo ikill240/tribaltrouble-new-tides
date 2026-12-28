@@ -845,6 +845,8 @@ public final class LandBuilding extends Building {
                                     new ResearchContainer(this, DeployType.RESEARCH_WALLS, ResearchContainer.WALLS));
                             deploy_containers.put(DeployType.RESEARCH_STAKES,
                                     new ResearchContainer(this, DeployType.RESEARCH_STAKES, ResearchContainer.STAKES));
+                            deploy_containers.put(DeployType.RESEARCH_WALL_LIMIT, new ResearchContainer(this,
+                                    DeployType.RESEARCH_WALL_LIMIT, ResearchContainer.WALL_LIMIT));
                         }
                         case Race.BUILDING_FORGE -> { // learning the special weapons, a better edge for each
                             DeployType[] types = {DeployType.RESEARCH_CRYSTAL_CRAFT, DeployType.RESEARCH_DIAMOND_CRAFT, DeployType.RESEARCH_ROCK_EDGE, DeployType.RESEARCH_IRON_TEMPER, DeployType.RESEARCH_CHICKEN_BOUNCE, DeployType.RESEARCH_CRYSTAL_FACET, DeployType.RESEARCH_DIAMOND_EDGE};
@@ -900,6 +902,8 @@ public final class LandBuilding extends Building {
                                     DeployType.RESEARCH_ELITE_RANKS, ResearchContainer.ELITE_RANKS));
                             deploy_containers.put(DeployType.RESEARCH_ELITE_TRAINING, new ResearchContainer(this,
                                     DeployType.RESEARCH_ELITE_TRAINING, ResearchContainer.ELITE_TRAINING));
+                            deploy_containers.put(DeployType.RESEARCH_FAR_SIGHT, new ResearchContainer(this,
+                                    DeployType.RESEARCH_FAR_SIGHT, ResearchContainer.FAR_SIGHT));
                         }
                         default -> {
                         }
@@ -1320,6 +1324,8 @@ public final class LandBuilding extends Building {
             assert result == -worker_container.getNumSupplies();
         }
         for (DeployContainer deploy_container : deploy_containers.values()) {
+            if (!deploy_container.countsPeople())
+                continue;
             int result = getOwner().getUnitCountContainer().increaseSupply(-deploy_container.getNumSupplies());
             assert result == -deploy_container.getNumSupplies();
         }
@@ -1608,7 +1614,7 @@ public final class LandBuilding extends Building {
         UnitContainer peons = getUnitContainer();
         UnitContainer into = to.getUnitContainer();
         if (peons != null && into != null) {
-            int room = attacker.getWorld().getMaxUnitCount() - attacker.getUnitCountContainer().getNumSupplies();
+            int room = attacker.getUnitCap() - attacker.getUnitCountContainer().getNumSupplies();
             int n = Math.min((int) (peons.getNumSupplies() * PLUNDER_SHARE), Math.max(0, room));
             n = into.capAmount(n);
             if (n > 0)

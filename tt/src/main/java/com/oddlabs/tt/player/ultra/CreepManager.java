@@ -70,7 +70,7 @@ final class CreepManager {
         if (!ctx.military.holdingGround() || ctx.corps.size() < 6)
             return;
         if (!ctx.owner.canBuild(Race.BUILDING_TOWER)
-                || ctx.owner.getBuildingCountContainer().getNumSupplies() + ctx.build.pendingSlots() >= ctx.world.getMaxBuildingCount() - 1)
+                || ctx.owner.buildingsUsed() + ctx.build.pendingSlots() >= ctx.owner.buildingLimit() - 1)
             return;
         int[] site = siteNear(target);
         if (site == null)

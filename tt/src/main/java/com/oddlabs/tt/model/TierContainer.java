@@ -110,6 +110,11 @@ public final class TierContainer extends DeployContainer {
     }
 
     @Override
+    public boolean countsPeople() {
+        return false;
+    }
+
+    @Override
     public int increaseSupply(int amount) {
         // an upgrade doesn't count as units
         supply_count += amount;

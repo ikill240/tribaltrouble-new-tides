@@ -57,6 +57,11 @@ public class ShipDeployContainer extends DeployContainer {
     }
 
     @Override
+    public boolean countsPeople() {
+        return false;
+    }
+
+    @Override
     public int increaseSupply(int amount) {
         int capped_amount = capAmount(amount);
         this.supply_count += capped_amount;

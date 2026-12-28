@@ -96,5 +96,9 @@ public enum DeployType {
     RESEARCH_RUNE_REACH, // the War Totem / Rune Stone reaches further
     RESEARCH_RUNE_MIGHT, // its blessing is stronger
     RESEARCH_RUNE_WARD, // it mends the warriors round it
-    SPINNER // Feather Whirler / Whirlwind
+    SPINNER, // Feather Whirler / Whirlwind
+    RESEARCH_WALL_LIMIT, // the tribe may have more palisades
+    RESEARCH_FAR_SIGHT, // the tribe sees every enemy on the map
+    CREW_CHIEF, // a ship on a shore lets its chief out
+    CREW_ALL // a ship on a shore lets everybody out
 }

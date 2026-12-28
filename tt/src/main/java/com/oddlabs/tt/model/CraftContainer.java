@@ -150,6 +150,11 @@ public final class CraftContainer extends DeployContainer {
     }
 
     @Override
+    public boolean countsPeople() {
+        return false;
+    }
+
+    @Override
     public int increaseSupply(int amount) {
         // crafting isn't a unit: no unit limit, no unit count
         supply_count += amount;

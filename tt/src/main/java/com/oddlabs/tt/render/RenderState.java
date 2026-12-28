@@ -200,7 +200,8 @@ final class RenderState implements ElementVisitor {
         if (in_view) {
             Player owner = selectable.getOwnerNoCheck();
             boolean point_on_map = !local_player.isEnemy(owner) || (!owner.teamHasBuilding()
-                    && PeerHub.getFreeQuitTimeLeft(local_player.getWorld()) < 0f);
+                    && PeerHub.getFreeQuitTimeLeft(local_player.getWorld()) < 0f)
+                    || local_player.getWorld().isExtended() && local_player.showsOnMap(owner);
             ModelState<S> state = getCachedState(visitor, selectable, z_offset);
             int sort_status = addToRenderList(state, point_on_map);
             if (!picking && selectable.isEnabled() && sort_status == SpriteSorter.DETAIL_POLYGON) {

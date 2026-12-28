@@ -195,6 +195,11 @@ public class DeployContainer extends SupplyContainer {
         }
     }
 
+    /** Whether what is ordered here are people, who count towards the tribe's limit. */
+    public boolean countsPeople() {
+        return true;
+    }
+
     @Override
     public int increaseSupply(int amount) {
         int result = building.getOwner().getUnitCountContainer().increaseSupply(amount);

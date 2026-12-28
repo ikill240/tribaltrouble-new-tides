@@ -173,6 +173,11 @@ public final class MarketContainer extends DeployContainer {
     }
 
     @Override
+    public boolean countsPeople() {
+        return false;
+    }
+
+    @Override
     public int increaseSupply(int amount) {
         supply_count += amount; // not units
         return amount;

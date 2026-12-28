@@ -15,6 +15,7 @@ import com.oddlabs.tt.model.DeployType;
 import com.oddlabs.tt.model.IronSupply;
 import com.oddlabs.tt.model.Race;
 import com.oddlabs.tt.model.RacesResources;
+import com.oddlabs.tt.model.ReproduceUnitContainer;
 import com.oddlabs.tt.model.ResearchContainer;
 import com.oddlabs.tt.model.RockSupply;
 import com.oddlabs.tt.model.RubberSupply;
@@ -23,6 +24,7 @@ import com.oddlabs.tt.model.Supply;
 import com.oddlabs.tt.model.Ship;
 import com.oddlabs.tt.model.SupplyContainer;
 import com.oddlabs.tt.model.Unit;
+import com.oddlabs.tt.model.WorkerUnitContainer;
 import com.oddlabs.tt.model.behaviour.GatherController;
 import com.oddlabs.tt.model.behaviour.NullController;
 import com.oddlabs.tt.model.weapon.IronAxeWeapon;
@@ -126,7 +128,7 @@ public final class Player implements PlayerInterface {
         Arrays.fill(can_build, true);
         this.player_info = player_info;
         this.unit_count = new SupplyContainer(world.getMaxUnitCount());
-        this.building_count = new SupplyContainer(world.getMaxBuildingCount());
+        this.building_count = new SupplyContainer(world.isExtended() ? Integer.MAX_VALUE : world.getMaxBuildingCount());
 //        this.team_tip = i18n("team", new Object[]{Integer.toString(player_info.getTeam() + 1)});
     }
 
@@ -497,6 +499,8 @@ public final class Player implements PlayerInterface {
         if (upgrade_levels[upgrade] >= com.oddlabs.tt.model.ResearchContainer.getMaxLevel(upgrade))
             return;
         upgrade_levels[upgrade]++;
+        if (upgrade == ResearchContainer.GREAT_TRIBE)
+            refreshUnitCap();
         if (upgrade == com.oddlabs.tt.model.ResearchContainer.ARMOR) {
             for (Selectable<?> s : units.getSet()) {
                 if (s instanceof Unit u && !u.isDead() && u.getAbilities().isWarrior()) // melee warriors too
@@ -544,13 +548,16 @@ public final class Player implements PlayerInterface {
         if (building == com.oddlabs.tt.model.Race.BUILDING_BRIDGE // learned at the Dock
                 && getUpgradeLevel(com.oddlabs.tt.model.ResearchContainer.BRIDGES) == 0)
             return false;
-        return can_build[building] && getBuildingCountContainer().getNumSupplies() < world.getMaxBuildingCount();
+        // (New Tides rules: withinLimits above; ships and walls have limits of their own)
+        return can_build[building]
+                && (world.isExtended() || getBuildingCountContainer().getNumSupplies() < world.getMaxBuildingCount());
     }
 
     // TT2: one ship (a fleet of 5 / 10 / 20 with the Dock's Fleet upgrade) and 40 buildings (60 / 90 / 120 with the
     // Quarters' upgrade); walls and ships don't count towards the buildings.
     private static final int[] FLEET_CAP = {1, 5, 10, 20};
-    private static final int[] BUILDING_CAP = {40, 60, 90, 120};
+    private static final int[] BUILDING_BONUS = {0, 20, 50, 80};
+    private static final int[] WALL_CAP = {250, 500, 750, 1000, 1500};
 
     private int chief_serial;
 
@@ -564,7 +571,96 @@ public final class Player implements PlayerInterface {
     }
 
     public int getBuildingCap() {
-        return BUILDING_CAP[Math.min(3, getUpgradeLevel(com.oddlabs.tt.model.ResearchContainer.BUILDINGS))];
+        // what the game was set to, and Great Village on top
+        return world.getMaxBuildingCount() + BUILDING_BONUS[Math.min(3, getUpgradeLevel(ResearchContainer.BUILDINGS))];
+    }
+
+    public int getWallCap() {
+        return WALL_CAP[Math.min(4, getUpgradeLevel(ResearchContainer.WALL_LIMIT))];
+    }
+
+    /** The buildings the tribe may have, for the computer players: without ships, walls and bridges in New Tides. */
+    public int buildingLimit() {
+        return world.isExtended() ? getBuildingCap() : world.getMaxBuildingCount();
+    }
+
+    /** The buildings the tribe has, counted like {@link #buildingLimit}. */
+    public int buildingsUsed() {
+        return world.isExtended() ? countOwn(false) : getBuildingCountContainer().getNumSupplies();
+    }
+
+    private int own_unit_cap; // the campaign gives the player's tribe a limit of its own on every island
+
+    /** The people the tribe may have: the game's setting, more with Great Tribe (the campaign has its own limits). */
+    public int getUnitCap() {
+        if (own_unit_cap > 0)
+            return own_unit_cap;
+        int level = Math.min(4, getUpgradeLevel(ResearchContainer.GREAT_TRIBE));
+        return world.isExtended() ? world.getMaxUnitCount() * (100 + 25 * level) / 100 : world.getMaxUnitCount();
+    }
+
+    public void setOwnUnitCap(int cap) {
+        own_unit_cap = cap;
+        refreshUnitCap();
+    }
+
+    public boolean hasOwnUnitCap() {
+        return own_unit_cap > 0;
+    }
+
+    public boolean isFull() {
+        return unit_count.getNumSupplies() >= unit_count.getMaxSupplyCount();
+    }
+
+    private void refreshUnitCap() {
+        int cap = getUnitCap();
+        unit_count.setMaxSupplyCount(cap);
+        for (Selectable<?> s : units.getSet())
+            if (s instanceof LandBuilding b && (b.getUnitContainer() instanceof ReproduceUnitContainer
+                    || b.getUnitContainer() instanceof WorkerUnitContainer))
+                b.getUnitContainer().setMaxSupplyCount(cap);
+    }
+
+    /** How many palisades stand (or are being built). */
+    public int countWalls() {
+        int n = 0;
+        for (Selectable<?> s : units.getSet())
+            if (s instanceof LandBuilding b && !b.isDead() && b.getTemplate().getTemplateID() == Race.BUILDING_PALISADE)
+                n++;
+        return n;
+    }
+
+    // the most the tribe has numbered, people and buildings (nothing in the rules hangs on it): what is left of a beaten
+    // tribe is shown on the map
+    private int peak_strength;
+
+    private int strength() {
+        return unit_count.getNumSupplies() + (world.isExtended() ? countOwn(false) : building_count.getNumSupplies());
+    }
+
+    public void measureStrength() {
+        peak_strength = Math.max(peak_strength, strength());
+    }
+
+    public boolean nearlyGone() {
+        return peak_strength > 0 && strength() * 100 < peak_strength * 3 + 100;
+    }
+
+    /**
+     * Is this enemy shown on the map from afar? (Far Sight, its own or an ally's, or a tribe that is as good as
+     * beaten.)
+     */
+    public boolean showsOnMap(@NonNull Player enemy) {
+        if (enemy.nearlyGone())
+            return true;
+        for (Player p : world.getPlayers())
+            if (p != null && p.hasFarSight() && (p == this || !isEnemy(p)))
+                return true;
+        return false;
+    }
+
+    public boolean hasFarSight() {
+        return getUpgradeLevel(ResearchContainer.FAR_SIGHT) > 0;
     }
 
     /** Ships (building or afloat) and buildings (walls aside) the tribe has now. */
@@ -581,6 +677,8 @@ public final class Player implements PlayerInterface {
 
     private boolean withinLimits(int building) {
         if (building == Race.BUILDING_PALISADE)
+            return countWalls() < getWallCap();
+        if (building == Race.BUILDING_BRIDGE)
             return true;
         if (building == Race.BUILDING_SHIP)
             return countOwn(true) < getFleetCap();

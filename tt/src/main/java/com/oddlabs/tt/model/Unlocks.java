@@ -49,7 +49,7 @@ public final class Unlocks {
     }
 
     /** The research a deploy order starts, in upgrade order (ResearchContainer ids). */
-    private static final DeployType[] RESEARCH = {DeployType.RESEARCH_ARMOR, DeployType.RESEARCH_SPEED, DeployType.RESEARCH_TOOLS, DeployType.RESEARCH_RANGE, DeployType.RESEARCH_GROWTH, DeployType.RESEARCH_TOWER_RANGE, DeployType.RESEARCH_TOWER_ARMOR, DeployType.RESEARCH_BLESSING, DeployType.RESEARCH_LORE, DeployType.RESEARCH_WALLS, DeployType.RESEARCH_RACE_1, DeployType.RESEARCH_RACE_2, DeployType.RESEARCH_SMITHING, DeployType.RESEARCH_DRILL, DeployType.RESEARCH_STURDY, DeployType.RESEARCH_BASKETS, DeployType.RESEARCH_VOLLEY, DeployType.RESEARCH_STAKES, DeployType.RESEARCH_FOCUS, DeployType.RESEARCH_PROSPECTING, DeployType.RESEARCH_VIGOR, DeployType.RESEARCH_CRYSTAL_CRAFT, DeployType.RESEARCH_DIAMOND_CRAFT, DeployType.RESEARCH_ROCK_EDGE, DeployType.RESEARCH_IRON_TEMPER, DeployType.RESEARCH_CHICKEN_BOUNCE, DeployType.RESEARCH_CRYSTAL_FACET, DeployType.RESEARCH_DIAMOND_EDGE, DeployType.RESEARCH_SHIP_OARS, DeployType.RESEARCH_SHIP_HULL, DeployType.RESEARCH_ARCANE_POWER, DeployType.RESEARCH_COURAGE_MASTERY, DeployType.RESEARCH_FLEET, DeployType.RESEARCH_CARGO, DeployType.RESEARCH_BUILDINGS, DeployType.RESEARCH_ELITE_RANKS, DeployType.RESEARCH_ELITE_TRAINING, DeployType.RESEARCH_GREAT_TRIBE, DeployType.RESEARCH_BRIDGES, DeployType.RESEARCH_RUNE_REACH, DeployType.RESEARCH_RUNE_MIGHT, DeployType.RESEARCH_RUNE_WARD};
+    private static final DeployType[] RESEARCH = {DeployType.RESEARCH_ARMOR, DeployType.RESEARCH_SPEED, DeployType.RESEARCH_TOOLS, DeployType.RESEARCH_RANGE, DeployType.RESEARCH_GROWTH, DeployType.RESEARCH_TOWER_RANGE, DeployType.RESEARCH_TOWER_ARMOR, DeployType.RESEARCH_BLESSING, DeployType.RESEARCH_LORE, DeployType.RESEARCH_WALLS, DeployType.RESEARCH_RACE_1, DeployType.RESEARCH_RACE_2, DeployType.RESEARCH_SMITHING, DeployType.RESEARCH_DRILL, DeployType.RESEARCH_STURDY, DeployType.RESEARCH_BASKETS, DeployType.RESEARCH_VOLLEY, DeployType.RESEARCH_STAKES, DeployType.RESEARCH_FOCUS, DeployType.RESEARCH_PROSPECTING, DeployType.RESEARCH_VIGOR, DeployType.RESEARCH_CRYSTAL_CRAFT, DeployType.RESEARCH_DIAMOND_CRAFT, DeployType.RESEARCH_ROCK_EDGE, DeployType.RESEARCH_IRON_TEMPER, DeployType.RESEARCH_CHICKEN_BOUNCE, DeployType.RESEARCH_CRYSTAL_FACET, DeployType.RESEARCH_DIAMOND_EDGE, DeployType.RESEARCH_SHIP_OARS, DeployType.RESEARCH_SHIP_HULL, DeployType.RESEARCH_ARCANE_POWER, DeployType.RESEARCH_COURAGE_MASTERY, DeployType.RESEARCH_FLEET, DeployType.RESEARCH_CARGO, DeployType.RESEARCH_BUILDINGS, DeployType.RESEARCH_ELITE_RANKS, DeployType.RESEARCH_ELITE_TRAINING, DeployType.RESEARCH_GREAT_TRIBE, DeployType.RESEARCH_BRIDGES, DeployType.RESEARCH_RUNE_REACH, DeployType.RESEARCH_RUNE_MIGHT, DeployType.RESEARCH_RUNE_WARD, DeployType.RESEARCH_WALL_LIMIT, DeployType.RESEARCH_FAR_SIGHT};
 
     public static int researchOf(@NonNull DeployType type) {
         for (int i = 0; i < RESEARCH.length; i++)
@@ -111,6 +111,13 @@ public final class Unlocks {
 
     /** Applies the locks to what the player may do: buildings and spells through their switches. */
     public static void apply(@NonNull Player p) {
+        // the two later upgrades come with the walls and with the hall
+        if (!p.isLocked(upgrade(ResearchContainer.WALLS)) || !p.isLocked(building(Race.BUILDING_PALISADE))) {
+            p.unlock(upgrade(ResearchContainer.WALL_LIMIT));
+        }
+        if (!p.isLocked(building(Race.BUILDING_HALL))) {
+            p.unlock(upgrade(ResearchContainer.FAR_SIGHT));
+        }
         for (int b = 0; b < Race.NUM_BUILDINGS; b++)
             if (p.isLocked(building(b)))
                 p.enableBuilding(b, false);

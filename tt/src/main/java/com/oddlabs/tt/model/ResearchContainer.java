@@ -51,7 +51,10 @@ public final class ResearchContainer extends DeployContainer {
     public static final int RUNE_REACH = 39; // totem / rune stone - its blessing reaches 2 cells further per level
     public static final int RUNE_MIGHT = 40; // a stronger blessing (Vikings: surer and faster blows; Natives: swifter, longer throws)
     public static final int RUNE_WARD = 41; // warriors close by are mended, 1 hit point every 4 s (2 s at level 2)
-    public static final int NUM_UPGRADES = 42;
+    // more walls at a time; the map and every enemy shown
+    public static final int WALL_LIMIT = 42;
+    public static final int FAR_SIGHT = 43;
+    public static final int NUM_UPGRADES = 44;
     /** The highest level of any upgrade (see getMaxLevel). */
     public static final int MAX_LEVEL = 5;
 
@@ -94,10 +97,12 @@ public final class ResearchContainer extends DeployContainer {
             {{20, 10, 10, 0, 8, 2}, {30, 20, 20, 0, 14, 4, 0, 0, 1}, {40, 30, 30, 0, 20, 8, 0, 0, 2}}, // elite ranks
             {{20, 0, 10, 0, 6, 2}, {30, 0, 20, 0, 12, 4, 0, 0, 1}}, // elite training
             {{60, 40, 10, 0, 10, 4}, {80, 60, 20, 0, 16, 6, 0, 0, 1}, {100, 80, 30, 0, 24, 10, 0, 0, 2}, {140, 100, 40, 0, 32, 14, 0, 0, 4}}, // great tribe
-            {{60, 40, 20, 0, 10, 2}}, // bridges
+            {{45, 30, 14, 0, 8, 1}}, // bridges
             {{15, 20, 0, 0, 2, 1}, {25, 35, 5, 0, 4, 2}, {35, 50, 10, 0, 6, 4, 0, 0, 1}}, // rune reach
             {{10, 15, 10, 0, 3, 2}, {20, 25, 20, 0, 6, 4, 0, 2}, {30, 35, 30, 0, 10, 6, 0, 4, 2}}, // rune might
             {{15, 10, 0, 0, 2, 1, 4}, {25, 20, 10, 0, 5, 3, 8, 0, 1}}, // rune ward
+            {{40, 20, 0, 0}, {60, 40, 10, 0, 2}, {80, 60, 20, 0, 4, 2}, {120, 90, 30, 0, 8, 4, 0, 0, 1}}, // wall limit
+            {{200, 200, 200, 200, 100, 100, 200, 200, 100}}, // far sight
     };
     // the race upgrades, [natives / vikings][upgrade - RACE_1][level][wood, rock, iron, chicken, gold, crystal, herbs, coal]
     private static final int[][][][] RACE_COSTS = {{ // natives
@@ -138,7 +143,7 @@ public final class ResearchContainer extends DeployContainer {
                 || upgrade == RACE_2 ? RACE_COSTS[vikings ? 1 : 0][upgrade - RACE_1][l] : COSTS[upgrade][l];
         int[] c = new int[base.length];
         for (int i = 0; i < base.length; i++)
-            c[i] = (base[i] * COST_SCALE_PERCENT + 99) / 100;
+            c[i] = (upgrade == FAR_SIGHT ? base[i] : (base[i] * COST_SCALE_PERCENT + 99) / 100);
         SCALED.put(key, c);
         return c;
     }
@@ -149,11 +154,11 @@ public final class ResearchContainer extends DeployContainer {
 
     /** Armor, speed, tools, range and growth have five levels, a few two, the rest three. */
     public static int getMaxLevel(int upgrade) {
-        if (upgrade == CRYSTAL_CRAFT || upgrade == DIAMOND_CRAFT || upgrade == BRIDGES)
+        if (upgrade == CRYSTAL_CRAFT || upgrade == DIAMOND_CRAFT || upgrade == BRIDGES || upgrade == FAR_SIGHT)
             return 1;
         if (upgrade <= GROWTH) // armor, speed, tools, range and growth have five levels
             return 5;
-        if (upgrade == GREAT_TRIBE)
+        if (upgrade == GREAT_TRIBE || upgrade == WALL_LIMIT)
             return 4;
         if (upgrade == RACE_1 || upgrade == RACE_2 || upgrade == STAKES || upgrade == FOCUS
                 || upgrade == COURAGE_MASTERY
@@ -237,6 +242,11 @@ public final class ResearchContainer extends DeployContainer {
         time = 0;
         supply_count = 0;
         owner().setResearching(upgrade, null);
+    }
+
+    @Override
+    public boolean countsPeople() {
+        return false;
     }
 
     @Override

@@ -7,7 +7,7 @@ public final class WorkerUnitContainer extends UnitContainer {
     private final @NonNull Building building;
 
     public WorkerUnitContainer(@NonNull Building building) {
-        super(building.getOwner().getWorld().getMaxUnitCount());
+        super(building.getOwner().getUnitCap());
         this.building = building;
     }
 

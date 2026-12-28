@@ -1,10 +1,15 @@
 package com.oddlabs.tt.model;
 
 public class SupplyContainer {
-    protected final int max_supply_count;
+    protected int max_supply_count;
 
     protected int supply_count = 0;
     protected int num_preparing = 0;
+
+    /** The Great Tribe upgrade raises the tribe's limit during a game. */
+    public final void setMaxSupplyCount(int max) {
+        max_supply_count = Math.max(max, supply_count);
+    }
 
     public SupplyContainer(int max_supply_count) {
         this.max_supply_count = max_supply_count;

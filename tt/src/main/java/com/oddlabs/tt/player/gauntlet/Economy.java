@@ -1695,9 +1695,7 @@ final class Economy {
         if (fronts && target_towers > 0)
             target_towers += Math.min(enemies - 1, strategy.front_tower_bonus_max);
         if (strategy.tower_cap)
-            // Leave room under the building cap for every quarters, two armories and a spare site.
-            target_towers = Math.min(target_towers,
-                    ai.owner().getWorld().getMaxBuildingCount() - strategy.max_quarters - 3);
+            target_towers = Math.min(target_towers, ai.owner().buildingLimit() - strategy.max_quarters - 3);
         forward_towers.removeIf(Building::isDead);
         sniper_towers.removeIf(Building::isDead);
         int tower_count = intel.towers.size() + intel.tower_sites.size() + countProjects(Race.BUILDING_TOWER,
@@ -1789,8 +1787,7 @@ final class Economy {
             return;
         last_sniper = ai.time();
         Player owner = ai.owner();
-        if (!owner.canBuild(Race.BUILDING_TOWER)
-                || owner.getBuildingCountContainer().getNumSupplies() + 2 >= owner.getWorld().getMaxBuildingCount())
+        if (!owner.canBuild(Race.BUILDING_TOWER) || owner.buildingsUsed() + 2 >= owner.buildingLimit())
             return;
         Intel intel = ai.intel();
         List<Building> own = intel.finishedBuildings();
@@ -3033,7 +3030,7 @@ final class Economy {
             if (q != waiting && q.building != null && !q.building.isDead() && !q.isPlaced())
                 carried++;
         Player owner = ai.owner();
-        return owner.getBuildingCountContainer().getNumSupplies() + carried >= owner.getWorld().getMaxBuildingCount() - 1 ? waiting : null;
+        return owner.buildingsUsed() + carried >= owner.buildingLimit() - 1 ? waiting : null;
     }
 
     /** retire: the flagged armory project (a hop or a lock move) waiting unplaced, or null. */

@@ -40,7 +40,7 @@ public class StatusIcon extends GUIObject {
     }
 
     @Override
-    public final void appendToolTip(@NonNull ToolTipBox tool_tip_box) {
+    public void appendToolTip(@NonNull ToolTipBox tool_tip_box) {
         String tooltip_str = Utils.getBundleString(ResourceBundle.getBundle(StatusIcon.class.getName()), "max", tooltip,
                 counter.getMaxSupplies());
         tool_tip_box.append(tooltip_str);

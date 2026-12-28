@@ -192,8 +192,8 @@ final class Decoys {
         Strategy strategy = ai.strategy();
         if (decoys.size() >= strategy.decoy_max)
             return;
-        int cap = ai.owner().getWorld().getMaxBuildingCount();
-        if (ai.owner().getBuildingCountContainer().getNumSupplies() + strategy.decoy_free_slots >= cap)
+        int cap = ai.owner().buildingLimit();
+        if (ai.owner().buildingsUsed() + strategy.decoy_free_slots >= cap)
             return;
         int[] spot = findSpot(ox, oy, real, active);
         if (spot == null) {
@@ -262,8 +262,8 @@ final class Decoys {
         }
         if (homes >= strategy.site_max)
             return;
-        int cap = ai.owner().getWorld().getMaxBuildingCount();
-        if (ai.owner().getBuildingCountContainer().getNumSupplies() + 2 >= cap)
+        int cap = ai.owner().buildingLimit();
+        if (ai.owner().buildingsUsed() + 2 >= cap)
             return;
         int real = nearestReal(ox, oy);
         int[] spot = findHomeSpot(p, ox, oy, real);

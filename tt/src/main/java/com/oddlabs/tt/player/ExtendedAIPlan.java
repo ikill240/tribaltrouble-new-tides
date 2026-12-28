@@ -16,10 +16,10 @@ import com.oddlabs.tt.model.Race;
 import com.oddlabs.tt.model.RareDeployContainer;
 import com.oddlabs.tt.model.ResearchContainer;
 import com.oddlabs.tt.model.Selectable;
+import com.oddlabs.tt.model.SupplyContainer;
 import com.oddlabs.tt.model.TierContainer;
 import com.oddlabs.tt.model.Unit;
 import com.oddlabs.tt.model.UnitTemplate;
-import com.oddlabs.tt.model.SupplyContainer;
 import com.oddlabs.tt.model.behaviour.GatherController;
 import com.oddlabs.tt.pathfinder.UnitGrid;
 import org.jspecify.annotations.NonNull;
@@ -394,7 +394,8 @@ public final class ExtendedAIPlan implements Animated {
 
     private static final float GENERAL_RESEARCH_TIME = 480f;
     // what the AI researches, by building, most useful first
-    private static final DeployType[] HALL_RESEARCH = {DeployType.RESEARCH_RACE_1, DeployType.RESEARCH_RACE_2, DeployType.RESEARCH_PROSPECTING, DeployType.RESEARCH_FOCUS, DeployType.RESEARCH_ELITE_RANKS, DeployType.RESEARCH_ELITE_TRAINING};
+    private static final DeployType[] HALL_RESEARCH = {DeployType.RESEARCH_RACE_1, DeployType.RESEARCH_RACE_2, DeployType.RESEARCH_PROSPECTING, DeployType.RESEARCH_FOCUS, DeployType.RESEARCH_ELITE_RANKS, DeployType.RESEARCH_ELITE_TRAINING, DeployType.RESEARCH_FAR_SIGHT};
+    private static final DeployType[] SHRINE_RESEARCH = {DeployType.RESEARCH_LORE, DeployType.RESEARCH_ARCANE_POWER, DeployType.RESEARCH_BLESSING, DeployType.RESEARCH_COURAGE_MASTERY};
     private static final DeployType[] ARMORY_RESEARCH = {DeployType.RESEARCH_ARMOR, DeployType.RESEARCH_SMITHING, DeployType.RESEARCH_TOOLS, DeployType.RESEARCH_DRILL, DeployType.RESEARCH_RANGE, DeployType.RESEARCH_SPEED};
     private static final DeployType[] QUARTERS_RESEARCH = {DeployType.RESEARCH_GROWTH, DeployType.RESEARCH_STURDY, DeployType.RESEARCH_VIGOR, DeployType.RESEARCH_BASKETS};
     private static final DeployType[] FORGE_RESEARCH = {DeployType.RESEARCH_CRYSTAL_CRAFT, DeployType.RESEARCH_DIAMOND_CRAFT, DeployType.RESEARCH_CHICKEN_BOUNCE, DeployType.RESEARCH_IRON_TEMPER, DeployType.RESEARCH_ROCK_EDGE, DeployType.RESEARCH_CRYSTAL_FACET, DeployType.RESEARCH_DIAMOND_EDGE};

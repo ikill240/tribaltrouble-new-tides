@@ -234,6 +234,9 @@ public final class World {
         float game_time_t = getSecondsPerTick() * t / AnimationManager.ANIMATION_SECONDS_PER_TICK;
         for (Player player : getPlayers()) { // advance each player's Chiefs Courage cooldown exactly once per world tick
             player.tickChiefsCourageCooldown(game_time_t); // NOT done from Unit.doAnimate(), which runs once per unit per tick and would over-decrement a per-player resource
+            if (getTick() % 40 == 7) {
+                player.measureStrength();
+            }
         }
         getAnimationManagerGameTime().runAnimations(game_time_t); // reuses game_time_t computed above instead of recomputing the same expression
         if (weather_enabled && players != null && players.length > 0) {

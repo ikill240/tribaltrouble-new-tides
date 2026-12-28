@@ -6,11 +6,10 @@ import org.jspecify.annotations.Nullable;
 public final class ReproduceUnitContainer extends UnitContainer {
     private final @NonNull Building building;
 
-
     private float unit_reproduction = 0f;
 
     public ReproduceUnitContainer(@NonNull Building building) {
-        super(building.getOwner().getWorld().getMaxUnitCount());
+        super(building.getOwner().getUnitCap());
         this.building = building;
     }
 
@@ -68,7 +67,7 @@ public final class ReproduceUnitContainer extends UnitContainer {
     public void animate(float t) {
         ChieftainContainer chieftain_container = building.getChieftainContainer();
 
-        if ((building.getOwner().getUnitCountContainer().getNumSupplies() < getMaxSupplyCount()
+        if ((building.getOwner().getUnitCountContainer().getNumSupplies() < building.getOwner().getUnitCountContainer().getMaxSupplyCount()
                 && getTotalSupplies() != getMaxSupplyCount())
                 || chieftain_container.isTraining()) {
             float units = Math.max(building.getUnitContainer().getNumSupplies(), .5f);

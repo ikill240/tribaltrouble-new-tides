@@ -109,6 +109,11 @@ public final class GodContainer extends DeployContainer {
     }
 
     @Override
+    public boolean countsPeople() {
+        return false;
+    }
+
+    @Override
     public int increaseSupply(int amount) {
         supply_count += amount;
         return amount;

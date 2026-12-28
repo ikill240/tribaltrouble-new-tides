@@ -55,7 +55,7 @@ public final class ResearchButton extends NonFocusIconButton {
 
     @Override
     protected boolean isHidden() { // not learned yet
-        if (upgrade == ResearchContainer.GREAT_TRIBE && !player.isCampaignTribe()) // only means something in the campaign
+        if (upgrade == ResearchContainer.GREAT_TRIBE && player.hasOwnUnitCap() && !player.isCampaignTribe())
             return true;
         return player.isLocked(com.oddlabs.tt.model.Unlocks.upgrade(upgrade));
     }

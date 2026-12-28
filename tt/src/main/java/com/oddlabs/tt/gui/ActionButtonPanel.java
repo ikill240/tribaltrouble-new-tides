@@ -14,16 +14,16 @@ import com.oddlabs.tt.landscape.TreeSupply;
 import com.oddlabs.tt.model.Abilities;
 import com.oddlabs.tt.model.Action;
 import com.oddlabs.tt.model.Building;
-import com.oddlabs.tt.model.LandBuilding;
-import com.oddlabs.tt.model.Ship;
 import com.oddlabs.tt.model.DeployType;
 import com.oddlabs.tt.model.IronSupply;
+import com.oddlabs.tt.model.LandBuilding;
 import com.oddlabs.tt.model.Race;
 import com.oddlabs.tt.model.RacesResources;
-import com.oddlabs.tt.model.Selectable;
 import com.oddlabs.tt.model.ResearchContainer;
 import com.oddlabs.tt.model.RockSupply;
 import com.oddlabs.tt.model.RubberSupply;
+import com.oddlabs.tt.model.Selectable;
+import com.oddlabs.tt.model.Ship;
 import com.oddlabs.tt.model.SupplyCounter;
 import com.oddlabs.tt.model.Unit;
 import com.oddlabs.tt.model.weapon.IronAxeWeapon;
@@ -506,7 +506,7 @@ public final class ActionButtonPanel extends GUIObject implements Animated {
         tower_attack_button.place();
         tower_exit_button.place(tower_attack_button, Placement.BOTTOM_MID);
         // Extended rules: every building researches its own upgrades
-        DeployType[] research_types = {DeployType.RESEARCH_ARMOR, DeployType.RESEARCH_SPEED, DeployType.RESEARCH_TOOLS, DeployType.RESEARCH_RANGE, DeployType.RESEARCH_GROWTH, DeployType.RESEARCH_TOWER_RANGE, DeployType.RESEARCH_TOWER_ARMOR, DeployType.RESEARCH_BLESSING, DeployType.RESEARCH_LORE, DeployType.RESEARCH_WALLS, DeployType.RESEARCH_RACE_1, DeployType.RESEARCH_RACE_2, DeployType.RESEARCH_SMITHING, DeployType.RESEARCH_DRILL, DeployType.RESEARCH_STURDY, DeployType.RESEARCH_BASKETS, DeployType.RESEARCH_VOLLEY, DeployType.RESEARCH_STAKES, DeployType.RESEARCH_FOCUS, DeployType.RESEARCH_PROSPECTING, DeployType.RESEARCH_VIGOR, DeployType.RESEARCH_CRYSTAL_CRAFT, DeployType.RESEARCH_DIAMOND_CRAFT, DeployType.RESEARCH_ROCK_EDGE, DeployType.RESEARCH_IRON_TEMPER, DeployType.RESEARCH_CHICKEN_BOUNCE, DeployType.RESEARCH_CRYSTAL_FACET, DeployType.RESEARCH_DIAMOND_EDGE, DeployType.RESEARCH_SHIP_OARS, DeployType.RESEARCH_SHIP_HULL, DeployType.RESEARCH_ARCANE_POWER, DeployType.RESEARCH_COURAGE_MASTERY, DeployType.RESEARCH_FLEET, DeployType.RESEARCH_CARGO, DeployType.RESEARCH_BUILDINGS, DeployType.RESEARCH_ELITE_RANKS, DeployType.RESEARCH_ELITE_TRAINING, DeployType.RESEARCH_GREAT_TRIBE, DeployType.RESEARCH_BRIDGES, DeployType.RESEARCH_RUNE_REACH, DeployType.RESEARCH_RUNE_MIGHT, DeployType.RESEARCH_RUNE_WARD};
+        DeployType[] research_types = {DeployType.RESEARCH_ARMOR, DeployType.RESEARCH_SPEED, DeployType.RESEARCH_TOOLS, DeployType.RESEARCH_RANGE, DeployType.RESEARCH_GROWTH, DeployType.RESEARCH_TOWER_RANGE, DeployType.RESEARCH_TOWER_ARMOR, DeployType.RESEARCH_BLESSING, DeployType.RESEARCH_LORE, DeployType.RESEARCH_WALLS, DeployType.RESEARCH_RACE_1, DeployType.RESEARCH_RACE_2, DeployType.RESEARCH_SMITHING, DeployType.RESEARCH_DRILL, DeployType.RESEARCH_STURDY, DeployType.RESEARCH_BASKETS, DeployType.RESEARCH_VOLLEY, DeployType.RESEARCH_STAKES, DeployType.RESEARCH_FOCUS, DeployType.RESEARCH_PROSPECTING, DeployType.RESEARCH_VIGOR, DeployType.RESEARCH_CRYSTAL_CRAFT, DeployType.RESEARCH_DIAMOND_CRAFT, DeployType.RESEARCH_ROCK_EDGE, DeployType.RESEARCH_IRON_TEMPER, DeployType.RESEARCH_CHICKEN_BOUNCE, DeployType.RESEARCH_CRYSTAL_FACET, DeployType.RESEARCH_DIAMOND_EDGE, DeployType.RESEARCH_SHIP_OARS, DeployType.RESEARCH_SHIP_HULL, DeployType.RESEARCH_ARCANE_POWER, DeployType.RESEARCH_COURAGE_MASTERY, DeployType.RESEARCH_FLEET, DeployType.RESEARCH_CARGO, DeployType.RESEARCH_BUILDINGS, DeployType.RESEARCH_ELITE_RANKS, DeployType.RESEARCH_ELITE_TRAINING, DeployType.RESEARCH_GREAT_TRIBE, DeployType.RESEARCH_BRIDGES, DeployType.RESEARCH_RUNE_REACH, DeployType.RESEARCH_RUNE_MIGHT, DeployType.RESEARCH_RUNE_WARD, DeployType.RESEARCH_WALL_LIMIT, DeployType.RESEARCH_FAR_SIGHT};
         String[] research_icons = {"research_armor_icon", "research_speed_icon", "research_tools_icon", "research_range_icon", "research_growth_icon", "research_tower_range_icon", "research_tower_armor_icon", "research_blessing_icon", "research_lore_icon", "research_walls_icon", "research_race1_icon", "research_race2_icon", "research_smithing_icon", "research_drill_icon", "research_sturdy_icon", "research_baskets_icon", "research_volley_icon", "research_stakes_icon", "research_focus_icon", "research_prospecting_icon", "research_vigor_icon", "research_crystal_craft_icon", "research_diamond_craft_icon", "research_rock_edge_icon", "research_iron_temper_icon", "research_chicken_bounce_icon", "research_crystal_facet_icon", "research_diamond_edge_icon", "research_ship_oars_icon", "research_ship_hull_icon", "research_arcane_icon", "research_courage_icon", "research_fleet_icon", "research_cargo_icon", "research_buildings_icon", "research_elite_ranks_icon", "research_elite_training_icon", "research_great_tribe_icon", "research_bridges_icon", "research_rune_reach_icon", "research_rune_might_icon", "research_rune_ward_icon"};
         for (int u = 0; u < ResearchContainer.NUM_UPGRADES; u++)
             research_buttons[u] = new ResearchButton(player_interface, viewer.getLocalPlayer(),
@@ -539,6 +539,9 @@ public final class ActionButtonPanel extends GUIObject implements Animated {
         palisade_group.addChild(research_buttons[ResearchContainer.STAKES]);
         research_buttons[ResearchContainer.STAKES].place(research_buttons[ResearchContainer.WALLS],
                 Placement.BOTTOM_MID);
+        palisade_group.addChild(research_buttons[ResearchContainer.WALL_LIMIT]);
+        research_buttons[ResearchContainer.WALL_LIMIT].place(research_buttons[ResearchContainer.STAKES],
+                Placement.BOTTOM_MID);
         palisade_group.compileCanvas();
         hall_group.addChild(research_buttons[ResearchContainer.RACE_1]); // the race upgrades
         hall_group.addChild(research_buttons[ResearchContainer.RACE_2]);
@@ -567,6 +570,8 @@ public final class ActionButtonPanel extends GUIObject implements Animated {
         hall_group.addChild(god_buttons[1]);
         god_buttons[0].place(research_buttons[ResearchContainer.ELITE_TRAINING], Placement.BOTTOM_MID);
         god_buttons[1].place(god_buttons[0], Placement.BOTTOM_MID);
+        hall_group.addChild(research_buttons[ResearchContainer.FAR_SIGHT]);
+        research_buttons[ResearchContainer.FAR_SIGHT].place(god_buttons[1], Placement.BOTTOM_MID);
         hall_group.compileCanvas();
         for (int u = ResearchContainer.CRYSTAL_CRAFT; u <= ResearchContainer.DIAMOND_EDGE; u++) { // two columns
             forge_group.addChild(research_buttons[u]);
@@ -1290,6 +1295,8 @@ public final class ActionButtonPanel extends GUIObject implements Animated {
                 addChild(palisade_group);
                 research_buttons[ResearchContainer.WALLS].setBuilding(current_building);
                 research_buttons[ResearchContainer.STAKES].setBuilding(current_building);
+                research_buttons[ResearchContainer.WALL_LIMIT].setBuilding(current_building);
+                research_buttons[ResearchContainer.FAR_SIGHT].setBuilding(current_building);
             }
             if (current_hall) {
                 addChild(hall_group);
