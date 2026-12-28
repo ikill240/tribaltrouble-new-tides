@@ -1998,6 +1998,11 @@ public final class TerrainMenu extends Group {
     }
 
     public boolean startGame() {
+        return startGame(network, gui_root);
+    }
+
+    /** Starts the match that the menu is set to, also for playing it once more after the menu was closed. */
+    private boolean startGame(@NonNull NetworkSelector network, @NonNull GUIRoot gui_root) {
         int hills = slider_hills.getValue();
         int vegetation_amount = slider_vegetation.getValue();
         int supplies_amount = slider_supplies.getValue();
@@ -2067,7 +2072,7 @@ public final class TerrainMenu extends Group {
             ai_names[i] = ai_string + i;
         }
         InGameInfo ingame_info = multiplayer ? new MultiplayerInGameInfo(game.getRandomStartPos(),
-                game.isRated()) : new DefaultInGameInfo();
+                game.isRated()) : new DefaultInGameInfo(this::startGame);
         GameNetwork game_network = Menu.startNewGame(network, gui_root,
                 menu,
                 WorldParameters.builder().initialGameSpeed(
@@ -3036,16 +3041,6 @@ public final class TerrainMenu extends Group {
                 team_pulldown_menus[i].chooseItem(slot.getTeam());
             }
         }
-    }
-
-    /** Applies the settings a map code does not hold: the weather and the advanced settings. */
-    public void applyWorldParameters(@NonNull WorldParameters params) {
-        setWeather(params.getWeather());
-        slider_max_units.setValue(Math.clamp(params.getMaxUnitCount(), MIN_MAX_UNITS, MAX_MAX_UNITS) / UNIT_COUNT_STEP);
-        slider_initial_units.setValue(Math.clamp(params.getInitialUnitCount(), MIN_INITIAL_UNITS,
-                MAX_INITIAL_UNITS) / UNIT_COUNT_STEP);
-        pm_max_buildings.chooseItem(indexForMaxBuildings(params.getMaxBuildingCount()));
-        cb_ships.setMarked(params.isShipsEnabled());
     }
 
     // MP slot menu order: Open 0, Closed 1, Easy 2, Normal 3, Hard 4.
