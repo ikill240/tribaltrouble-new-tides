@@ -30,8 +30,8 @@ public final class CreditsForm extends Form {
         addChild(head_label);
         head_label.place();
 
-        PanelGroup panel_group = new PanelGroup(createAboutPanel(bundle), createCreditsPanel(bundle),
-                createContributorsPanel(bundle), createThanksPanel(bundle));
+        PanelGroup panel_group = new PanelGroup(createAboutPanel(bundle), createNewTidesPanel(),
+                createCreditsPanel(bundle), createContributorsPanel(bundle), createThanksPanel(bundle));
         addChild(panel_group);
         panel_group.place(head_label, BOTTOM_LEFT);
 
@@ -54,6 +54,16 @@ public final class CreditsForm extends Form {
         about_box.place();
         about.compileCanvas();
         return about;
+    }
+
+    private static @NonNull Panel createNewTidesPanel() {
+        Panel new_tides = new Panel(i18n("new_tides"));
+        TextBox box = new TextBox(400, 300, Skin.getSkin().getEditFont(), 100000);
+        new_tides.addChild(box);
+        box.append(i18n("new_tides_text"));
+        box.place();
+        new_tides.compileCanvas();
+        return new_tides;
     }
 
     private static @NonNull Panel createCreditsPanel(@NonNull ResourceBundle bundle) {

@@ -1,7 +1,10 @@
 # New Tides
 
-What this fork adds to Tribal Trouble. Everything below belongs to the *Extended* rules or to an option of its own; with
-those off, units, buildings, costs and combat are the original game's.
+What this fork adds to Tribal Trouble. New Tides is by [ikill240](https://github.com/ikill240): the idea and the design
+of everything listed here, from the new units, buildings and magic to the campaign (see [Credits](#credits)).
+
+Everything below belongs to the *Extended* rules or to an option of its own; with those off, units, buildings, costs and
+combat are the original game's.
 
 ## The tribes
 
@@ -76,6 +79,9 @@ Its header lists the options; `--races ef` plays Emberkin against Frostborn and 
 | Rules of one game | `common/.../matchmaking/WorldConfig.java`, `tt/.../landscape/WorldParameters.java` |
 
 ## Credits
+
+New Tides was created by **ikill240**: its units, buildings, resources, magic and gods, the elemental tribes, the campaign and
+Island Wars, the game modes, the computer players, docks and the free-form world.
 
 The map editor was ikill240's idea and started as his 2D editor (`common/.../oddlabs/mapeditor`, September 2026). The 3D
 editor inside the game (`tt/.../mapeditor`) builds on code by Melodious-Funk (`mapeditorv2` branch of the official
