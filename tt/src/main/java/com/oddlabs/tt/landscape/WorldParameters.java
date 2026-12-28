@@ -115,6 +115,7 @@ public final class WorldParameters implements Serializable {
     // is fixed, so Java serialization ignores unknown fields).
     private final boolean free_form;
     private final boolean weather_events; // natural disasters (New Tides)
+    private final int fog_of_war; // FogOfWar.ALL_VISIBLE, NORMAL or EXPLORED
     // Extended rules: new units (Champion, Scout) and buildings (Palisade, Shrine). Off by default.
     private final boolean extended;
     // Island Wars: the game's islands and upgrades, as IslandWarsSetup text ("" when not an Island Wars game).
@@ -187,6 +188,7 @@ public final class WorldParameters implements Serializable {
         this.rubber_resource_cap = b.rubber_resource_cap;
         this.free_form = b.free_form;
         this.weather_events = b.weather_events;
+        this.fog_of_war = b.fog_of_war;
         this.extended = b.extended;
         this.island_wars = b.island_wars;
         this.ships = b.ships;
@@ -326,6 +328,10 @@ public final class WorldParameters implements Serializable {
         return weather_events;
     }
 
+    public int getFogOfWar() {
+        return fog_of_war;
+    }
+
     public boolean isFreeForm() {
         return free_form;
     }
@@ -457,6 +463,7 @@ public final class WorldParameters implements Serializable {
         private boolean team_together = false;
         private boolean free_form = false;
         private boolean weather_events = false;
+        private int fog_of_war = 0;
         private boolean extended = false;
         private @NonNull String island_wars = "";
         // Defaults match Unit.java's original hardcoded MAX_MAGIC_ENERGY values exactly.
@@ -633,6 +640,11 @@ public final class WorldParameters implements Serializable {
 
         public @NonNull Builder adaptiveAiSeedDifficulty(int v) {
             this.adaptive_ai_seed_difficulty = v;
+            return this;
+        }
+
+        public @NonNull Builder fogOfWar(int v) {
+            this.fog_of_war = v;
             return this;
         }
 

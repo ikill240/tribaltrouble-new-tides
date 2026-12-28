@@ -21,7 +21,6 @@ import java.util.stream.Stream;
 
 import static com.oddlabs.tt.landscape.AbstractTreeGroup.TreeType;
 
-
 class TreePicker implements TreeNodeVisitor {
     private static final int CROWN_MIPMAP_CUTOFF = Globals.NO_MIPMAP_CUTOFF;
     private static final float SELECTION_RADIUS = 1.5f;
@@ -43,7 +42,7 @@ class TreePicker implements TreeNodeVisitor {
         //noinspection unchecked
         this.render_lists = (List<TreeSupply>[]) new List[]{new ArrayList<>(), new ArrayList<>(), new ArrayList<>(), new ArrayList<>()};
         //noinspection unchecked
-        this.respond_render_lists = (List<TreeSupply>[]) new List<?>[]{new ArrayList<>(), new ArrayList<>(), new ArrayList<>(), new ArrayList<>()};
+        this.respond_render_lists = (List<TreeSupply>[]) new ArrayList<?>[]{new ArrayList<>(), new ArrayList<>(), new ArrayList<>(), new ArrayList<>()};
         this.trees = loadTrees();
 
         this.sprite_sorter = sprite_sorter;

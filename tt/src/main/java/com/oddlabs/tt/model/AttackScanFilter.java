@@ -1,5 +1,6 @@
 package com.oddlabs.tt.model;
 
+import com.oddlabs.tt.fog.FogOfWar;
 import com.oddlabs.tt.pathfinder.Occupant;
 import com.oddlabs.tt.player.Player;
 import org.jspecify.annotations.NonNull;
@@ -58,7 +59,8 @@ public final class AttackScanFilter implements TargetPickingScanFilter {
 
     @Override
     public boolean filter(int grid_x, int grid_y, @NonNull Occupant occ) {
-        if (occ instanceof Selectable<?> s && !s.isDead() && owner.isEnemy(s.getOwner())) {
+        if (occ instanceof Selectable<?> s && !s.isDead() && owner.isEnemy(s.getOwner())
+                && !FogOfWar.unnoticed(owner, s)) {
             Priority priority = s.getAttackPriority();
             if (extended && priority == Priority.SHIP) // New Tides: a ship is no better than the workers for people
                 priority = max_range > TOWER_RANGE ? Priority.WARRIOR : Priority.PEON; // ashore, as good as a warrior for a crew

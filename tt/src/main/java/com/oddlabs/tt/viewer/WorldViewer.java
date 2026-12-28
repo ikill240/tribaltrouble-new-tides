@@ -14,6 +14,7 @@ import com.oddlabs.tt.delegate.GameStatsDelegate;
 import com.oddlabs.tt.delegate.InGameMainMenu;
 import com.oddlabs.tt.delegate.SelectionDelegate;
 import com.oddlabs.tt.event.LocalEventQueue;
+import com.oddlabs.tt.fog.FogOfWar;
 import com.oddlabs.tt.global.Globals;
 import com.oddlabs.tt.global.Settings;
 import com.oddlabs.tt.gui.ActionButtonPanel;
@@ -26,18 +27,18 @@ import com.oddlabs.tt.landscape.LandscapeTargetRespond;
 import com.oddlabs.tt.landscape.NotificationListener;
 import com.oddlabs.tt.landscape.World;
 import com.oddlabs.tt.landscape.WorldParameters;
-import com.oddlabs.tt.pathfinder.UnitGrid;
 import com.oddlabs.tt.model.Building;
 import com.oddlabs.tt.model.ExtendedCombat;
 import com.oddlabs.tt.model.GodPowers;
 import com.oddlabs.tt.model.Race;
 import com.oddlabs.tt.model.RacesResources;
 import com.oddlabs.tt.model.Selectable;
-import com.oddlabs.tt.model.Unit;
 import com.oddlabs.tt.model.Ship;
+import com.oddlabs.tt.model.Unit;
 import com.oddlabs.tt.net.DistributableTable;
 import com.oddlabs.tt.net.PeerHub;
 import com.oddlabs.tt.net.PlayerSlot;
+import com.oddlabs.tt.pathfinder.UnitGrid;
 import com.oddlabs.tt.player.AI;
 import com.oddlabs.tt.player.AdvancedAI;
 import com.oddlabs.tt.player.NativeChieftainAI;
@@ -477,7 +478,13 @@ public final class WorldViewer implements Animated, AutoCloseable, com.oddlabs.t
             UnitInfo[] unit_infos, int initial_gamespeed) {
         ResourceBundle bundle = ResourceBundle.getBundle(Player.class.getName());
         for (int i = 0; i < slots.length; i++) {
-            initPlayer(bundle, starting_locations[i], slots[i], players[i], unit_infos[i], initial_gamespeed);
+            // an AI starts with what its team sees
+            Object seen = slots[i].getType() == PlayerSlot.AI ? FogOfWar.enterIfFog(players[i]) : null;
+            try {
+                initPlayer(bundle, starting_locations[i], slots[i], players[i], unit_infos[i], initial_gamespeed);
+            } finally {
+                FogOfWar.leave(seen);
+            }
         }
     }
 

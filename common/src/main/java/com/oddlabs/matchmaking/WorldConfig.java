@@ -60,6 +60,7 @@ public final class WorldConfig implements Serializable {
     private final boolean free_form;
     private final boolean extended;
     private final boolean weather;
+    private final int fog_of_war;
     private final float magic1_cost;
     private final float magic2_cost;
     private final float magic3_cost;
@@ -114,6 +115,7 @@ public final class WorldConfig implements Serializable {
         this.free_form = b.free_form;
         this.extended = b.extended;
         this.weather = b.weather;
+        this.fog_of_war = b.fog_of_war;
         this.magic1_cost = b.magic1_cost;
         this.magic2_cost = b.magic2_cost;
         this.magic3_cost = b.magic3_cost;
@@ -268,6 +270,11 @@ public final class WorldConfig implements Serializable {
         return weather;
     }
 
+    /** 0 everything is visible, 1 fog of war, 2 fog of war over an island that is already explored. */
+    public int getFogOfWar() {
+        return fog_of_war;
+    }
+
     public boolean isExtended() {
         return extended;
     }
@@ -397,6 +404,7 @@ public final class WorldConfig implements Serializable {
         private boolean free_form = false;
         private boolean extended = false;
         private boolean weather = false;
+        private int fog_of_war = 0;
         private float magic1_cost = 40f;
         private float magic2_cost = 70f;
         private float magic3_cost = 120f;
@@ -561,6 +569,11 @@ public final class WorldConfig implements Serializable {
 
         public @NonNull Builder freeForm(boolean v) {
             this.free_form = v;
+            return this;
+        }
+
+        public @NonNull Builder fogOfWar(int v) {
+            this.fog_of_war = v;
             return this;
         }
 

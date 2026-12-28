@@ -79,6 +79,10 @@ public final class ExtendedTactics implements Animated {
         next_raid = Math.max(next_raid, seconds + 60f);
     }
 
+    public @NonNull Player getOwner() {
+        return owner;
+    }
+
     @Override
     public void animate(float t) {
         time += t;

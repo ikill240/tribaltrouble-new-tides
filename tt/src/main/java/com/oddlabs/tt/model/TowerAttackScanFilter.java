@@ -1,5 +1,6 @@
 package com.oddlabs.tt.model;
 
+import com.oddlabs.tt.fog.FogOfWar;
 import com.oddlabs.tt.model.weapon.IronAxeWeapon;
 import com.oddlabs.tt.model.weapon.IronSpearWeapon;
 import com.oddlabs.tt.model.weapon.RubberAxeWeapon;
@@ -96,7 +97,8 @@ public final class TowerAttackScanFilter implements TargetPickingScanFilter {
 
     @Override
     public boolean filter(int grid_x, int grid_y, @NonNull Occupant occ) {
-        if (!(occ instanceof Selectable<?> s) || s.isDead() || !owner.isEnemy(s.getOwner())) {
+        if (!(occ instanceof Selectable<?> s) || s.isDead() || !owner.isEnemy(s.getOwner())
+                || FogOfWar.unnoticed(owner, s)) {
             return false;
         }
 

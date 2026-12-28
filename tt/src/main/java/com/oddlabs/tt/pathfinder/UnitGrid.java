@@ -1,5 +1,6 @@
 package com.oddlabs.tt.pathfinder;
 
+import com.oddlabs.tt.fog.FogOfWar;
 import com.oddlabs.tt.landscape.HeightMap;
 import com.oddlabs.tt.util.DebugRender;
 import com.oddlabs.tt.util.Target;
@@ -44,7 +45,7 @@ public final class UnitGrid {
         Occupant[][] occupants = layers[layer].occupants;
         if (x < 0 || y < 0 || x >= occupants.length || y >= occupants.length)
             return false;
-        return filter.filter(x, y, occupants[y][x]);
+        return filter.filter(x, y, FogOfWar.active ? FogOfWar.mask(occupants[y][x]) : occupants[y][x]);
     }
 
     public @Nullable Target @NonNull [] findGridTargets(int center_grid_x, int center_grid_y, int num_targets,
@@ -139,7 +140,13 @@ public final class UnitGrid {
     }
 
     public @Nullable Occupant getOccupant(int grid_x, int grid_y, int layer) {
-        return layers[layer].occupants[grid_y][grid_x];
+        Occupant occupant = layers[layer].occupants[grid_y][grid_x];
+        return FogOfWar.active ? FogOfWar.mask(occupant) : occupant;
+    }
+
+    /** What really stands there on land, whether or not the computer player that is thinking knows of it. */
+    public @Nullable Occupant getOccupantRaw(int grid_x, int grid_y) {
+        return layers[LAND].occupants[grid_y][grid_x];
     }
 
     public void occupyGrid(int grid_x, int grid_y, Occupant occupant) {

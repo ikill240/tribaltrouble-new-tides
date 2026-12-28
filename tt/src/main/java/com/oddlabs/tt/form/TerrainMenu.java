@@ -252,6 +252,8 @@ public final class TerrainMenu extends Group {
     private final @NonNull CheckBox cb_free_form;
     private final @NonNull CheckBox cb_extended;
     private final @NonNull CheckBox cb_weather;
+    private final @NonNull PulldownMenu<Void> pm_fog_of_war;
+    private final @NonNull Group group_fog_of_war;
     // Was a plain local variable inside the constructor - promoted to a field alongside the other
     // bulk-apply controls above (cb_adaptive_ai_enabled/cb_free_for_all/cb_team_together) since
     // PulldownUpdatePlayersChangedListener (a genuine named inner class, not a local/anonymous one
@@ -880,6 +882,19 @@ public final class TerrainMenu extends Group {
         cb_ships.addCheckBoxListener(_ -> markModified());
         cb_weather.addCheckBoxListener(_ -> markModified());
 
+        group_fog_of_war = new Group();
+        Label label_fog_of_war = new Label(i18n("fog_of_war"), Skin.getSkin().getEditFont());
+        pm_fog_of_war = new PulldownMenu<>();
+        for (String key : new String[]{"fog_all_visible", "fog_normal", "fog_explored"}) // FogOfWar.ALL_VISIBLE, NORMAL, EXPLORED
+            pm_fog_of_war.addItem(new PulldownItem<>(i18n(key)));
+        PulldownButton<Void> pb_fog_of_war = new PulldownButton<>(gui_root, pm_fog_of_war, 0, 150);
+        group_fog_of_war.addChild(label_fog_of_war);
+        group_fog_of_war.addChild(pb_fog_of_war);
+        label_fog_of_war.place();
+        pb_fog_of_war.place(label_fog_of_war, RIGHT_MID);
+        group_fog_of_war.compileCanvas();
+        pm_fog_of_war.addItemChosenListener((_, _) -> markModified());
+
         // Magic costs and health multipliers - another sub-group, same organization pattern.
         Group group_costs_health = new Group();
         Label label_costs_health_header = new Label(i18n("costs_health_header"),
@@ -1292,6 +1307,7 @@ public final class TerrainMenu extends Group {
             cb_ships.place(cb_team_together, RIGHT_MID, Skin.getSkin().getFormData().objectSpacing());
             group_set_all_difficulty.place(cb_adaptive_ai_enabled, BOTTOM_LEFT,
                     Skin.getSkin().getFormData().sectionSpacing());
+            group_fog_of_war.place(group_set_all_difficulty, RIGHT_MID, Skin.getSkin().getFormData().sectionSpacing());
             if (com.oddlabs.tt.global.Edition.new_tides) { // the classic game has the original options only
                 roster_panel.addChild(cb_free_form);
                 roster_panel.addChild(cb_extended);
@@ -1299,6 +1315,7 @@ public final class TerrainMenu extends Group {
             } else if (Globals.SHIPS_ENABLED) {
                 roster_panel.addChild(cb_ships);
             }
+            roster_panel.addChild(group_fog_of_war);
             roster_panel.addChild(cb_adaptive_ai_enabled);
             roster_panel.addChild(cb_free_for_all);
             roster_panel.addChild(cb_team_together);
@@ -1479,8 +1496,10 @@ public final class TerrainMenu extends Group {
             } else if (Globals.SHIPS_ENABLED) {
                 standard.addChild(cb_ships);
             }
+            standard.addChild(group_fog_of_war);
             group_set_all_difficulty.place(cb_adaptive_ai_enabled, BOTTOM_LEFT,
                     Skin.getSkin().getFormData().sectionSpacing());
+            group_fog_of_war.place(group_set_all_difficulty, RIGHT_MID, Skin.getSkin().getFormData().sectionSpacing());
             group_race_team.place(group_set_all_difficulty, BOTTOM_LEFT,
                     Skin.getSkin().getFormData().sectionSpacing());
             standard.addChild(cb_adaptive_ai_enabled);
@@ -2078,27 +2097,35 @@ public final class TerrainMenu extends Group {
                                                                                                                                                                                                         cb_adaptive_ai_enabled.isMarked() ? com.oddlabs.tt.player.AdaptiveAIProfile.get().packedOpeningTiers() : -1) // the host's seed, used on every machine; the opening tiers it learned
                         .teamTogether(cb_team_together.isMarked()).freeForm(cb_free_form.isMarked()).extended(
                                 cb_extended.isMarked()).weatherEvents(com.oddlabs.tt.global.Edition.new_tides
-                                        && cb_weather.isMarked()).weather(weather).ships(ships).magic1Cost(
-                                                snapshotMagic1Cost()).magic2Cost(snapshotMagic2Cost()).magic3Cost(
-                                                        snapshotMagic3Cost()).extraMagicCost(3, snapshotExtraMagicCost(
-                                                                3)).extraMagicCost(4, snapshotExtraMagicCost(
-                                                                        4)).extraMagicCost(5, snapshotExtraMagicCost(
-                                                                                5)).extraMagicEnabled(3,
-                                                                                        snapshotExtraMagicEnabled(
-                                                                                                3)).extraMagicEnabled(4,
-                                                                                                        snapshotExtraMagicEnabled(
-                                                                                                                4)).extraMagicEnabled(
-                                                                                                                        5,
-                                                                                                                        snapshotExtraMagicEnabled(
-                                                                                                                                5)).buildingHealthMultiplier(
-                                                                                                                                        snapshotBuildingHealthMultiplier()).vikingChiefHealthMultiplier(
-                                                                                                                                                snapshotVikingChiefHealthMultiplier()).nativeChiefHealthMultiplier(
-                                                                                                                                                        snapshotNativeChiefHealthMultiplier()).unitRangeMultiplier(
-                                                                                                                                                                snapshotUnitRangeMultiplier()).armoryResourceCap(
-                                                                                                                                                                        snapshotArmoryResourceCap()).rockResourceCap(
-                                                                                                                                                                                snapshotRockResourceCap()).ironResourceCap(
-                                                                                                                                                                                        snapshotIronResourceCap()).rubberResourceCap(
-                                                                                                                                                                                                snapshotRubberResourceCap()).build(),
+                                        && cb_weather.isMarked()).weather(weather).ships(ships).fogOfWar(
+                                                pm_fog_of_war.getChosenItemIndex()).magic1Cost(
+                                                        snapshotMagic1Cost()).magic2Cost(
+                                                                snapshotMagic2Cost()).magic3Cost(
+                                                                        snapshotMagic3Cost()).extraMagicCost(3,
+                                                                                snapshotExtraMagicCost(
+                                                                                        3)).extraMagicCost(4,
+                                                                                                snapshotExtraMagicCost(
+                                                                                                        4)).extraMagicCost(
+                                                                                                                5,
+                                                                                                                snapshotExtraMagicCost(
+                                                                                                                        5)).extraMagicEnabled(
+                                                                                                                                3,
+                                                                                                                                snapshotExtraMagicEnabled(
+                                                                                                                                        3)).extraMagicEnabled(
+                                                                                                                                                4,
+                                                                                                                                                snapshotExtraMagicEnabled(
+                                                                                                                                                        4)).extraMagicEnabled(
+                                                                                                                                                                5,
+                                                                                                                                                                snapshotExtraMagicEnabled(
+                                                                                                                                                                        5)).buildingHealthMultiplier(
+                                                                                                                                                                                snapshotBuildingHealthMultiplier()).vikingChiefHealthMultiplier(
+                                                                                                                                                                                        snapshotVikingChiefHealthMultiplier()).nativeChiefHealthMultiplier(
+                                                                                                                                                                                                snapshotNativeChiefHealthMultiplier()).unitRangeMultiplier(
+                                                                                                                                                                                                        snapshotUnitRangeMultiplier()).armoryResourceCap(
+                                                                                                                                                                                                                snapshotArmoryResourceCap()).rockResourceCap(
+                                                                                                                                                                                                                        snapshotRockResourceCap()).ironResourceCap(
+                                                                                                                                                                                                                                snapshotIronResourceCap()).rubberResourceCap(
+                                                                                                                                                                                                                                        snapshotRubberResourceCap()).build(),
                 ingame_info,
                 new Menu.DefaultWorldInitAction(),
                 game,
@@ -2646,39 +2673,40 @@ public final class TerrainMenu extends Group {
                                                                                                                                                                                         cb_free_form.isMarked()).extended(
                                                                                                                                                                                                 cb_extended.isMarked()).weather(
                                                                                                                                                                                                         com.oddlabs.tt.global.Edition.new_tides
-                                                                                                                                                                                                                && cb_weather.isMarked()).ships(
-                                                                                                                                                                                                                        cb_ships.isMarked()).night(
-                                                                                                                                                                                                                                weather.isNight()).precip(
-                                                                                                                                                                                                                                        weather.getPrecip().ordinal()).magic1Cost(
-                                                                                                                                                                                                                                                snapshotMagic1Cost()).magic2Cost(
-                                                                                                                                                                                                                                                        snapshotMagic2Cost()).magic3Cost(
-                                                                                                                                                                                                                                                                snapshotMagic3Cost()).extraMagicCost(
-                                                                                                                                                                                                                                                                        3,
-                                                                                                                                                                                                                                                                        snapshotExtraMagicCost(
-                                                                                                                                                                                                                                                                                3)).extraMagicCost(
-                                                                                                                                                                                                                                                                                        4,
-                                                                                                                                                                                                                                                                                        snapshotExtraMagicCost(
-                                                                                                                                                                                                                                                                                                4)).extraMagicCost(
-                                                                                                                                                                                                                                                                                                        5,
-                                                                                                                                                                                                                                                                                                        snapshotExtraMagicCost(
-                                                                                                                                                                                                                                                                                                                5)).extraMagicEnabled(
-                                                                                                                                                                                                                                                                                                                        3,
-                                                                                                                                                                                                                                                                                                                        snapshotExtraMagicEnabled(
-                                                                                                                                                                                                                                                                                                                                3)).extraMagicEnabled(
-                                                                                                                                                                                                                                                                                                                                        4,
-                                                                                                                                                                                                                                                                                                                                        snapshotExtraMagicEnabled(
-                                                                                                                                                                                                                                                                                                                                                4)).extraMagicEnabled(
-                                                                                                                                                                                                                                                                                                                                                        5,
-                                                                                                                                                                                                                                                                                                                                                        snapshotExtraMagicEnabled(
-                                                                                                                                                                                                                                                                                                                                                                5)).buildingHealthMultiplier(
-                                                                                                                                                                                                                                                                                                                                                                        snapshotBuildingHealthMultiplier()).vikingChiefHealthMultiplier(
-                                                                                                                                                                                                                                                                                                                                                                                snapshotVikingChiefHealthMultiplier()).nativeChiefHealthMultiplier(
-                                                                                                                                                                                                                                                                                                                                                                                        snapshotNativeChiefHealthMultiplier()).unitRangeMultiplier(
-                                                                                                                                                                                                                                                                                                                                                                                                snapshotUnitRangeMultiplier()).armoryResourceCap(
-                                                                                                                                                                                                                                                                                                                                                                                                        snapshotArmoryResourceCap()).rockResourceCap(
-                                                                                                                                                                                                                                                                                                                                                                                                                snapshotRockResourceCap()).ironResourceCap(
-                                                                                                                                                                                                                                                                                                                                                                                                                        snapshotIronResourceCap()).rubberResourceCap(
-                                                                                                                                                                                                                                                                                                                                                                                                                                snapshotRubberResourceCap()).build();
+                                                                                                                                                                                                                && cb_weather.isMarked()).fogOfWar(
+                                                                                                                                                                                                                        pm_fog_of_war.getChosenItemIndex()).ships(
+                                                                                                                                                                                                                                cb_ships.isMarked()).night(
+                                                                                                                                                                                                                                        weather.isNight()).precip(
+                                                                                                                                                                                                                                                weather.getPrecip().ordinal()).magic1Cost(
+                                                                                                                                                                                                                                                        snapshotMagic1Cost()).magic2Cost(
+                                                                                                                                                                                                                                                                snapshotMagic2Cost()).magic3Cost(
+                                                                                                                                                                                                                                                                        snapshotMagic3Cost()).extraMagicCost(
+                                                                                                                                                                                                                                                                                3,
+                                                                                                                                                                                                                                                                                snapshotExtraMagicCost(
+                                                                                                                                                                                                                                                                                        3)).extraMagicCost(
+                                                                                                                                                                                                                                                                                                4,
+                                                                                                                                                                                                                                                                                                snapshotExtraMagicCost(
+                                                                                                                                                                                                                                                                                                        4)).extraMagicCost(
+                                                                                                                                                                                                                                                                                                                5,
+                                                                                                                                                                                                                                                                                                                snapshotExtraMagicCost(
+                                                                                                                                                                                                                                                                                                                        5)).extraMagicEnabled(
+                                                                                                                                                                                                                                                                                                                                3,
+                                                                                                                                                                                                                                                                                                                                snapshotExtraMagicEnabled(
+                                                                                                                                                                                                                                                                                                                                        3)).extraMagicEnabled(
+                                                                                                                                                                                                                                                                                                                                                4,
+                                                                                                                                                                                                                                                                                                                                                snapshotExtraMagicEnabled(
+                                                                                                                                                                                                                                                                                                                                                        4)).extraMagicEnabled(
+                                                                                                                                                                                                                                                                                                                                                                5,
+                                                                                                                                                                                                                                                                                                                                                                snapshotExtraMagicEnabled(
+                                                                                                                                                                                                                                                                                                                                                                        5)).buildingHealthMultiplier(
+                                                                                                                                                                                                                                                                                                                                                                                snapshotBuildingHealthMultiplier()).vikingChiefHealthMultiplier(
+                                                                                                                                                                                                                                                                                                                                                                                        snapshotVikingChiefHealthMultiplier()).nativeChiefHealthMultiplier(
+                                                                                                                                                                                                                                                                                                                                                                                                snapshotNativeChiefHealthMultiplier()).unitRangeMultiplier(
+                                                                                                                                                                                                                                                                                                                                                                                                        snapshotUnitRangeMultiplier()).armoryResourceCap(
+                                                                                                                                                                                                                                                                                                                                                                                                                snapshotArmoryResourceCap()).rockResourceCap(
+                                                                                                                                                                                                                                                                                                                                                                                                                        snapshotRockResourceCap()).ironResourceCap(
+                                                                                                                                                                                                                                                                                                                                                                                                                                snapshotIronResourceCap()).rubberResourceCap(
+                                                                                                                                                                                                                                                                                                                                                                                                                                        snapshotRubberResourceCap()).build();
     }
 
     private void applyWorldConfig(@NonNull WorldConfig world) {
@@ -2730,6 +2758,7 @@ public final class TerrainMenu extends Group {
         cb_free_form.setMarked(world.isFreeForm());
         cb_extended.setMarked(world.isExtended());
         cb_weather.setMarked(world.isWeather());
+        pm_fog_of_war.chooseItem(Math.clamp(world.getFogOfWar(), 0, pm_fog_of_war.getSize() - 1));
         slider_magic1_cost.setValue(Math.round(Math.clamp(world.getMagic1Cost(), MIN_MAGIC_COST, MAX_MAGIC_COST)));
         slider_magic2_cost.setValue(Math.round(Math.clamp(world.getMagic2Cost(), MIN_MAGIC_COST, MAX_MAGIC_COST)));
         slider_magic3_cost.setValue(Math.round(Math.clamp(world.getMagic3Cost(), MIN_MAGIC_COST, MAX_MAGIC_COST)));

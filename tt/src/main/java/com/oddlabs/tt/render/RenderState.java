@@ -1,12 +1,13 @@
 package com.oddlabs.tt.render;
 
 import com.oddlabs.tt.camera.CameraState;
+import com.oddlabs.tt.fog.FogOfWar;
 import com.oddlabs.tt.global.Globals;
 import com.oddlabs.tt.landscape.LandscapeTargetRespond;
 import com.oddlabs.tt.model.Abilities;
 import com.oddlabs.tt.model.Building;
-import com.oddlabs.tt.model.ElementVisitor;
 import com.oddlabs.tt.model.Element;
+import com.oddlabs.tt.model.ElementVisitor;
 import com.oddlabs.tt.model.Model;
 import com.oddlabs.tt.model.Plants;
 import com.oddlabs.tt.model.RacesResources;
@@ -195,6 +196,8 @@ final class RenderState implements ElementVisitor {
 
     private <S extends Selectable<?>> void visitSelectable(@NonNull ModelVisitor<S> visitor, @NonNull S selectable,
             float z_offset, float selection_radius, float selection_height) {
+        if (FogOfWar.hiddenFromViewer(selectable))
+            return;
         boolean in_view = !picking || (selectable.isEnabled() && (visible_override || pickingInFrustum(selectable,
                 camera.getFrustum(), z_offset, selection_radius, selection_height)));
         if (in_view) {

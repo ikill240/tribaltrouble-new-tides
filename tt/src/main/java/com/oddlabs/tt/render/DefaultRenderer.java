@@ -1,26 +1,17 @@
 package com.oddlabs.tt.render;
 
-import java.util.function.Consumer;
-
-import org.joml.Matrix4f;
-import org.joml.Vector3f;
-import org.jspecify.annotations.NonNull;
-import org.jspecify.annotations.Nullable;
-import org.lwjgl.opengl.GL11;
-
-import org.lwjgl.opengl.GL20;
-import org.lwjgl.opengl.GL30;
-
 import com.oddlabs.tt.camera.CameraState;
 import com.oddlabs.tt.event.LocalEventQueue;
+import com.oddlabs.tt.fog.FogOfWar;
 import com.oddlabs.tt.global.BoundingMode;
 import com.oddlabs.tt.global.Globals;
 import com.oddlabs.tt.global.Settings;
 import com.oddlabs.tt.gui.GUIRoot;
+import com.oddlabs.tt.gui.ToolTip;
 import com.oddlabs.tt.landscape.World;
 import com.oddlabs.tt.model.Building;
-import com.oddlabs.tt.model.Unit;
 import com.oddlabs.tt.model.Ship;
+import com.oddlabs.tt.model.Unit;
 import com.oddlabs.tt.player.Player;
 import com.oddlabs.tt.render.shader.DebugMeshShader;
 import com.oddlabs.tt.render.shader.DebugShaderRenderer;
@@ -34,11 +25,19 @@ import com.oddlabs.tt.scenery.Sky;
 import com.oddlabs.tt.scenery.Water;
 import com.oddlabs.tt.util.DebugRender;
 import com.oddlabs.tt.util.Target;
-import com.oddlabs.tt.gui.ToolTip;
 import com.oddlabs.tt.viewer.AmbientAudio;
 import com.oddlabs.tt.viewer.Cheat;
 import com.oddlabs.tt.viewer.Selection;
 import com.oddlabs.tt.viewer.SpectatorView;
+import org.joml.Matrix4f;
+import org.joml.Vector3f;
+import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
+import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL20;
+import org.lwjgl.opengl.GL30;
+
+import java.util.function.Consumer;
 
 public final class DefaultRenderer implements UIRenderer, AutoCloseable {
 
@@ -89,6 +88,7 @@ public final class DefaultRenderer implements UIRenderer, AutoCloseable {
 
     private @Nullable Building selected_building;
     private final @Nullable SpectatorView spectator_view;
+    private final @Nullable FogOverlay fog_overlay; // what the local team doesn't see, null without fog of war
     private boolean suppressTeamHighlight;
 
     private void setDrawBuffers(boolean mask) {
@@ -114,6 +114,9 @@ public final class DefaultRenderer implements UIRenderer, AutoCloseable {
         this.picker = picker;
         this.selection = selection;
         this.spectator_view = spectator_view;
+        FogOfWar.setViewer(spectator_view == null ? local_player : null); // (a spectator sees everything)
+        FogOfWar fog = spectator_view == null ? world.getFogOfWar() : null;
+        this.fog_overlay = fog == null ? null : new FogOverlay(fog);
         this.element_renderer = new ElementRenderer<>(local_player, render_queues, picker, false, sprite_sorter,
                 selection, spectator_view);
         this.tree_renderer = new TreeRenderer(cheat, sprite_sorter, picker.getRespondManager(), treeSpriteRenderer);
@@ -274,6 +277,8 @@ public final class DefaultRenderer implements UIRenderer, AutoCloseable {
         if (Globals.process_landscape) {
             landscape_renderer.prepareAll(frustum_state, false, reflectionPass);
             landscape_renderer.render(context, frustum_state, modelViewStack, projectionStack);
+            if (fog_overlay != null && !reflectionPass)
+                fog_overlay.render(context, landscape_renderer);
         }
         // Trees & Units write to mask -> Enable Mask Buffer
         setDrawBuffers(true);
@@ -502,6 +507,8 @@ public final class DefaultRenderer implements UIRenderer, AutoCloseable {
 
     @Override
     public void close() {
+        if (fog_overlay != null)
+            fog_overlay.close();
         sunViewFBO.close();
         emitterRenderer.close();
         lightningRenderer.close();

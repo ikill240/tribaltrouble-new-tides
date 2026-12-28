@@ -65,6 +65,10 @@ public final class ExtendedAIPlan implements Animated {
         owner.getWorld().getAnimationManagerGameTime().registerAnimation(this);
     }
 
+    public @NonNull Player getOwner() {
+        return owner;
+    }
+
     @Override
     public void animate(float t) {
         time += t;
@@ -429,6 +433,7 @@ public final class ExtendedAIPlan implements Animated {
                 continue;
             for (DeployType t : list) {
                 if (b.getDeployContainer(t) instanceof ResearchContainer rc && !rc.isResearching()
+                        && (rc.getUpgrade() != ResearchContainer.FAR_SIGHT || owner.getWorld().getFogOfWar() != null)
                         && !owner.isResearching(rc.getUpgrade()) && rc.canAfford()) {
                     owner.deployUnits(b, t, 1);
                     return;

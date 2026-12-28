@@ -1,6 +1,7 @@
 package com.oddlabs.tt.player;
 
 import com.oddlabs.matchmaking.Game;
+import com.oddlabs.tt.fog.FogOfWar;
 import com.oddlabs.tt.gamemode.GameModeRegistry;
 import com.oddlabs.tt.global.Settings;
 import com.oddlabs.tt.landscape.LandscapeTarget;
@@ -898,11 +899,13 @@ public final class Player implements PlayerInterface {
     }
 
     public @NonNull SupplyContainer getUnitCountContainer() {
-        return unit_count;
+        SupplyContainer known = FogOfWar.active ? FogOfWar.countFor(this, true) : null;
+        return known != null ? known : unit_count;
     }
 
     public @NonNull SupplyContainer getBuildingCountContainer() {
-        return building_count;
+        SupplyContainer known = FogOfWar.active ? FogOfWar.countFor(this, false) : null;
+        return known != null ? known : building_count;
     }
 
     public void setActiveChieftain(Unit chieftain) {
@@ -1517,7 +1520,17 @@ public final class Player implements PlayerInterface {
     private static final int HUMAN_OVERRIDE_TICKS = 300;
 
     public float getStartX() {
+        float believed = FogOfWar.active ? FogOfWar.believedStart(this, 0) : Float.NaN;
+        return Float.isNaN(believed) ? start_x : believed;
+    }
+
+    /** Where the tribe really started, whatever the computer player that is thinking believes. */
+    public float realStartX() {
         return start_x;
+    }
+
+    public float realStartY() {
+        return start_y;
     }
 
     public void setStartX(float x) {
@@ -1525,7 +1538,8 @@ public final class Player implements PlayerInterface {
     }
 
     public float getStartY() {
-        return start_y;
+        float believed = FogOfWar.active ? FogOfWar.believedStart(this, 1) : Float.NaN;
+        return Float.isNaN(believed) ? start_y : believed;
     }
 
     public void setStartY(float y) {
@@ -1565,6 +1579,12 @@ public final class Player implements PlayerInterface {
     }
 
     public @NonNull Army getUnits() {
+        Army known = FogOfWar.active ? FogOfWar.unitsFor(this) : null;
+        return known != null ? known : units;
+    }
+
+    /** All of the tribe's units and buildings, whatever the computer player that is thinking knows of them. */
+    public @NonNull Army realUnits() {
         return units;
     }
 

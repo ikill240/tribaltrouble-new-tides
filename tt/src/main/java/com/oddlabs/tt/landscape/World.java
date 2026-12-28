@@ -3,6 +3,7 @@ package com.oddlabs.tt.landscape;
 import com.oddlabs.matchmaking.GameMode;
 import com.oddlabs.tt.animation.AnimationManager;
 import com.oddlabs.tt.event.LocalEventQueue;
+import com.oddlabs.tt.fog.FogOfWar;
 import com.oddlabs.tt.form.ProgressForm;
 import com.oddlabs.tt.global.Settings;
 import com.oddlabs.tt.model.AbstractElementNode;
@@ -19,13 +20,11 @@ import com.oddlabs.tt.render.RenderQueues;
 import com.oddlabs.tt.resource.FogInfo;
 import com.oddlabs.tt.resource.WorldInfo;
 import org.joml.Vector4fc;
-
-import java.util.Arrays;
-import java.util.List;
-
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
+import java.util.Arrays;
+import java.util.List;
 import java.util.Random;
 
 public final class World {
@@ -149,6 +148,7 @@ public final class World {
                 player.init(new float[]{c, c});
             }
         }
+        world.fog_of_war = FogOfWar.create(world, world_params);
         return world;
     }
 
@@ -227,12 +227,20 @@ public final class World {
         }
     }
 
+    private @Nullable FogOfWar fog_of_war; // null: everything is visible
+
+    public @Nullable FogOfWar getFogOfWar() {
+        return fog_of_war;
+    }
+
     public void tick(float t) {
         // Speed-scaled simulated game-seconds for this tick - identical to what's passed into
         // runAnimations() below (and from there into every Unit's doAnimate(), which is what decays
         // Chiefs Courage buff durations). Reusing this same value for the cooldown tick keeps the
         // cooldown and the buff's own duration consistent with each other under game-speed changes.
         float game_time_t = getSecondsPerTick() * t / AnimationManager.ANIMATION_SECONDS_PER_TICK;
+        if (fog_of_war != null)
+            fog_of_war.tick();
         for (Player player : getPlayers()) { // advance each player's Chiefs Courage cooldown exactly once per world tick
             player.tickChiefsCourageCooldown(game_time_t); // NOT done from Unit.doAnimate(), which runs once per unit per tick and would over-decrement a per-player resource
             if (getTick() % 40 == 7) {

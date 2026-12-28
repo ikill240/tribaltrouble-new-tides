@@ -4,13 +4,15 @@ import com.oddlabs.event.Deterministic;
 import com.oddlabs.net.MonotoneTimeManager;
 import com.oddlabs.net.NetworkSelector;
 import com.oddlabs.tt.event.LocalEventQueue;
-import com.oddlabs.tt.steam.SteamManager;
+import com.oddlabs.tt.fog.FogOfWar;
 import com.oddlabs.tt.form.QuitForm;
 import com.oddlabs.tt.global.Globals;
 import com.oddlabs.tt.global.Settings;
 import com.oddlabs.tt.gui.GUI;
 import com.oddlabs.tt.pathfinder.PathFinder;
+import com.oddlabs.tt.player.Player;
 import com.oddlabs.tt.render.Renderer;
+import com.oddlabs.tt.steam.SteamManager;
 import com.oddlabs.tt.util.StatCounter;
 import com.oddlabs.tt.util.StateChecksum;
 import org.jspecify.annotations.NonNull;
@@ -267,6 +269,20 @@ public final class AnimationManager {
     }
 
     private void animateOne(@NonNull Animated a, float t) {
+        Player eyes = FogOfWar.active ? FogOfWar.observerFor(a) : null;
+        if (eyes == null) {
+            animateSafely(a, t);
+            return;
+        }
+        Player before = FogOfWar.enter(eyes); // a computer player thinks with what its team has seen
+        try {
+            animateSafely(a, t);
+        } finally {
+            FogOfWar.leavePlayer(before);
+        }
+    }
+
+    private void animateSafely(@NonNull Animated a, float t) {
         if (!contain_errors) {
             a.animate(t);
             return;

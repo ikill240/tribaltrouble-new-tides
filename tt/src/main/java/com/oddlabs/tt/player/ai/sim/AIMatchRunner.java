@@ -72,7 +72,8 @@ public final class AIMatchRunner {
     /** Directory for the expert AIs' game logs, as in real games, or null. */
     private static String log_dir;
     /** Race of each player slot: v for vikings, n for natives; slots beyond the string are vikings. */
-    private static String races = "vv";
+    private static String races = "vv"; // a letter per tribe: v, n, or f(rost) e(mber) s(torm) t(ide) q(uarry: stone)
+    private static int fog_mode; // FogOfWar.ALL_VISIBLE, NORMAL or EXPLORED
     /** In lineup games: each team's material at the end of the last game, and whether teams are ranked by it. */
     private static boolean lineup_mode;
     private static float[] last_team_material = new float[0];
@@ -110,6 +111,7 @@ public final class AIMatchRunner {
                 case "--pa" -> overrides_a = args[++i];
                 case "--pb" -> overrides_b = args[++i];
                 case "--races" -> races = args[++i];
+                case "--fog" -> fog_mode = Integer.parseInt(args[++i]);
                 case "--log" -> log_dir = args[++i];
                 case "--vs" -> vs = Integer.parseInt(args[++i]);
                 case "--ffa" -> ffa = true;
@@ -319,8 +321,8 @@ public final class AIMatchRunner {
         };
         WorldParameters params = WorldParameters.builder().initialGameSpeed(Game.GAMESPEED_NORMAL).mapcode(
                 "").initialUnitCount(20).maxUnitCount(extended ? Player.NEW_TIDES_MAX_UNIT_COUNT : 250).mapSize( // New Tides' own cap
-                        map_size).maxBuildingCount(20).extended(extended).weatherEvents(weather).mode(
-                                game_mode).kothStatueCount(statues).build();
+                        map_size).maxBuildingCount(extended ? 40 : 20).fogOfWar(fog_mode).extended(
+                                extended).weatherEvents(weather).mode(game_mode).kothStatueCount(statues).build();
         WorldInfo world_info = generator.generate(infos.length, params.getInitialUnitCount(), .5f, false, null);
         AudioImplementation audio = audio_params -> new AbstractAudioPlayer(null, audio_params) {
         };

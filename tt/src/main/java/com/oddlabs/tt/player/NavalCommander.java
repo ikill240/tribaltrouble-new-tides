@@ -77,6 +77,10 @@ public final class NavalCommander implements Animated {
         owner.getWorld().getAnimationManagerGameTime().registerAnimation(this);
     }
 
+    public @NonNull Player getOwner() {
+        return owner;
+    }
+
     @Override
     public void animate(float t) {
         time += t;

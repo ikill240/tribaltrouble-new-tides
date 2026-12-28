@@ -419,7 +419,7 @@ public abstract class AI implements Animated {
         return owner.getWorld().getUnitGrid();
     }
 
-    protected final @NonNull Player getOwner() {
+    public final @NonNull Player getOwner() {
         return owner;
     }
 

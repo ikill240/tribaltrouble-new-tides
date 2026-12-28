@@ -244,6 +244,16 @@ public abstract class Selectable<T extends Template> extends Model implements Ta
         }
     }
 
+    private int fog_known; // fog of war: the teams (a bit per team slot) that have seen this building
+
+    public final boolean isFogKnown(int slot) {
+        return (fog_known & 1 << slot) != 0;
+    }
+
+    public final void setFogKnown(int slot) {
+        fog_known |= 1 << slot;
+    }
+
     @Override
     protected final void register() {
         super.register();

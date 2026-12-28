@@ -1,5 +1,6 @@
 package com.oddlabs.tt.gui;
 
+import com.oddlabs.tt.fog.FogOfWar;
 import com.oddlabs.tt.model.Counters;
 import com.oddlabs.tt.model.DeployType;
 import com.oddlabs.tt.model.ElementalTribe;
@@ -155,6 +156,9 @@ public final class UnitInfoText {
         StringBuilder sb = new StringBuilder(i18n("health_now", u.getHitPoints(), u.getEffectiveMaxHitPoints()));
         if (u.getGodKind() != GodPowers.NONE)
             sb.append("  ").append(i18n("god_kills", u.getGodKills()));
+        if (FogOfWar.hides(u)) {
+            sb.append("  ").append(i18n("hidden"));
+        }
         int elite = u.getEliteKind(); // rank and experience
         if (elite != com.oddlabs.tt.model.ElitePowers.NONE) {
             int rank = com.oddlabs.tt.model.ElitePowers.rank(u);
