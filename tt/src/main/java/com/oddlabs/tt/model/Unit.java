@@ -90,15 +90,17 @@ public class Unit extends Selectable<UnitTemplate> implements Occupant, Movable 
         final float attack_speed_mult;
         final float combat_mult;
         final float cooldown_reduction;
+        final boolean chiefs; // the Chief's Courage itself, and not an aura, a spell or a war cry
 
         CourageStack(float duration, float speed_mult, float range_bonus, float attack_speed_mult,
-                float combat_mult, float cooldown_reduction) {
+                float combat_mult, float cooldown_reduction, boolean chiefs) {
             this.time_remaining = duration;
             this.speed_mult = speed_mult;
             this.range_bonus = range_bonus;
             this.attack_speed_mult = attack_speed_mult;
             this.combat_mult = combat_mult;
             this.cooldown_reduction = cooldown_reduction;
+            this.chiefs = chiefs;
         }
     }
 
@@ -127,6 +129,8 @@ public class Unit extends Selectable<UnitTemplate> implements Occupant, Movable 
     private static final float COURAGE_RANGE_BONUS = 5f; // og 3
     private static final float COURAGE_ATTACK_SPEED_MULT = 2.5f; // og 1.23
     private static final float COURAGE_COMBAT_MULT = 1.75f; // og 1.15
+    // New Tides: it grows with every use, but is always over some time before the chieftain can call for it again
+    private static final float COURAGE_LONGEST = Player.CHIEFS_COURAGE_COOLDOWN_SECONDS - 10f;
     // Flat magic-cooldown-reduction fraction Chiefs Courage grants to the caster's own army AND
     // their allies (via the ally loop in triggerChiefsCourage()) - see that method's own comments
     // for why this is deliberately NOT part of the escalating buff set.
@@ -221,6 +225,7 @@ public class Unit extends Selectable<UnitTemplate> implements Occupant, Movable 
     private float mount_offset = 0;
     private Building mounted_building;
     private float range_bonus;
+    private float ship_reach;
 
     public Unit(@NonNull Player owner, float x, float y, @Nullable Target rally_point,
             @NonNull UnitTemplate unit_template) {
@@ -696,6 +701,15 @@ public class Unit extends Selectable<UnitTemplate> implements Occupant, Movable 
         range_bonus += amount;
     }
 
+    /** What a place on a ship adds to his reach. It ends when he leaves the ship, whichever way. */
+    public final void setShipReach(float reach) {
+        if (fightsHandToHand())
+            reach = 0f;
+        if (reach != ship_reach)
+            range_bonus += reach - ship_reach;
+        ship_reach = reach;
+    }
+
     @Override
     public final AttackScanFilter.@NonNull Priority getAttackPriority() {
         assert !isDead();
@@ -755,8 +769,28 @@ public class Unit extends Selectable<UnitTemplate> implements Occupant, Movable 
         return courage_combat_mult;
     }
 
+    /** A boost from an aura, a spell or a war cry. It gives those who fight hand to hand no reach. */
     public final void applyCourageBuff(float duration, float speed_mult, float extra_range, float attack_speed_mult,
             float combat_mult, float cooldown_reduction) {
+        addCourage(duration, speed_mult, fightsHandToHand() ? 0f : extra_range, attack_speed_mult, combat_mult,
+                cooldown_reduction, false);
+    }
+
+    /** New Tides: a chieftain or a fighter who has nothing to throw. */
+    private boolean fightsHandToHand() {
+        return getOwner().getWorld().isExtended() && getWeaponFactory().getRange() <= 1f;
+    }
+
+    /** Only the Chief's Courage lets those who fight hand to hand strike from afar (see CourageAttacks). */
+    public final boolean isUnderChiefsCourage() {
+        for (CourageStack stack : courage_stacks)
+            if (stack.chiefs)
+                return true;
+        return false;
+    }
+
+    private void addCourage(float duration, float speed_mult, float extra_range, float attack_speed_mult,
+            float combat_mult, float cooldown_reduction, boolean chiefs) {
         if (isDead())
             return;
         // Pushes a new independent stack instead of overwriting the fields directly - a second
@@ -772,7 +806,7 @@ public class Unit extends Selectable<UnitTemplate> implements Occupant, Movable 
             }
         }
         courage_stacks.add(new CourageStack(duration, speed_mult, extra_range, attack_speed_mult, combat_mult,
-                cooldown_reduction));
+                cooldown_reduction, chiefs));
         recomputeCourageTotals();
     }
 
@@ -794,10 +828,6 @@ public class Unit extends Selectable<UnitTemplate> implements Occupant, Movable 
             case 1 -> 12;
             default -> 15;
         };
-    }
-
-    public final int getCourageStacks() {
-        return courage_stacks.size();
     }
 
     private void recomputeCourageTotals() {
@@ -880,6 +910,7 @@ public class Unit extends Selectable<UnitTemplate> implements Occupant, Movable 
             supply_container.resetSupply(LeftPaddle.class);
             supply_container.resetSupply(RightPaddle.class);
         }
+        setShipReach(0f);
         mounted_building = null;
     }
 
@@ -1849,9 +1880,11 @@ public class Unit extends Selectable<UnitTemplate> implements Occupant, Movable 
         float combat_mult = 1f + (COURAGE_COMBAT_MULT - 1f) * escalation;
         float range_bonus_value = COURAGE_RANGE_BONUS * escalation;
         float escalated_duration = duration * escalation;
-        if (getOwner().getWorld().isExtended()) // Courage Mastery, +25 % per level
+        if (getOwner().getWorld().isExtended()) { // Courage Mastery, +25 % per level
             escalated_duration *= 1f + .25f * getOwner().getUpgradeLevel(
                     com.oddlabs.tt.model.ResearchContainer.COURAGE_MASTERY);
+            escalated_duration = Math.min(escalated_duration, COURAGE_LONGEST);
+        }
 
         // Reaches every teammate's units too (not just the caster's own army), per explicit
         // request - looping over all world players and filtering by isAlly() (rather than e.g. a
@@ -1875,8 +1908,8 @@ public class Unit extends Selectable<UnitTemplate> implements Occupant, Movable 
                     float dy = unit.getPositionY() - caster_y;
                     if (dx * dx + dy * dy > COURAGE_RADIUS * COURAGE_RADIUS)
                         continue; // too far away from the caster to feel the effect
-                    unit.applyCourageBuff(escalated_duration, speed_mult, range_bonus_value,
-                            attack_speed_mult, combat_mult, COOLDOWN_REDUCTION);
+                    unit.addCourage(escalated_duration, speed_mult, range_bonus_value,
+                            attack_speed_mult, combat_mult, COOLDOWN_REDUCTION, true);
                 }
             }
         }

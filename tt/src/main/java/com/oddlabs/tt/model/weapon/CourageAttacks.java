@@ -39,11 +39,10 @@ public final class CourageAttacks {
     public static final int SHOCK = 2;
     public static final int ON_BUILDING = 4;
 
-    /** Answers false when this is a matter for his ordinary weapon. */
+    /** For an attack begun under the Chief's Courage. Answers false when this is a matter for his ordinary weapon. */
     public static boolean strike(Unit src, Selectable<?> target, float factor) {
         if (
-            src.getCourageStacks() == 0 ||
-                    !src.getOwner().getWorld().isExtended() ||
+            !src.getOwner().getWorld().isExtended() ||
                     target == null ||
                     target.isDead() ||
                     src.getWeaponFactory().getRange() > 1f

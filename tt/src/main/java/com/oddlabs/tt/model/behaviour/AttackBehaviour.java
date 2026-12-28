@@ -22,6 +22,7 @@ public final class AttackBehaviour implements Behaviour {
     private final ShipAllocation allocation;
     private final Ship ship;
     private final float seconds_per_attack;
+    private final boolean courage; // the Chief's Courage was on him when he drew back his arm
     private float anim_time;
     private @NonNull AttackState state = AttackState.THROWING;
 
@@ -34,6 +35,7 @@ public final class AttackBehaviour implements Behaviour {
         }
         this.allocation = null;
         this.ship = null;
+        this.courage = unit.isUnderChiefsCourage();
         this.seconds_per_attack = BASE_SECONDS_PER_ATTACK / unit.getCourageAttackSpeedMultiplier();
         anim_time = unit.getWeaponFactory().getSecondsPerRelease(1f / seconds_per_attack);
         unit.switchAnimation(1f / seconds_per_attack, Unit.Animation.THROWING);
@@ -48,6 +50,7 @@ public final class AttackBehaviour implements Behaviour {
         }
         this.ship = ship;
         this.allocation = allocation;
+        this.courage = unit.isUnderChiefsCourage();
         this.seconds_per_attack = BASE_SECONDS_PER_ATTACK / unit.getCourageAttackSpeedMultiplier();
         anim_time = unit.getWeaponFactory().getSecondsPerRelease(1f / seconds_per_attack);
         unit.switchAnimation(1f / seconds_per_attack, Unit.Animation.THROWING);
@@ -70,7 +73,7 @@ public final class AttackBehaviour implements Behaviour {
                 updateAttack(t);
                 if (anim_time <= 0) {
                     float factor = (unit.isMounted() ? 3f : 1f) * unit.getCourageCombatMultiplier();
-                    if (!CourageAttacks.strike(unit, target, factor))
+                    if (!courage || !CourageAttacks.strike(unit, target, factor))
                         unit.getWeaponFactory().attack(unit, target, factor);
                     if (unit.isDead())
                         yield State.DONE; // struck down by its own blow (the target's thorns, say)

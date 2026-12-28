@@ -24,7 +24,8 @@ combat are the original game's.
   earth beats lightning and ice beats earth (`model/ElementalTribe.java`, `model/Elements.java`).
 - **Courage.** While the Chief's Courage lasts, a native chief throws lightning and a viking chief blows a blast of wind,
   either on up to three enemies, and melee fighters throw their weapons or break the ground open
-  (`model/weapon/CourageAttacks.java`).
+  (`model/weapon/CourageAttacks.java`). Only the Chief's Courage does this: it is always over ten seconds before it can be
+  called for again, and other boosts, such as a totem, a rally spell or a place on a ship, give them no reach.
 - **High ground and missed shots.** From above a throw is surer and longer and a blow harder, from below a little less so.
   A weapon that misses strikes whoever stands behind, a building, the ground or the water.
 - **Home ground.** A tribe hits a little harder on its own kind of island, by its own hour (day or night, as the match was

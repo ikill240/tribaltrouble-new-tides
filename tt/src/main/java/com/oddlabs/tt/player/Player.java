@@ -322,7 +322,7 @@ public final class Player implements PlayerInterface {
     // at all. Expressed in the same "simulated seconds" unit as Unit's courage_stacks duration (see
     // Unit.CourageStack), so this cooldown and the buff's own duration speed up/slow down together
     // under game-speed changes instead of drifting relative to each other.
-    private static final float CHIEFS_COURAGE_COOLDOWN_SECONDS = 40f; // og 20
+    public static final float CHIEFS_COURAGE_COOLDOWN_SECONDS = 40f; // og 20
     // Remaining cooldown, in the same simulated game-seconds unit as above; <= 0 means ready to
     // trigger again. Decremented once per world tick by World.tick() -> tickChiefsCourageCooldown()
     // (NOT from per-unit doAnimate(), which would decrement it once per UNIT per tick instead of

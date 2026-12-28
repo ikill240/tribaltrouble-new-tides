@@ -601,7 +601,7 @@ public final class ShipHR {
                     unit2row.put(unit, row);
                     ShipAllocation alloc = row.getAllocation(unit);
                     if (alloc.getRole() == ShipAllocation.FIGHTING && !unit.isChieftain()) {
-                        unit.increaseRange(WARRIOR_INCREASE);
+                        unit.setShipReach(WARRIOR_INCREASE);
                     }
                     return alloc;
                 }
@@ -630,13 +630,10 @@ public final class ShipHR {
         Row row = unit2row.get(unit);
         if (row == null)
             return;
-        ShipAllocation alloc = row.getAllocation(unit);
         row.exit(unit);
         unit2row.remove(unit);
         unit.setReference(null);
         unit.unmount();
-        if (alloc != null && alloc.getRole() == ShipAllocation.FIGHTING)
-            unit.increaseRange(-8f);
     }
 
     public void removeUnit(Unit unit) {
@@ -655,14 +652,10 @@ public final class ShipHR {
                 Row row = rows.get(i);
                 Unit unit = row.findUnit(template);
                 if (unit != null) {
-                    ShipAllocation alloc = row.getAllocation(unit);
                     row.exit(unit);
                     unit2row.remove(unit);
                     unit.setReference(null);
                     unit.unmount();
-                    if (alloc.getRole() == ShipAllocation.FIGHTING) {
-                        unit.increaseRange(-WARRIOR_INCREASE);
-                    }
                     return unit;
                 }
             }
