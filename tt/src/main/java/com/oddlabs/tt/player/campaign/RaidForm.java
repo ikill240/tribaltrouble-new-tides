@@ -9,6 +9,8 @@ import com.oddlabs.tt.gui.LabelBox;
 import com.oddlabs.tt.gui.Skin;
 import org.jspecify.annotations.NonNull;
 
+import java.util.function.Consumer;
+
 import static com.oddlabs.tt.gui.Placement.BOTTOM_LEFT;
 
 /**
@@ -24,7 +26,8 @@ final class RaidForm extends Form {
         if (ally_isle) { // an allied tribe's island: help them, or let them handle it
             Label headline = new Label(SagaIsland.i18n("raid_header"), Skin.getSkin().getHeadlineFont());
             addChild(headline);
-            LabelBox text = new LabelBox(SagaIsland.i18n("ally_raid_text", campaign.islandName(island), strength),
+            LabelBox text = new LabelBox(SagaIsland.i18n("ally_raid_text", campaign.islandName(island), strength,
+                    SagaIsland.friendName(campaign.isNativeTribe(), island), campaign.getState().getFriendship(island)),
                     Skin.getSkin().getEditFont(), BUTTON_WIDTH + 40);
             addChild(text);
             headline.place();
@@ -34,16 +37,29 @@ final class RaidForm extends Form {
                 campaign.defend(network, gui_root, island, SagaCampaign.DEFEND_HELP);
             });
             help.place(text, BOTTOM_LEFT);
+            HorizButton before = help;
+            if (campaign.allies(island).length > 0) {
+                // sail there with other allies of ours
+                HorizButton together = button(SagaIsland.i18n("ally_raid_together"), () -> {
+                    remove();
+                    choose(campaign, gui_root, island,
+                            _ -> campaign.defend(network, gui_root, island, SagaCampaign.DEFEND_HELP),
+                            () -> gui_root.addModalForm(new RaidForm(campaign, network, gui_root, island, strength,
+                                    true)));
+                });
+                together.place(help, BOTTOM_LEFT);
+                before = together;
+            }
             HorizButton leave = button(SagaIsland.i18n("ally_raid_leave"), () -> {
                 remove();
                 campaign.resolve(gui_root, island, strength, false);
             });
-            leave.place(help, BOTTOM_LEFT);
+            leave.place(before, BOTTOM_LEFT);
             compileCanvas();
             centerPos();
             return;
         }
-        int allies = campaign.getState().getSagaAllies();
+        int allies = campaign.allies(island).length;
         Label headline = new Label(SagaIsland.i18n("raid_header"), Skin.getSkin().getHeadlineFont());
         addChild(headline);
         LabelBox text = new LabelBox(SagaIsland.i18n("raid_text", campaign.islandName(island), strength,
@@ -66,12 +82,18 @@ final class RaidForm extends Form {
         if (allies > 0) {
             HorizButton watch = button(SagaIsland.i18n("raid_ally_watch"), () -> {
                 remove();
-                campaign.defend(network, gui_root, island, SagaCampaign.DEFEND_ALLY);
+                choose(campaign, gui_root, island,
+                        _ -> campaign.defend(network, gui_root, island, SagaCampaign.DEFEND_ALLY),
+                        () -> gui_root.addModalForm(new RaidForm(campaign, network, gui_root, island, strength,
+                                false)));
             });
             watch.place(last, BOTTOM_LEFT);
             HorizButton auto = button(SagaIsland.i18n("raid_ally_auto"), () -> {
                 remove();
-                campaign.resolve(gui_root, island, strength, true);
+                choose(campaign, gui_root, island,
+                        _ -> campaign.resolve(gui_root, island, strength, true),
+                        () -> gui_root.addModalForm(new RaidForm(campaign, network, gui_root, island, strength,
+                                false)));
             });
             auto.place(watch, BOTTOM_LEFT);
             last = auto;
@@ -95,5 +117,17 @@ final class RaidForm extends Form {
     @Override
     protected void doCancel() {
         // (a raid has to be answered)
+    }
+
+    /** Which of the allies to call. */
+    private static void choose(@NonNull SagaCampaign campaign, @NonNull GUIRoot gui_root, int island,
+            @NonNull Consumer<int[]> then,
+            @NonNull Runnable back) {
+        gui_root.addModalForm(new ChooseAlliesForm(campaign, SagaIsland.i18n("call_header"), SagaIsland.i18n(
+                "call_text"),
+                campaign.allies(island), false, SagaIsland.i18n("call_yes"), SagaIsland.i18n("form_back"), who -> {
+                    campaign.setDefenders(who);
+                    then.accept(who);
+                }, back));
     }
 }

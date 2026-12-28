@@ -48,7 +48,9 @@ import com.oddlabs.tt.player.PlayerInfo;
 import com.oddlabs.tt.player.UnitInfo;
 import com.oddlabs.tt.player.VikingChieftainAI;
 import com.oddlabs.tt.player.ai.ExpertAI;
+import com.oddlabs.tt.player.campaign.SagaIsland;
 import com.oddlabs.tt.player.gauntlet.GauntletAI;
+import com.oddlabs.tt.procedural.Landscape;
 import com.oddlabs.tt.render.DefaultRenderer;
 import com.oddlabs.tt.render.LandscapeRenderer;
 import com.oddlabs.tt.render.MatrixStack;
@@ -271,6 +273,7 @@ public final class WorldViewer implements Animated, AutoCloseable, com.oddlabs.t
         for (int i = 0; i < player_infos.length; i++) {
             player_teams[i] = player_infos[i].getTeam();
         }
+        Landscape.keepStarts(SagaIsland.takeStarts(world_params.getMapcode())); // a campaign island's camps stand where they stood
         WorldInfo world_info = generator.generate(player_infos.length, world_params.getInitialUnitCount(),
                 ingame_info.getRandomStartPosition(), world_params.isTeamTogether(), player_teams);
         this.world = World.newWorld(audio_impl, landscape_resources, races_resources, listener, world_params,

@@ -1123,6 +1123,27 @@ public final class LandBuilding extends Building {
         return true;
     }
 
+    /**
+     * A building that was standing here may stand here again whatever the ground looks like now (its
+     * neighbours levelled it in another order the first time): only the sea and other buildings are in the way.
+     */
+    public static boolean stoodThere(UnitGrid unit_grid, BuildingTemplate template, int grid_x, int grid_y) {
+        int n = freeFormDiameter(template.getPlacingSize());
+        int h = n / 2;
+        for (int dy = -h; dy <= h; dy++) {
+            for (int dx = -h; dx <= h; dx++) {
+                if (!inFreeFormFootprint(dx, dy, n, template.hasCompactFootprint())) {
+                    continue;
+                }
+                Occupant occ = unit_grid.getOccupant(grid_x + dx, grid_y + dy);
+                if (occ != null && !(occ instanceof Unit) || unit_grid.getRegion(grid_x + dx, grid_y + dy) == null) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
     public static boolean doIsPlacingLegal(@Nullable Player owner, @NonNull UnitGrid unit_grid, int grid_x, int grid_y,
             int size) {
         boolean free_form = unit_grid.getHeightMap().getWorld().isFreeForm();

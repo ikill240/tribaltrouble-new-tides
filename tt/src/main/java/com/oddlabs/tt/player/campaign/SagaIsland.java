@@ -1,20 +1,24 @@
 package com.oddlabs.tt.player.campaign;
 
 import com.oddlabs.matchmaking.Game;
+import com.oddlabs.matchmaking.GameMode;
 import com.oddlabs.net.NetworkSelector;
 import com.oddlabs.tt.animation.Animated;
 import com.oddlabs.tt.form.InGameCampaignDialogForm;
 import com.oddlabs.tt.gamemode.GameModeRegistry;
 import com.oddlabs.tt.gamemode.GameModeRules;
+import com.oddlabs.tt.gamemode.ctf.CaptureTheFlagModeRules;
 import com.oddlabs.tt.gamemode.koth.KingOfTheHillModeRules;
 import com.oddlabs.tt.gamemode.koth.KingOfTheIslandModeRules;
-import com.oddlabs.tt.gamemode.ctf.CaptureTheFlagModeRules;
 import com.oddlabs.tt.gamemode.survival.SurvivalModeRules;
 import com.oddlabs.tt.gui.GUIRoot;
 import com.oddlabs.tt.gui.Origin;
+import com.oddlabs.tt.landscape.WeatherConditions;
 import com.oddlabs.tt.landscape.World;
 import com.oddlabs.tt.landscape.WorldParameters;
 import com.oddlabs.tt.model.Building;
+import com.oddlabs.tt.model.BuildingTemplate;
+import com.oddlabs.tt.model.ElementalTribe;
 import com.oddlabs.tt.model.ExtendedResources;
 import com.oddlabs.tt.model.GodPowers;
 import com.oddlabs.tt.model.LandBuilding;
@@ -25,9 +29,9 @@ import com.oddlabs.tt.model.Selectable;
 import com.oddlabs.tt.model.Ship;
 import com.oddlabs.tt.model.ShipUnitContainer;
 import com.oddlabs.tt.model.SupplyContainer;
-import com.oddlabs.tt.model.Unlocks;
 import com.oddlabs.tt.model.Unit;
 import com.oddlabs.tt.model.UnitTemplate;
+import com.oddlabs.tt.model.Unlocks;
 import com.oddlabs.tt.net.GameNetwork;
 import com.oddlabs.tt.net.PlayerSlot;
 import com.oddlabs.tt.pathfinder.UnitGrid;
@@ -41,8 +45,12 @@ import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.ResourceBundle;
+import java.util.Set;
 
 /**
  * Plays one island of the New Tides campaign from its {@link SagaMission}: sets up the land, the rules and the tribes,
@@ -71,7 +79,8 @@ public final class SagaIsland extends Island {
     }
 
     static @NonNull String holdingHeader(@NonNull SagaCampaign campaign, int island) {
-        return island == SagaCampaign.HOME ? i18n("home_header") : i18n("isle_header", campaign.islandName(island));
+        return (island == campaign.home() ? i18n("home_name", campaign.island(island).missionHeader()) : i18n(
+                "isle_header", campaign.islandName(island)));
     }
 
     /** A claimed island's card on the sea chart: who lives there and what it holds. */
@@ -84,8 +93,8 @@ public final class SagaIsland extends Island {
                 warriors += u[i];
         int cap = campaign.isleCap(island);
         String raid = campaign.claims() >= SagaCampaign.RAIDS_AFTER ? " " + i18n("raids_warning") : "";
-        return i18n(island == SagaCampaign.HOME ? "home_description" : "isle_description", u[Race.UNIT_PEON], warriors,
-                cap, st[0], st[1], st[2], st[3], st[4], st[5], st[6], st[7], st[8]) + raid;
+        return (i18n((island == campaign.home() ? "home_description" : "isle_description"), u[Race.UNIT_PEON], warriors,
+                cap, st[0], st[1], st[2], st[3], st[4], st[5], st[6], st[7], st[8])) + raid;
     }
 
     private final @NonNull SagaMission mission;
@@ -135,7 +144,7 @@ public final class SagaIsland extends Island {
     private int reinforcements_sent;
     // (allies) what the allied tribes can still send from their own islands this battle, and when each may next call
     // for help: an allied tribe's war band at the start, and its reserve
-    private final java.util.Map<@NonNull Player, int @NonNull []> ally_call = new java.util.HashMap<>();
+    private final java.util.Map<@NonNull Player, int @NonNull []> ally_call = new java.util.LinkedHashMap<>();
     private float next_ally_check;
     /** Saved island buildings of the allied tribes are kept under the island's number plus this. */
     static final int ALLY_BUILDINGS = 1000;
@@ -240,7 +249,7 @@ public final class SagaIsland extends Island {
         raids = mode == DEFEND || mode == HELP || mode == HOLD && saga().claims() >= SagaCampaign.RAIDS_AFTER;
         base_home_units = state.getSagaUnits().clone();
         base_home_stock = state.getSagaStock().clone();
-        boolean at_home_island = mission.index == SagaCampaign.HOME;
+        boolean at_home_island = mission.index == saga().home();
         expedition = home
                 && at_home_island ? new int[CampaignState.SAGA_UNITS + CampaignState.SAGA_STOCKS] : state.getSagaExpedition().clone();
         int[] at_home = state.getSagaUnits(), stock = state.getSagaStock();
@@ -251,10 +260,36 @@ public final class SagaIsland extends Island {
         // a claimed island's woods and quarries come back only very slowly
         float left = home ? Math.max(.25f, 1f - state.getIsleDepletion(mission.index) / 100f) : 1f;
         String[] ai_names = clanNames(state); // many clans, and an ally is never met as an enemy
+        guests.clear();
+        for (int a : mode == MISSION ? state.getHiredBy() : saga().getDefenders()) {
+            guests.add(PlayerInfo.clean(friendName(nativeTribe(), a)));
+            guests.add(friendName(nativeTribe(), a));
+        }
+        // the camp stands where it stood, however many tribes there are on the island this time
+        next_start = new int[34];
+        Arrays.fill(next_start, -1);
+        next_start[0] = mission.index;
+        int[] origin = state.getOrigin(mission.index);
+        int[] ally_origin = state.getOrigin(mission.index + ALLY_BUILDINGS);
+        if (mode != MISSION && origin != null) {
+            next_start[1] = origin[0];
+            next_start[2] = origin[1];
+        }
+        int ally_slot = (mode == VISIT ? 1 : (mode == HELP || raids ? 2 : 1));
+        boolean ally_camp = mode != MISSION && keepsAllyCamp(state);
+        if (ally_camp && ally_origin != null) {
+            next_start[1 + 2 * ally_slot] = ally_origin[0];
+            next_start[2 + 2 * ally_slot] = ally_origin[1];
+        }
+        int others = Math.max(Player.NEW_TIDES_MAX_UNIT_COUNT, cap);
+        // the nights of the dead and the long nights are nights (Elements)
+        boolean night = mission.index == 10 || mission.index == 27 || mission.index == 32;
         WorldParameters params = WorldParameters.builder().initialGameSpeed(Game.GAMESPEED_NORMAL).mapcode(
-                "Saga" + mission.index).initialUnitCount(home ? cap : SagaCampaign.MAX_UNITS).maxUnitCount(cap).mode(
-                        home ? com.oddlabs.matchmaking.GameMode.STANDARD : mission.mode).extended(true).weatherEvents(
-                                !home && mission.weather).build();
+                "Saga" + mission.index).initialUnitCount(home
+                        && origin == null ? oldCap() : SagaCampaign.MAX_UNITS).maxUnitCount(others).maxBuildingCount(
+                                40).mode(home ? GameMode.STANDARD : mission.mode).extended(true).weatherEvents(!home
+                                        && mission.weather).weather(new WeatherConditions(night,
+                                                WeatherConditions.Precip.NONE)).build();
         Landscape.TerrainType terrain = SagaMissions.terrain(mission.chapter, nativeTribe()); // by chapter
         GameNetwork game_network = startNewGame(network, gui_root, mission.size, terrain, mission.hills,
                 mission.trees * left, mission.supplies * left, mission.seed, ai_names, params, mission.archipelago);
@@ -270,16 +305,13 @@ public final class SagaIsland extends Island {
                         tier(Math.min(3, 1 + raid_strength / 2)));
                 game_network.getClient().setUnitInfo(slot++, new UnitInfo(false, false, 0, 0, false, 0, 0, 0, 0));
             }
-            if (defense == SagaCampaign.DEFEND_ALLY) { // the allied war band - a bigger one
-                int allies = state.getSagaAllies();
+            if (ally_camp) {
                 game_network.getClient().getServerInterface().setPlayerSlot(slot, PlayerSlot.AI, own_race, 0, true,
                         PlayerSlot.AI_HARD);
-                game_network.getClient().setUnitInfo(slot, new UnitInfo(false, false, 0, 0, false, 4,
-                        4 + allies, 6 + 2 * raid_strength, 2 + allies / 2));
-            } else if (state.getIsleBuildings(mission.index + ALLY_BUILDINGS).length > 0) { // their buildings
-                game_network.getClient().getServerInterface().setPlayerSlot(slot, PlayerSlot.AI, own_race, 0, true, // here stand
-                        PlayerSlot.AI_HARD);
-                game_network.getClient().setUnitInfo(slot, new UnitInfo(false, false, 0, 0, false, 4, 2, 2, 0));
+                game_network.getClient().setUnitInfo(slot++, new UnitInfo(false, false, 0, 0, false, 4, 2, 2, 0));
+            }
+            if (defense == SagaCampaign.DEFEND_ALLY) { // the allied war band - a bigger one
+                slot = callAllies(game_network, slot, own_race, saga().getDefenders(), state);
             }
             game_network.getClient().getServerInterface().startServer();
             return;
@@ -297,7 +329,8 @@ public final class SagaIsland extends Island {
             game_network.getClient().getServerInterface().setPlayerSlot(1, PlayerSlot.AI, other ? other_race : own_race,
                     0,
                     true, PlayerSlot.AI_HARD);
-            game_network.getClient().setUnitInfo(1, new UnitInfo(true, true, 0, 2, true, 16, 4, 4, 2));
+            game_network.getClient().setUnitInfo(1, new UnitInfo(!ally_camp, !ally_camp, 0, (ally_camp ? 0 : 2), true,
+                    16, 4, 4, 2));
             game_network.getClient().getServerInterface().startServer();
             return;
         }
@@ -308,10 +341,12 @@ public final class SagaIsland extends Island {
             game_network.getClient().getServerInterface().setPlayerSlot(1, PlayerSlot.AI, other_race, 1, true,
                     tier(Math.min(3, 1 + raid_strength / 2)));
             game_network.getClient().setUnitInfo(1, new UnitInfo(false, false, 0, 0, false, 0, 0, 0, 0));
-            int allies = state.getSagaAllies();
+            int allies_2 = 1 + state.getFriendship(mission.index) / 6;
             game_network.getClient().getServerInterface().setPlayerSlot(2, PlayerSlot.AI, own_race, 0, true,
                     PlayerSlot.AI_HARD);
-            game_network.getClient().setUnitInfo(2, new UnitInfo(true, true, 0, 2, true, 10, 4 + allies, 6, 2));
+            game_network.getClient().setUnitInfo(2, new UnitInfo(!ally_camp, !ally_camp, 0, (ally_camp ? 0 : 2), true,
+                    10, 4 + allies_2, 6, 2));
+            callAllies(game_network, 3, own_race, saga().getDefenders(), state);
             game_network.getClient().getServerInterface().startServer();
             return;
         }
@@ -341,18 +376,62 @@ public final class SagaIsland extends Island {
                 rubber += 1 + ch;
             }
             game_network.getClient().getServerInterface().setPlayerSlot(slot, PlayerSlot.AI,
-                    r.other_race() ? other_race : own_race, r.team(), true, tier(r.tier()));
+                    (r.element() != ElementalTribe.NONE ? ElementalTribe.choiceOf(
+                            r.element()) : (r.race() >= 0 ? r.race() : (r.other_race() ? other_race : own_race))),
+                    r.team(), true, tier(r.tier()));
             game_network.getClient().setUnitInfo(slot, new UnitInfo(r.base(), r.base(), 0, towers, r.chieftain(),
                     peons, rock, iron, rubber));
             slot++;
         }
-        if (state.isSagaHired()) { // the allied tribes, hired for this battle - a bigger war band
-            game_network.getClient().getServerInterface().setPlayerSlot(slot, PlayerSlot.AI, own_race, 0, true, tier(
-                    4));
-            game_network.getClient().setUnitInfo(slot, new UnitInfo(true, true, 0, 1, true, 14, 7 + ch, 6 + 2 * ch,
-                    3 + ch));
+        for (int hired : state.getHiredBy()) {
+            int good = Math.min(6, state.getFriendship(hired) / 3);
+            game_network.getClient().getServerInterface().setPlayerSlot(slot, PlayerSlot.AI, friendRace(hired,
+                    own_race), 0, true, tier(4));
+            game_network.getClient().setUnitInfo(slot, new UnitInfo(true, true, 0, 1, true, 14, 6 + ch + good,
+                    5 + 2 * ch + good, 3 + ch));
+            slot++;
         }
         game_network.getClient().getServerInterface().startServer();
+    }
+
+    /** Slot, x, y ... of the camps that have to stand where they stood (WorldViewer hands it to the island's maker). */
+    private static int @Nullable [] next_start;
+
+    /** Where the camps of the island about to be made have to stand (null: anywhere, or another island). */
+    public static int @Nullable [] takeStarts(@NonNull String mapcode) {
+        int[] starts = next_start;
+        next_start = null;
+        return starts != null && mapcode.equals("Saga" + starts[0]) ? starts : null;
+    }
+
+    int callAllies(GameNetwork game_network, int slot, int own_race, int[] who, CampaignState state) {
+        for (int a : who) {
+            int good = Math.min(8, state.getFriendship(a) / 2);
+            game_network.getClient().getServerInterface().setPlayerSlot(slot, PlayerSlot.AI, friendRace(a, own_race), 0,
+                    true, PlayerSlot.AI_HARD);
+            game_network.getClient().setUnitInfo(slot, new UnitInfo(false, false, 0, 0, true, 4, 5 + good,
+                    5 + 2 * raid_strength + good / 2, 2 + good / 2));
+            slot++;
+        }
+        return slot;
+    }
+
+    /**
+     * What the population limit was before (it decided where the camp stood: for a campaign that hasn't noted that
+     * down).
+     */
+    int oldCap() {
+        if (mission.index == saga().home()) {
+            return saga().tribeMax() * SagaCampaign.HOME_SHARE_PERCENT / 100 + expeditionSize() + 10;
+        }
+        int total = saga().weight(mission.index);
+        for (int i = 1; i < SagaMissions.COUNT; i++) {
+            if (i != mission.index && saga().isClaimed(i)) {
+                total += saga().weight(i);
+            }
+        }
+        return saga().tribeMax() * (100 - SagaCampaign.HOME_SHARE_PERCENT) / 100 * saga().weight(
+                mission.index) / total + expeditionSize() + 10;
     }
 
     @Override
@@ -362,7 +441,7 @@ public final class SagaIsland extends Island {
         // what the tribe knows: at home everything it has learned; elsewhere only what it has put to use at home, and
         // what the island's story lends it (what an island teaches is only learned once it is won)
         Unlocks.lockNewTides(me);
-        boolean at_home_island = home && mission.index == SagaCampaign.HOME;
+        boolean at_home_island = home && mission.index == saga().home();
         for (int k : state.getSagaUnlocked())
             if (at_home_island || state.isSagaEstablished(k))
                 me.unlock(k);
@@ -370,6 +449,7 @@ public final class SagaIsland extends Island {
             for (int k : storyKeys(mission))
                 me.unlock(k);
         Unlocks.apply(me);
+        me.setOwnUnitCap((home ? population() + 10 : Math.max(Player.NEW_TIDES_MAX_UNIT_COUNT, saga().tribeMax())));
         int[] research = state.getSagaResearch();
         if (at_home_island) {
             // the home is where the tribe's research is done for the whole campaign: it costs far more there
@@ -399,6 +479,11 @@ public final class SagaIsland extends Island {
         } else {
             if (mode == VISIT && state.getIsleBuildings(mission.index).length > 0)
                 rebuildHolding(me, state, gx, gy);
+        }
+        if (mode == HELP) {
+            // what we built there on a visit still stands
+            int[] ours = state.getIsleBuildings(mission.index);
+            restore(me, ours, gx, gy, new Building[ours.length / 3]);
             for (int u = 0; u < CampaignState.SAGA_UNITS; u++) // the rest of the expedition (UnitInfo placed the basics)
                 if (u != Race.UNIT_PEON && u != Race.UNIT_WARRIOR_ROCK && u != Race.UNIT_WARRIOR_IRON
                         && u != Race.UNIT_WARRIOR_RUBBER)
@@ -427,11 +512,7 @@ public final class SagaIsland extends Island {
             for (Player p : getViewer().getWorld().getPlayers())
                 if (p != me && p.getPlayerInfo().getTeam() != World.ZOMBIE_TEAM)
                     harbour(p, p.getPlayerInfo().getTeam() == me.getPlayerInfo().getTeam() ? 1 : 2);
-        if (mode == MISSION) // the third chapter's invaders: the elemental tribes
-            for (int k = 0; k < mission.rivals.size(); k++)
-                if (mission.rivals.get(k).elemental() && k + 1 < getViewer().getWorld().getPlayers().length)
-                    getViewer().getWorld().getPlayers()[k + 1].makeElemental(com.oddlabs.tt.model.ElementalTribe.EMBER);
-        if (home) // the allied tribes' buildings on this island, as they were left
+        if (mode != MISSION)
             rebuildAllies(me, state, gx, gy);
         if (mode == MISSION) { // the rivals' villages, and their reinforcements by sea
             for (Player p : getViewer().getWorld().getPlayers())
@@ -459,20 +540,20 @@ public final class SagaIsland extends Island {
 
         defended = mode == HELP
                 && getViewer().getWorld().getPlayers().length > 2 ? getViewer().getWorld().getPlayers()[2] : me;
-        String intro = mode == VISIT ? i18n("visit_intro", saga().islandName(mission.index),
-                VISIT_GARRISON) : mode == HELP ? i18n("help_intro", saga().islandName(
-                        mission.index)) : mode == DEFEND ? i18n(
-                                defense == SagaCampaign.DEFEND_ALLY ? "defend_intro_allies" : "defend_intro",
-                                saga().islandName(mission.index)) : home ? (mission.index == SagaCampaign.HOME ? i18n(
-                                        "home_intro", population()) + (unestablished(state) > 0 ? " " + i18n(
-                                                "learn_at_home", unestablished(state)) : "") : i18n("isle_intro",
-                                                        saga().islandName(mission.index),
-                                                        population())) + (raids ? " " + i18n(
-                                                                "raids_warning") : "") : mission.by_sea ? i18n(key(
-                                                                        "intro")) + " " + i18n("by_sea") : i18n(key(
-                                                                                "intro"));
+        String isle = saga().islandName(mission.index);
+        String intro = switch (mode) {
+            case VISIT -> i18n("visit_intro", isle, VISIT_GARRISON);
+            case HELP -> i18n("help_intro", isle);
+            case DEFEND -> i18n(defense == SagaCampaign.DEFEND_ALLY ? "defend_intro_allies" : "defend_intro", isle);
+            case HOLD -> (mission.index != saga().home() ? i18n("isle_intro", isle, population()) : i18n("home_intro",
+                    population()) + (unestablished(state) > 0 ? " " + i18n("learn_at_home",
+                            unestablished(state)) : "")) + (raids ? " " + i18n("raids_warning") : "");
+            default -> i18n(key("intro")) + (mission.by_sea ? " " + i18n("by_sea") : "");
+        };
+        String text = intro + answers(getCampaign().getState());
         new GameStartedTrigger(getViewer().getWorld(), () -> addModalForm(new InGameCampaignDialogForm(getViewer(),
-                getHeader(), intro, face(mission.speaker), Origin.AT_START)));
+                getHeader(),
+                text, face(mission.speaker), Origin.AT_START)));
         getViewer().getWorld().getAnimationManagerGameTime().registerAnimation(new Watch(status));
     }
 
@@ -683,10 +764,103 @@ public final class SagaIsland extends Island {
     // ------------------------------------------------------------------ the clans
     static final int CLANS = 16; // per race in the strings (clan_v0.., clan_n0..), the first FRIEND_CLANS of each are allies only
     static final int FRIEND_CLANS = 4;
-    static final int ELEMENTAL_CLANS = 8;
+    public static final int ELEMENTAL_CLANS = 12;
+    // which element each of the clans clan_e0 .. clan_e11 is of
+    static final int[] CLAN_ELEMENT = {ElementalTribe.EMBER, ElementalTribe.STONE, ElementalTribe.TIDE, ElementalTribe.EMBER, ElementalTribe.STONE, ElementalTribe.TIDE, ElementalTribe.EMBER, ElementalTribe.EMBER, ElementalTribe.FROST, ElementalTribe.FROST, ElementalTribe.STORM, ElementalTribe.STORM};
 
     private static @NonNull String clan(boolean vikings, int k) {
-        return i18n((vikings ? "clan_v" : "clan_n") + k);
+        // (with the clan's own chief: "clan|chief", taken apart by the server)
+        return i18n((vikings ? "clan_v" : "clan_n") + k) + "|" + i18n((vikings ? "chief_v" : "chief_n") + k);
+    }
+
+    // ---- every ally tribe has a name and a chief of its own, for good. A tribe is known by the island it
+    // lives on (or fought for with us); -1 is the old friend of the first missions.
+    // JOINED + island: a chief who joined us there and has no island of his own (SagaMission.joins).
+    static final int JOINED = 100;
+    private static final int GUNNAR = 26, FJORLEIF = 32, NGUMBA = 33; // clans
+
+    /** Fjorleif is a Viking and Ngumba a Native, whoever we play. */
+    public static int friendRace(int ally, int own) {
+        int c = friendClan(ally);
+        return c == FJORLEIF ? RacesResources.RACE_VIKINGS : c == NGUMBA ? RacesResources.RACE_NATIVES : own;
+    }
+
+    /** What a chief of his own mind says ("join", "call"), or null. */
+    public static String says(boolean natives, int ally, String when) {
+        int c = friendClan(ally);
+        if (c < GUNNAR) return null;
+        String who = i18n((natives ? "chief_n" : "chief_v") + c);
+        return who + ": \"" + i18n(when + (natives && c < FJORLEIF ? "_n" : "_v") + c) + "\"";
+    }
+
+    public static int friendClan(int ally) {
+        return switch (ally) {
+            case -1 -> 0;
+            case 21 -> 1;
+            case 28 -> 2;
+            case 18 -> 3;
+            case 26 -> 16;
+            case 38 -> 17;
+            case 54 -> 18;
+            case 47 -> 19;
+            case 27 -> 20;
+            case 49 -> 21;
+            case JOINED + 2 -> 26; // Gunnar the Gullible, Nufungu the Not-so-fierce
+            case JOINED + 34 -> 27; // Egill Egghead, Zimfubo the Zealous
+            case JOINED + 7 -> 28; // Steingrim Skullsmasher, Lumzumba Lazybones
+            case JOINED + 8 -> 29; // Ulfr the Unwashed, Ngolongo Nimblefeet
+            case JOINED + 14 -> 30; // Thorfinn Toothpick, Fufubi Feeblewit
+            case JOINED + 39 -> 31; // Bergfinn Bilgekeel, Mozumba
+            case JOINED + 41 -> FJORLEIF;
+            case JOINED + 42 -> NGUMBA;
+            default -> 22 + ally % 4;
+        };
+    }
+
+    public static String friendFull(boolean natives, int ally) {
+        return clan(!natives, friendClan(ally));
+    }
+
+    public static String friendName(boolean natives, int ally) {
+        String n = friendFull(natives, ally);
+        return n.substring(0, n.indexOf('|'));
+    }
+
+    public static String friendChief(boolean natives, int ally) {
+        String n = friendFull(natives, ally);
+        return n.substring(n.indexOf('|') + 1);
+    }
+
+    /** The mission's last words, and those of the chief who joins us now. */
+    String outro() {
+        String text = i18n(key("outro"));
+        String s = mission.joins && !getCampaign().getState().isAllyIsle(JOINED + mission.index) ? says(nativeTribe(),
+                JOINED + mission.index, "join") : null;
+        return s == null ? text : text + "\n\n" + s;
+    }
+
+    /** What the allies we called say as they land beside us (two of them at most). */
+    String answers(CampaignState state) {
+        StringBuilder text = new StringBuilder();
+        int n = 0;
+        int[] who = (mode == MISSION ? state.getHiredBy() : (mode == HOLD
+                || mode == VISIT ? new int[0] : saga().getDefenders()));
+        for (int a : who) {
+            String s = says(nativeTribe(), a, "call");
+            if (s != null && n++ < 2) {
+                text.append("\n\n").append(s);
+            }
+        }
+        return text.toString();
+    }
+
+    /** The friend who fought beside us on this island (its camp may still stand there). */
+    public int campFriend() {
+        return mission.befriends ? mission.index : -1;
+    }
+
+    boolean keepsAllyCamp(CampaignState state) {
+        return state.getIsleBuildings(mission.index + ALLY_BUILDINGS).length > 0;
     }
 
     /**
@@ -696,56 +870,73 @@ public final class SagaIsland extends Island {
      * elemental clans.
      */
     private @NonNull String @NonNull [] clanNames(@NonNull CampaignState state) {
-        String[] names = new String[6];
+        String[] names = new String[16];
         java.util.Arrays.fill(names, "");
         boolean own_vik = !nativeTribe();
         java.util.Random rnd = new java.util.Random(
                 mission.index * 7919L + 17 + (home ? state.getSagaVoyages() * 31L : 0));
-        java.util.List<Integer> enemy_v = new java.util.ArrayList<>(), enemy_n = new java.util.ArrayList<>(),
-                elemental = new java.util.ArrayList<>();
+        List<Integer> enemy_v = new ArrayList<>(), enemy_n = new ArrayList<>();
+        List<List<Integer>> elemental = new ArrayList<>();
+        for (int e = 0; e < ElementalTribe.NUM; e++)
+            elemental.add(new ArrayList<>());
         for (int k = FRIEND_CLANS; k < CLANS; k++) {
             enemy_v.add(k);
             enemy_n.add(k);
         }
-        for (int k = 0; k < ELEMENTAL_CLANS; k++)
-            elemental.add(k);
-        java.util.Collections.shuffle(enemy_v, rnd);
-        java.util.Collections.shuffle(enemy_n, rnd);
-        java.util.Collections.shuffle(elemental, rnd);
-        int isle_friend = 1 + mission.index % (FRIEND_CLANS - 1);
+        for (int k = 0; k < CLAN_ELEMENT.length; k++)
+            elemental.get(CLAN_ELEMENT[k]).add(k);
+        Collections.shuffle(enemy_v, rnd);
+        Collections.shuffle(enemy_n, rnd);
+        for (List<Integer> clans : elemental)
+            Collections.shuffle(clans, rnd);
+        int isle_friend = mission.index;
         int slot = 1;
+        boolean natives = !own_vik;
         if (mode == HOLD || mode == DEFEND || mode == HELP) {
             if (raids || mode == HELP)
-                names[slot++] = clan(!own_vik, (own_vik ? enemy_n : enemy_v).remove(0));
-            if (mode == HELP || defense == SagaCampaign.DEFEND_ALLY)
-                names[slot] = clan(own_vik, mode == HELP ? isle_friend : 0);
+                names[slot++] = clan(!own_vik, (own_vik ? enemy_n : enemy_v).removeFirst());
+            if (mode == HELP) {
+                names[slot++] = friendFull(natives, isle_friend);
+            } else if (keepsAllyCamp(state)) {
+                int whose = state.getIsleFriend(mission.index);
+                names[slot++] = friendFull(natives, whose >= -1 ? whose : campFriend());
+            }
+            for (int a : saga().getDefenders())
+                if (slot < names.length && defense != SagaCampaign.DEFEND_NONE)
+                    names[slot++] = friendFull(natives, a);
             return names;
         }
         if (mode == VISIT) {
-            names[1] = clan(own_vik, isle_friend);
+            names[1] = friendFull(natives, isle_friend);
             return names;
         }
         for (SagaMission.Rival r : mission.rivals) {
             if (slot >= names.length)
                 break;
             boolean vik = r.other_race() != own_vik;
-            if (r.elemental())
-                names[slot] = i18n("clan_e" + elemental.remove(0));
-            else if (r.team() == 0)
-                names[slot] = clan(vik,
-                        mission.befriends ? isle_friend : r.other_race() ? 0 : slot == 1 ? 0 : isle_friend);
-            else
-                names[slot] = clan(vik, (vik ? enemy_v : enemy_n).remove(0));
+            if (r.elemental()) {
+                int e = elemental.get(r.element()).removeFirst();
+                names[slot] = i18n("clan_e" + e) + "|" + i18n("chief_e" + e);
+            } else if (r.team() == 0) {
+                if (r.race() >= 0) // (Gunnar, Fjorleif and Ngumba on the islands they were too quick to grab)
+                    names[slot] = clan(r.race() == RacesResources.RACE_VIKINGS,
+                            isle_friend == 41 ? FJORLEIF : isle_friend == 42 ? NGUMBA : GUNNAR);
+                else
+                    names[slot] = friendFull(!vik, mission.befriends ? isle_friend : r.other_race()
+                            || slot == 1 ? -1 : isle_friend);
+            } else
+                names[slot] = clan(vik, (vik ? enemy_v : enemy_n).removeFirst());
             slot++;
         }
-        if (slot < names.length)
-            names[slot] = clan(own_vik, 0); // the allies hired for the battle
+        for (int a : state.getHiredBy())
+            if (slot < names.length)
+                names[slot++] = friendFull(natives, a);
         return names;
     }
 
     /** The people a claimed island holds: the home all of its population, any other its own. */
     private int population() {
-        return mission.index == SagaCampaign.HOME ? saga().homeCap() : (mode == VISIT ? VISIT_GARRISON : saga().isleCap(
+        return mission.index == saga().home() ? saga().homeCap() : (mode == VISIT ? VISIT_GARRISON : saga().isleCap(
                 mission.index)) + expeditionSize();
     }
 
@@ -757,25 +948,56 @@ public final class SagaIsland extends Island {
     }
 
     /**
+     * Puts kept buildings back exactly where they stood (type + 100 x its armour + 1000 for barbs, x, y from the
+     * camp's middle): what grew or lies there in the meantime gives way. Spans of a bridge go after the land, shore by
+     * shore.
+     */
+    public static void restore(Player me, int[] b, int gx, int gy, Building[] built) {
+        List<Unit> moved = new ArrayList<>();
+        for (int pass = 0; pass < 12; pass++) {
+            boolean any = false;
+            for (int i = 0; i + 2 < b.length; i += 3) {
+                int type = b[i] % 100;
+                if (built[i / 3] != null || b[i] < 0 || type == Race.BUILDING_SHIP || type >= Race.NUM_BUILDINGS
+                        || (type == Race.BUILDING_BRIDGE) != (pass > 0)) {
+                    continue;
+                }
+                built[i / 3] = me.putBack(type, gx + b[i + 1], gy + b[i + 2]);
+                any |= built[i / 3] != null;
+            }
+            if (pass > 0 && !any) {
+                break;
+            }
+        }
+        for (int i = 0; i + 2 < b.length; i += 3) {
+            int type = b[i] % 100;
+            if (built[i / 3] == null && b[i] >= 0 && type != Race.BUILDING_SHIP && type != Race.BUILDING_BRIDGE
+                    && type < Race.NUM_BUILDINGS) {
+                built[i / 3] = me.buildBuilding(type, gx + b[i + 1], gy + b[i + 2]);
+            }
+            if (built[i / 3] instanceof LandBuilding lb) {
+                lb.restoreTier(b[i] / 100 % 10, b[i] >= 1000);
+            }
+        }
+    }
+
+    /**
      * A claimed island as the tribe left it: its buildings (always a quarters and an armory), its people - at home
      * all of them, elsewhere its garrison and whoever sailed with this voyage - and its stock.
      */
     private void rebuildHolding(@NonNull Player me, @NonNull CampaignState state, int gx, int gy) {
         int[] b = state.getIsleBuildings(mission.index);
         boolean quarters = false, armory_built = false;
-        for (int i = 0; i + 2 < b.length; i += 3) {
-            quarters |= b[i] == Race.BUILDING_QUARTERS;
-            armory_built |= b[i] == Race.BUILDING_ARMORY;
+        Building[] built = new Building[b.length / 3];
+        restore(me, b, gx, gy, built);
+        for (int i = 0; i < built.length; i++) {
+            quarters |= built[i] != null && b[3 * i] % 100 == Race.BUILDING_QUARTERS;
+            armory_built |= built[i] != null && b[3 * i] % 100 == Race.BUILDING_ARMORY;
         }
         if (!quarters)
             me.buildBuilding(Race.BUILDING_QUARTERS, gx, gy);
         if (!armory_built)
             me.buildBuilding(Race.BUILDING_ARMORY, gx, gy);
-        Building[] built = new Building[b.length / 3];
-        for (int i = 0; i + 2 < b.length; i += 3)
-            if (b[i] != Race.BUILDING_SHIP && b[i] >= 0 && b[i] < Race.NUM_BUILDINGS && !me.isLocked(Unlocks.building(
-                    b[i])))
-                built[i / 3] = me.buildBuilding(b[i], gx + b[i + 1], gy + b[i + 2]);
         int[] units = state.getIsleUnits(mission.index).clone();
         int cap = population();
         int n = 0;
@@ -802,12 +1024,11 @@ public final class SagaIsland extends Island {
         // the rest (no place recorded: an older save, or people the island gained while the tribe was away), and
         // whoever sailed with this voyage
         for (int u = 0; u < units.length; u++)
-            for (int k = 0; k < units[u] + (u < expedition.length
-                    && mission.index != SagaCampaign.HOME ? expedition[u] : 0)
+            for (int k = 0; k < units[u] + (u < expedition.length && mission.index != saga().home() ? expedition[u] : 0)
                     && n < cap; k++)
                 spawn(me, u, n++);
         int[] stock = state.getIsleStock(mission.index).clone();
-        if (mission.index != SagaCampaign.HOME)
+        if (mission.index != saga().home())
             for (int i = 0; i < stock.length; i++)
                 stock[i] += expedition[CampaignState.SAGA_UNITS + i];
         deposit(me, stock); // (what no armory has room for is lost)
@@ -949,13 +1170,14 @@ public final class SagaIsland extends Island {
         int island = mission.index;
         List<LandBuilding> kept = keptBuildings(me);
         state.setIsleBuildings(island, buildings(me, kept));
+        keepPlaces(me, state);
         state.setIsleBuildings(island + ALLY_BUILDINGS, allyBuildings(me)); // theirs stay too
         state.setIsleWeapons(island, armoryWeapons(me));
         int[] people = census(me);
         int[] stock = armoryStock(me);
         for (int i = 0; i < stock.length; i++)
             stock[i] += (pending != null ? pending[i] : 0);
-        if (island == SagaCampaign.HOME) {
+        if (island == saga().home()) {
             int[] staying = capped(people, saga().homeCap());
             state.setIsleUnits(island, staying);
             state.setIslePeople(island, places(me, kept, staying));
@@ -976,14 +1198,41 @@ public final class SagaIsland extends Island {
             state.setIsleUnits(island, garrison);
             state.setIslePeople(island, places(me, kept, garrison));
             state.setIsleStock(island, stock);
-            state.setIsleUnits(SagaCampaign.HOME, home_units);
-            state.setIsleStock(SagaCampaign.HOME, home_stock);
+            state.setIsleUnits(saga().home(), home_units);
+            state.setIsleStock(saga().home(), home_stock);
         }
         keepResearch(me, state);
         keepDepletion(state);
     }
 
-    private static int sum(int @NonNull [] a) {
+    /** Notes where the camps stand (ours, and the ally's whose buildings are kept with ours). */
+    public void keepPlaces(Player me, CampaignState state) {
+        state.setOrigin(mission.index, UnitGrid.toGridCoordinate(me.getStartX()), UnitGrid.toGridCoordinate(
+                me.getStartY()));
+        Player p = campAlly(me);
+        if (p != null) {
+            state.setOrigin(mission.index + ALLY_BUILDINGS, UnitGrid.toGridCoordinate(p.getStartX()),
+                    UnitGrid.toGridCoordinate(p.getStartY()));
+            if (state.getIsleFriend(mission.index) == (-2)) {
+                state.setIsleFriend(mission.index, campFriend());
+            }
+        }
+    }
+
+    /** The ally who lives here with us: not those hired or called for the day. */
+    private static final Set<String> guests = new LinkedHashSet<>(); // (the tribes hired or called for this voyage)
+
+    public static Player campAlly(Player me) {
+        for (Player p : me.getWorld().getPlayers()) {
+            if ((p != me) && !me.isEnemy(p) && p.getAI() != null && p.getPlayerInfo().getTeam() != World.ZOMBIE_TEAM
+                    && !guests.contains(p.getPlayerInfo().getName())) {
+                return p;
+            }
+        }
+        return null;
+    }
+
+    static int sum(int @NonNull [] a) {
         int n = 0;
         for (int v : a)
             n += v;
@@ -991,7 +1240,7 @@ public final class SagaIsland extends Island {
     }
 
     /** At most cap of the people, taking each kind in turn (so a garrison keeps some of everything). */
-    private static int @NonNull [] capped(int @NonNull [] people, int cap) {
+    static int @NonNull [] capped(int @NonNull [] people, int cap) {
         int[] a = new int[people.length];
         int left = cap;
         boolean any = true;
@@ -1044,8 +1293,7 @@ public final class SagaIsland extends Island {
     private static @NonNull List<@NonNull LandBuilding> keptBuildings(@NonNull Player me) {
         List<LandBuilding> l = new ArrayList<>();
         for (Selectable<?> s : me.getUnits().getSet())
-            if (s instanceof LandBuilding b && !b.isDead() && b.isComplete()
-                    && b.getTemplate().getTemplateID() != Race.BUILDING_BRIDGE) // (bridges are not rebuilt)
+            if ((s instanceof LandBuilding b) && !b.isDead() && b.isComplete())
                 l.add(b);
         return l;
     }
@@ -1079,7 +1327,7 @@ public final class SagaIsland extends Island {
                 l.add(i);
             }
         }
-        java.util.Set<Unit> aboard = new java.util.HashSet<>();
+        java.util.Set<Unit> aboard = new java.util.LinkedHashSet<>();
         for (Selectable<?> s : me.getUnits().getSet())
             if (s instanceof Ship ship && !ship.isDead() && ship.getShipHR() != null)
                 aboard.addAll(ship.getShipHR().crew());
@@ -1172,6 +1420,8 @@ public final class SagaIsland extends Island {
             state.setAllyIsle(mission.index, false);
             state.forceIslandState(mission.index, CampaignState.ISLAND_AVAILABLE);
             state.loseSagaAlly();
+            state.forgetFriend(mission.index);
+            state.setIsleBuildings(mission.index + ALLY_BUILDINGS, new int[0]);
             state.setSagaRaid(null);
         }
     }
@@ -1186,7 +1436,7 @@ public final class SagaIsland extends Island {
         int gx = UnitGrid.toGridCoordinate(me.getStartX()), gy = UnitGrid.toGridCoordinate(me.getStartY());
         List<Integer> l = new ArrayList<>();
         for (LandBuilding b : kept) {
-            l.add(b.getTemplate().getTemplateID());
+            l.add(((BuildingTemplate) b.getTemplate()).getTemplateID() + 100 * b.getTier() + ((b.hasChickenBarbs() ? 1000 : 0)));
             l.add(b.getGridX() - gx);
             l.add(b.getGridY() - gy);
         }
@@ -1198,7 +1448,7 @@ public final class SagaIsland extends Island {
 
     /** The living tribe, ashore and aboard its ships (the chieftain aside). */
     private static @NonNull List<@NonNull Unit> people(@NonNull Player me) {
-        java.util.Set<Unit> seen = new java.util.HashSet<>();
+        java.util.Set<Unit> seen = new java.util.LinkedHashSet<>();
         List<Unit> l = new ArrayList<>();
         UnitTemplate chief = me.getRace().getUnitTemplate(Race.UNIT_CHIEFTAIN);
         for (Selectable<?> s : me.getUnits().getSet()) {
@@ -1218,7 +1468,7 @@ public final class SagaIsland extends Island {
 
     /** The campaign's research levels: only what is researched at home raises them (voyages redo it, capped). */
     private void keepResearch(@NonNull Player me, @NonNull CampaignState state) {
-        if (mission.index != SagaCampaign.HOME)
+        if (mission.index != saga().home())
             return;
         int[] research = state.getSagaResearch();
         for (int u = 0; u < ResearchContainer.NUM_UPGRADES; u++)
@@ -1363,8 +1613,8 @@ public final class SagaIsland extends Island {
             if (call == null) { // {war band at the start, reserve, next call (s)}
                 if (elapsed < 8f)
                     continue;
-                int reserve = own_isle
-                        || isles > 0 ? 6 + 6 * isles + 2 * state.getSagaFriendship() + (own_isle ? 8 : 0) : 0;
+                int reserve = (own_isle || isles > 0 ? 6 + 6 * isles + 2 * state.getFriendship(
+                        mission.index) + ((own_isle ? 8 : 0)) : 0);
                 ally_call.put(p, call = new int[]{Math.max(6, warriors), Math.min(60, reserve), 0});
             }
             if (call[1] <= 0 || elapsed < call[2] || warriors * 5 > call[0] * 3)
@@ -1458,13 +1708,12 @@ public final class SagaIsland extends Island {
     private static int @NonNull [] allyBuildings(@NonNull Player me) {
         int gx = UnitGrid.toGridCoordinate(me.getStartX()), gy = UnitGrid.toGridCoordinate(me.getStartY());
         List<Integer> l = new ArrayList<>();
-        for (Player p : me.getWorld().getPlayers()) {
-            if (p == me || me.isEnemy(p) || p.getAI() == null || p.getPlayerInfo().getTeam() == World.ZOMBIE_TEAM)
-                continue;
+        Player p = campAlly(me);
+        if (p != null) {
             for (LandBuilding b : keptBuildings(p)) {
                 if (b.getTemplate().getTemplateID() == Race.BUILDING_SHIP)
                     continue;
-                l.add(b.getTemplate().getTemplateID());
+                l.add(((BuildingTemplate) b.getTemplate()).getTemplateID() + 100 * b.getTier() + ((b.hasChickenBarbs() ? 1000 : 0)));
                 l.add(b.getGridX() - gx);
                 l.add(b.getGridY() - gy);
             }
@@ -1480,17 +1729,10 @@ public final class SagaIsland extends Island {
         int[] b = state.getIsleBuildings(mission.index + ALLY_BUILDINGS);
         if (b.length == 0)
             return;
-        Player ally = null;
-        for (Player p : me.getWorld().getPlayers())
-            if (p != me && !me.isEnemy(p) && p.getAI() != null && p.getPlayerInfo().getTeam() != World.ZOMBIE_TEAM) {
-                ally = p;
-                break;
-            }
+        Player ally = campAlly(me);
         if (ally == null)
             return;
-        for (int i = 0; i + 2 < b.length; i += 3)
-            if (b[i] >= 0 && b[i] < Race.NUM_BUILDINGS && b[i] != Race.BUILDING_SHIP && b[i] != Race.BUILDING_BRIDGE)
-                ally.buildBuilding(b[i], gx + b[i + 1], gy + b[i + 2]);
+        restore(ally, b, gx, gy, new Building[b.length / 3]);
     }
 
     /**
@@ -1790,7 +2032,7 @@ public final class SagaIsland extends Island {
         int[] home_units = base_home_units.clone();
         for (int u = 0; u < home_units.length && u < expedition.length; u++)
             home_units[u] = Math.max(0, home_units[u] - expedition[u]);
-        state.setIsleUnits(SagaCampaign.HOME, home_units);
+        state.setIsleUnits(saga().home(), home_units);
         saga().loseIsland(mission.index, 0f);
         int[] home_now = state.getSagaUnits();
         int room = saga().homeCap() - sum(home_now);
@@ -1876,8 +2118,10 @@ public final class SagaIsland extends Island {
             }
             if (verdict > 0 && allTasksDone()) {
                 finished = true;
-                addModalForm(new InGameCampaignDialogForm(getViewer(), getHeader(), i18n(key("outro")),
-                        face(winFace()), Origin.AT_END, this::prize));
+                addModalForm(new InGameCampaignDialogForm(getViewer(), getHeader(), outro(), face(winFace()),
+                        Origin.AT_END, () -> {
+                            this.prize();
+                        }));
             } else if (verdict < 0) {
                 finished = true;
                 getCampaign().defeated(getViewer(), i18n("lost_" + mission.goal.name().toLowerCase()));
@@ -1897,7 +2141,7 @@ public final class SagaIsland extends Island {
             }
             if (defense == SagaCampaign.DEFEND_AUTO || defense == SagaCampaign.DEFEND_ALLY)
                 guard(me, raider);
-            if (mission.index == SagaCampaign.HOME && mode == HOLD) {
+            if (mission.index == saga().home() && mode == HOLD) {
                 List<String> ready = establish(me);
                 if (!ready.isEmpty() && elapsed >= next_establish_note) {
                     next_establish_note = elapsed + 20f;
@@ -1942,7 +2186,12 @@ public final class SagaIsland extends Island {
                     returnHome(me);
                     CampaignState st = getCampaign().getState();
                     st.setSagaRaid(null);
-                    st.addSagaFriendship(2);
+                    st.addFriendship(mission.index, 2);
+                    for (int a : saga().getDefenders()) {
+                        st.addFriendship(a, 1);
+                    }
+                    st.setIsleBuildings(mission.index + ALLY_BUILDINGS, allyBuildings(me));
+                    keepPlaces(me, st);
                     st.addSagaVoyage();
                     getCampaign().leave(getViewer(), i18n("help_won", saga().islandName(mission.index)));
                 }
@@ -1977,8 +2226,9 @@ public final class SagaIsland extends Island {
             CampaignState state = getCampaign().getState();
             Player me = getViewer().getLocalPlayer();
             int island = mission.index;
-            boolean founding = island == SagaCampaign.HOME;
+            boolean founding = island == saga().home();
             settled = true;
+            keepPlaces(me, state);
             for (int k : mission.unlocks)
                 state.sagaUnlock(k);
             keepResearch(me, state);
@@ -2002,6 +2252,9 @@ public final class SagaIsland extends Island {
             } else if (mission.befriends) {
                 // won together with the tribe that lives here: the island is theirs to keep, everyone sails home
                 state.setAllyIsle(island, true);
+                // their camp is kept as it stands
+                state.setIsleBuildings(island + ALLY_BUILDINGS, allyBuildings(me));
+                state.addFriendship(island, 2);
                 for (int i = 0; i < stock.length; i++)
                     home_stock[i] += stock[i] / 2;
             } else {
@@ -2033,6 +2286,11 @@ public final class SagaIsland extends Island {
             keepDepletion(state);
             if (mission.befriends)
                 state.addSagaAlly();
+            if (mission.joins && !state.isAllyIsle(JOINED + island)) {
+                state.setAllyIsle(JOINED + island, true);
+                state.addFriendship(JOINED + island, 1);
+                state.addSagaAlly();
+            }
             state.clearSagaExpedition();
             for (int i : mission.opens)
                 state.setIslandState(i, CampaignState.ISLAND_AVAILABLE);

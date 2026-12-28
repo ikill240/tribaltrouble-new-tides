@@ -11,6 +11,7 @@ import com.oddlabs.tt.model.Abilities;
 import com.oddlabs.tt.model.Action;
 import com.oddlabs.tt.model.Army;
 import com.oddlabs.tt.model.Building;
+import com.oddlabs.tt.model.BuildingTemplate;
 import com.oddlabs.tt.model.DeployType;
 import com.oddlabs.tt.model.ElementalTribe;
 import com.oddlabs.tt.model.IronSupply;
@@ -25,6 +26,7 @@ import com.oddlabs.tt.model.Selectable;
 import com.oddlabs.tt.model.Ship;
 import com.oddlabs.tt.model.Supply;
 import com.oddlabs.tt.model.SupplyContainer;
+import com.oddlabs.tt.model.SupplyModel;
 import com.oddlabs.tt.model.Unit;
 import com.oddlabs.tt.model.WorkerUnitContainer;
 import com.oddlabs.tt.model.behaviour.GatherController;
@@ -32,6 +34,8 @@ import com.oddlabs.tt.model.behaviour.NullController;
 import com.oddlabs.tt.model.weapon.IronAxeWeapon;
 import com.oddlabs.tt.model.weapon.RockAxeWeapon;
 import com.oddlabs.tt.model.weapon.RubberAxeWeapon;
+import com.oddlabs.tt.pathfinder.Occupant;
+import com.oddlabs.tt.pathfinder.UnitGrid;
 import com.oddlabs.tt.player.ai.ExpertAI;
 import com.oddlabs.tt.player.fable.FableAI;
 import com.oddlabs.tt.player.gauntlet.GauntletAI;
@@ -809,6 +813,34 @@ public final class Player implements PlayerInterface {
             }
             b.repair(b.getTemplate().getMaxHitPoints());
         }
+        return b;
+    }
+
+    /**
+     * Puts a building of a kept camp back on the very spot it stood on: trees and rocks that lie there give way. Null
+     * if
+     * it can't stand there (any more).
+     */
+    public @Nullable Building putBack(int building_type, int grid_x, int grid_y) {
+        UnitGrid grid = world.getUnitGrid();
+        BuildingTemplate template = getRace().getBuildingTemplate(building_type);
+        int r = template.getPlacingSize() + 1;
+        if (grid_x < r || grid_y < r || grid_x >= grid.getGridSize() - r || grid_y >= grid.getGridSize() - r)
+            return null;
+        for (int y = grid_y - r; y <= grid_y + r; y++)
+            for (int x = grid_x - r; x <= grid_x + r; x++) {
+                Occupant occ = grid.getOccupant(x, y);
+                if (occ instanceof TreeSupply tree)
+                    tree.clearAway();
+                else if (occ instanceof SupplyModel supply)
+                    supply.removeFromWorld();
+            }
+        if (!template.isPlacingLegal(grid, grid_x, grid_y)
+                && (building_type == Race.BUILDING_BRIDGE || !LandBuilding.stoodThere(grid, template, grid_x, grid_y)))
+            return null;
+        Building b = template.create(this, grid_x, grid_y);
+        b.place();
+        b.repair(b.getTemplate().getMaxHitPoints());
         return b;
     }
 

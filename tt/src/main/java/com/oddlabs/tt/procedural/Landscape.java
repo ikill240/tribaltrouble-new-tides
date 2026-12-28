@@ -184,7 +184,7 @@ public final class Landscape {
     private Channel iron;
 
     private List<int[]> island_locations;
-    private ArrayList island_areas;
+    private List<int[]> island_areas;
     private final Map<Integer, IslandInfo> island_info = new LinkedHashMap<>();
 
     private final int num_players;
@@ -778,7 +778,6 @@ public final class Landscape {
         );
     }
 
-
     // ***********
     // * TERRAIN *
     // ***********
@@ -1047,7 +1046,6 @@ public final class Landscape {
         }
         return byte_grid;
     }
-
 
     // **********
     // * ALPHAS *
@@ -1586,7 +1584,6 @@ public final class Landscape {
         return place;
     }
 
-
     // ******************
     // * UNIT LOCATIONS *
     // ******************
@@ -1738,8 +1735,56 @@ public final class Landscape {
         } else {
             Collections.shuffle(player_locations_list, random);
         }
+        keepStarts(initial_unit_count, scale);
     }
 
+    /**
+     * Where players' camps have to stand on this island: which one, then x, y of every slot (-1: anywhere). Set by the
+     * viewer for the one island it is about to make.
+     */
+    private static int @Nullable [] kept_starts;
+
+    public static void keepStarts(int @Nullable [] starts) {
+        kept_starts = starts;
+    }
+
+    private void keepStarts(int units, int scale) {
+        int[] keep = kept_starts;
+        kept_starts = null;
+        if (keep == null)
+            return;
+        boolean[] settled = new boolean[num_players];
+        for (int p = 0; p < num_players; p++) {
+            if (2 + 2 * p >= keep.length || keep[1 + 2 * p] < 0)
+                continue;
+            int kx = keep[1 + 2 * p], ky = keep[2 + 2 * p];
+            // whoever was to start nearest to it takes the place this one would have had
+            int near = -1;
+            float best = 0f;
+            for (int q = 0; q < num_players; q++) {
+                float dx = player_locations[q][0] / scale - kx, dy = player_locations[q][1] / scale - ky;
+                float d = dx * dx + dy * dy;
+                if (!settled[q] && (near < 0 || d < best)) {
+                    near = q;
+                    best = d;
+                }
+            }
+            float[] there = player_locations[near];
+            player_locations[near] = player_locations[p];
+            player_locations[p] = there;
+            settled[p] = true;
+            there[0] = kx * scale;
+            there[1] = ky * scale;
+            for (int u = 1; u < units; u++) {
+                int[] at = access.find(Math.min(unit_grids_per_world >> 1, MAX_PLACEMENT_SEARCH_RADIUS), kx, ky, 1f);
+                if (at[0] < 0)
+                    break;
+                access.putPixelWrap(at[0], at[1], 0f);
+                there[2 * u] = at[0] * scale;
+                there[2 * u + 1] = at[1] * scale;
+            }
+        }
+    }
 
     // ***************
     // * GET METHODS *

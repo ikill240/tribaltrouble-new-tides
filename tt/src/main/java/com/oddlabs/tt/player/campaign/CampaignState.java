@@ -1,9 +1,12 @@
 package com.oddlabs.tt.player.campaign;
 
 import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 
 import java.io.Serial;
 import java.io.Serializable;
+import java.util.Objects;
+import java.util.stream.IntStream;
 
 public final class CampaignState implements Serializable {
     @Serial
@@ -84,6 +87,136 @@ public final class CampaignState implements Serializable {
     private int[] saga_ally_isles;
     private int saga_friendship;
     private int saga_hired;
+    private int saga_home; // the island the tribe calls home (the first one until it chooses another)
+    public int[] saga_origins;        // island, x, y: where the tribe's camp stands there - buildings are kept relative to it
+    public int[] saga_friends;        // island, friendship: every ally tribe (known by its island) counts for itself
+    public int[] saga_hired_by;       // the islands of the allies hired for the voyage at hand
+    public int[] saga_isle_friend;    // island, whose: the ally tribe whose buildings stand on one of our islands
+
+    /** The rows of a table without the one of that key, and with a new one for it when there is one. */
+    private static int @NonNull [] pairs(int @Nullable [] all, int key, int width, int @Nullable [] row) {
+        IntStream.Builder table = IntStream.builder();
+        for (int i = 0; all != null && i + width <= all.length; i += width)
+            if (all[i] != key)
+                for (int k = 0; k < width; k++)
+                    table.add(all[i + k]);
+        if (row != null) {
+            table.add(key);
+            for (int v : row)
+                table.add(v);
+        }
+        return table.build().toArray();
+    }
+
+    private static int find(int @Nullable [] all, int key, int width) {
+        for (int i = 0; all != null && i + width <= all.length; i += width) {
+            if (all[i] == key) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    public int home() {
+        return saga_home;
+    }
+
+    public int[] getOrigin(int island) {
+        int i = find(saga_origins, island, 3);
+        return i < 0 ? null : new int[]{saga_origins[i + 1], saga_origins[i + 2]};
+    }
+
+    public void setOrigin(int island, int x, int y) {
+        saga_origins = pairs(saga_origins, island, 3, new int[]{x, y});
+    }
+
+    public void clearOrigin(int island) {
+        saga_origins = pairs(saga_origins, island, 3, null);
+    }
+
+    public int[] allyIsles() {
+        return saga_ally_isles == null ? new int[0] : saga_ally_isles.clone();
+    }
+
+    /** How good friends we are with the tribe of that island. */
+    public int getFriendship(int ally) {
+        int i = find(saga_friends, ally, 2);
+        if (i >= 0) {
+            return saga_friends[i + 1];
+        }
+        // (a campaign from before: the friendship all allies had in common, shared out)
+        return isAllyIsle(ally) && saga_friends == null ? saga_friendship / Math.max(1, getAllyIsleCount()) : 0;
+    }
+
+    public void addFriendship(int ally, int n) {
+        if (saga_friends == null) {
+            int[] now = allyIsles();
+            int[] f = new int[now.length];
+            for (int i = 0; i < now.length; i++) {
+                f[i] = getFriendship(now[i]);
+            }
+            saga_friends = new int[0];
+            for (int i = 0; i < now.length; i++) {
+                saga_friends = pairs(saga_friends, now[i], 2, new int[]{f[i]});
+            }
+        }
+        saga_friends = pairs(saga_friends, ally, 2, new int[]{Math.clamp(getFriendship(ally) + n, 0, 99)});
+    }
+
+    public void forgetFriend(int ally) {
+        saga_friends = pairs(saga_friends, ally, 2, null);
+    }
+
+    public int[] getHiredBy() {
+        return saga_hired_by == null ? new int[0] : saga_hired_by;
+    }
+
+    public void setHiredBy(int[] allies) {
+        saga_hired_by = allies;
+    }
+
+    public int getIsleFriend(int island) {
+        int i = find(saga_isle_friend, island, 2);
+        return i < 0 ? (-2) : saga_isle_friend[i + 1];
+    }
+
+    public void setIsleFriend(int island, int friend) {
+        saga_isle_friend = pairs(saga_isle_friend, island, 2, new int[]{friend});
+    }
+
+    /**
+     * The tribe makes another of its islands its home: the stores and most of the people go there, some stay behind.
+     */
+    public void moveHome(int to, int stay_cap) {
+        int from = saga_home;
+        if (to == from) {
+            return;
+        }
+        int[] units_from = getIsleUnits(from).clone();
+        int[] units_to = getIsleUnits(to).clone();
+        int[] stock_from = getIsleStock(from).clone();
+        int[] stock_to = getIsleStock(to).clone();
+        int[] buildings_from = getIsleBuildings(from);
+        int[] buildings_to = getIsleBuildings(to);
+        int[] staying = SagaIsland.capped(units_from, Math.min(stay_cap, SagaIsland.sum(units_from) / 4));
+        for (int u = 0; u < units_to.length; u++) {
+            units_to[u] += units_from[u] - staying[u];
+        }
+        for (int i = 0; i < stock_to.length; i++) {
+            int left = stock_from[i] / 10;
+            stock_to[i] += stock_from[i] - left;
+            stock_from[i] = left;
+        }
+        setIsleBuildings(to, new int[0]);
+        saga_home = to;
+        setIsleBuildings(from, buildings_from);
+        setSagaBuildings(buildings_to);
+        setIsleUnits(from, staying);
+        setIsleUnits(to, units_to);
+        setIsleStock(from, stock_from);
+        setIsleStock(to, stock_to);
+        saga_expedition = null;
+    }
 
     public CampaignState(int @NonNull [] initial_states) {
         island_states = new int[initial_states.length];
@@ -389,7 +522,7 @@ public final class CampaignState implements Serializable {
 
     /** An island's people by unit index (the home's for island 0). */
     public int @NonNull [] getIsleUnits(int island) {
-        if (island == 0)
+        if (island == saga_home)
             return getSagaUnits();
         saga_isle_units = sized(saga_isle_units, n() * SAGA_UNITS);
         int[] a = new int[SAGA_UNITS];
@@ -398,7 +531,7 @@ public final class CampaignState implements Serializable {
     }
 
     public void setIsleUnits(int island, int @NonNull [] units) {
-        if (island == 0) {
+        if (island == saga_home) {
             System.arraycopy(units, 0, getSagaUnits(), 0, SAGA_UNITS);
             return;
         }
@@ -436,7 +569,7 @@ public final class CampaignState implements Serializable {
     }
 
     public int @NonNull [] getIsleStock(int island) {
-        if (island == 0)
+        if (island == saga_home)
             return getSagaStock();
         restrideStock();
         saga_isle_stock = sized(saga_isle_stock, n() * SAGA_STOCKS);
@@ -446,7 +579,7 @@ public final class CampaignState implements Serializable {
     }
 
     public void setIsleStock(int island, int @NonNull [] stock) {
-        if (island == 0) {
+        if (island == saga_home) {
             System.arraycopy(stock, 0, getSagaStock(), 0, SAGA_STOCKS);
             return;
         }
@@ -457,7 +590,7 @@ public final class CampaignState implements Serializable {
 
     /** An island's buildings as (type, x, y) triples. */
     public int @NonNull [] getIsleBuildings(int island) {
-        if (island == 0)
+        if (island == saga_home)
             return getSagaBuildings();
         int[] all = saga_isle_buildings == null ? new int[0] : saga_isle_buildings;
         int count = 0;
@@ -476,7 +609,7 @@ public final class CampaignState implements Serializable {
     }
 
     public void setIsleBuildings(int island, int @NonNull [] triples) {
-        if (island == 0) {
+        if (island == saga_home) {
             setSagaBuildings(triples);
             return;
         }
@@ -525,7 +658,7 @@ public final class CampaignState implements Serializable {
         saga_isle_regrow = sized(saga_isle_regrow, n());
         if (saga_isle_depletion[island] > 0) {
             int now = nowMinutes(), since = saga_isle_regrow[island];
-            int wait = island == SagaCampaign.HOME ? REGROW_HOME_MINUTES : REGROW_ISLE_MINUTES;
+            int wait = (island == saga_home ? REGROW_HOME_MINUTES : REGROW_ISLE_MINUTES);
             if (since <= 0 || since > now) // cut before the clock was kept: it runs from now
                 saga_isle_regrow[island] = now;
             else if (now - since >= wait) {
@@ -555,6 +688,7 @@ public final class CampaignState implements Serializable {
         setIsleCap(island, 0);
         setIslePeople(island, new int[0]);
         setIsleWeapons(island, new int[SAGA_WEAPONS]);
+        clearOrigin(island);
     }
 
     public int getSagaAllies() {
@@ -694,6 +828,11 @@ public final class CampaignState implements Serializable {
         sb.append("saga_ally_isles=").append(ints(saga_ally_isles)).append('\n');
         sb.append("saga_friendship=").append(saga_friendship).append('\n');
         sb.append("saga_hired=").append(saga_hired).append('\n');
+        sb.append("saga_home=").append(saga_home).append('\n');
+        sb.append("saga_origins=").append(ints(saga_origins)).append('\n');
+        sb.append("saga_friends=").append(saga_friends == null ? "-" : ints(saga_friends)).append('\n');
+        sb.append("saga_hired_by=").append(ints(saga_hired_by)).append('\n');
+        sb.append("saga_isle_friend=").append(ints(saga_isle_friend)).append('\n');
     }
 
     private static @NonNull CampaignState read(java.util.@NonNull Map<String, String> m) {
@@ -738,6 +877,13 @@ public final class CampaignState implements Serializable {
         c.saga_ally_isles = ints(m.get("saga_ally_isles"));
         c.saga_friendship = Integer.parseInt(m.getOrDefault("saga_friendship", "0").trim());
         c.saga_hired = Integer.parseInt(m.getOrDefault("saga_hired", "0").trim());
+        c.saga_home = Integer.parseInt(m.getOrDefault("saga_home", "0").trim());
+        c.saga_origins = ints(m.get("saga_origins"));
+        String friends = m.get("saga_friends");
+        c.saga_friends = friends == null || friends.trim().equals("-") ? null : Objects.requireNonNullElse(ints(
+                friends), new int[0]);
+        c.saga_hired_by = ints(m.get("saga_hired_by"));
+        c.saga_isle_friend = ints(m.get("saga_isle_friend"));
         c.restrideUnits(Integer.parseInt(m.getOrDefault("saga_unit_stride", "20").trim()));
         return c;
     }

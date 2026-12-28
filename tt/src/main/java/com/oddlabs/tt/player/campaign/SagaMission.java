@@ -1,6 +1,7 @@
 package com.oddlabs.tt.player.campaign;
 
 import com.oddlabs.matchmaking.GameMode;
+import com.oddlabs.tt.model.ElementalTribe;
 import com.oddlabs.tt.procedural.Landscape;
 import org.jspecify.annotations.NonNull;
 
@@ -48,7 +49,19 @@ final class SagaMission {
      * elemental tribe (the third chapter's invaders) wears the other look and has the elemental powers.
      */
     record Rival(boolean other_race, int team, int tier, boolean base, int towers, int peons, int rock, int iron,
-                 int rubber, boolean chieftain, boolean elemental) {
+                 int rubber, boolean chieftain, boolean elemental, int element, int race) {
+        /** Neither an elemental people of its own nor a race of its own (-1: the player's or the other one). */
+        Rival(boolean other_race, int team, int tier, boolean base, int towers, int peons, int rock, int iron,
+                int rubber,
+                boolean elemental) {
+            this(other_race, team, tier, base, towers, peons, rock, iron, rubber, true, elemental, ElementalTribe.NONE, -1);
+        }
+
+        @NonNull
+        Rival with(int element, int race) {
+            return new Rival(other_race, team, tier, base, towers, peons, rock, iron, rubber, chieftain, elemental,
+                    element, race);
+        }
     }
 
     final int index;
@@ -82,6 +95,7 @@ final class SagaMission {
     int @NonNull [] reward = new int[0]; // resources sent home on winning (wood, rock, iron, chicken, gold, crystal, herbs, coal)
     int @NonNull [] reveals = new int[0]; // hidden islands this one shows on the chart once won
     boolean befriends; // winning it wins over an allied tribe (they can be sent to defend a raided island)
+    boolean joins; // a chief met here joins the tribe for good; the island stays its own
     boolean archipelago; // many small islands: crossing to the enemy takes ships
     int rival_god = -1; // a god (Race.UNIT_*_GOD) every rival tribe starts with, or -1
     int @NonNull [] known = new int[0]; // research the tribe brings from earlier islands
@@ -131,7 +145,7 @@ final class SagaMission {
 
     SagaMission rival(boolean other_race, int team, int tier, boolean base, int towers, int peons, int rock, int iron,
             int rubber) {
-        rivals.add(new Rival(other_race, team, tier, base, towers, peons, rock, iron, rubber, true, false));
+        rivals.add(new Rival(other_race, team, tier, base, towers, peons, rock, iron, rubber, false));
         return this;
     }
 
@@ -139,18 +153,39 @@ final class SagaMission {
     SagaMission elemental(boolean other_race, int team, int tier, boolean base, int towers, int peons, int rock,
             int iron,
             int rubber) {
-        rivals.add(new Rival(other_race, team, tier, base, towers, peons, rock, iron, rubber, true, true));
+        rivals.add(new Rival(other_race, team, tier, base, towers, peons, rock, iron, rubber, true));
+        return this;
+    }
+
+    /** Which elemental tribes the mission's elemental rivals are, in their order. */
+    SagaMission tribes(int... elements) {
+        int n = 0;
+        for (int i = 0; i < rivals.size() && n < elements.length; i++)
+            if (rivals.get(i).elemental())
+                rivals.set(i, rivals.get(i).with(elements[n++], -1));
+        return this;
+    }
+
+    /** The ally just added is this people, whoever we play. */
+    SagaMission whose(int race) {
+        rivals.set(rivals.size() - 1, rivals.getLast().with(ElementalTribe.NONE, race));
+        return this;
+    }
+
+    /** A chief met here joins us for good; the island stays ours. */
+    SagaMission joins() {
+        this.joins = true;
         return this;
     }
 
     SagaMission ally(int tier, int peons) {
-        rivals.add(new Rival(false, 0, tier, true, 0, peons, 0, 0, 0, true, false));
+        rivals.add(new Rival(false, 0, tier, true, 0, peons, 0, 0, 0, false));
         return this;
     }
 
     /** An allied tribe of the other race (the Vikings and the Natives side by side in the third chapter). */
     SagaMission allyOther(int tier, int peons) {
-        rivals.add(new Rival(true, 0, tier, true, 0, peons, 2, 2, 0, true, false));
+        rivals.add(new Rival(true, 0, tier, true, 0, peons, 2, 2, 0, false));
         return this;
     }
 
