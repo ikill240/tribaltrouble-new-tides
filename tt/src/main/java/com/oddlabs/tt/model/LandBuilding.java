@@ -177,8 +177,13 @@ public final class LandBuilding extends Building {
     }
 
     void smoulder(float t) {
+        if (!isComplete()) {     // a building site starts with next to no strength: it isn't a ruin
+            smoulders = false;
+            if (!isBurning())
+                return;
+        }
         int max = getEffectiveMaxHitPoints();
-        if (!smoulders) {
+        if (!smoulders && isComplete()) {
             smoulders = hit_points < (SMOULDER_BELOW * max);
             smoulder_time = 0f;
         } else if (hit_points > (SMOULDER_UNTIL * max)) {
