@@ -134,7 +134,7 @@ public final class ShipHR {
         private final boolean left_rower;
         private final boolean right_rower;
         private float used;
-        private final HashMap<Unit, ShipAllocation> allocs = new HashMap<>();
+        private final HashMap<Unit, ShipAllocation> allocs = new LinkedHashMap<>();
         private final List<Unit> all_units = new ArrayList<>();
         private final List<Unit> peons = new ArrayList<>();
         private final List<Unit> warriors = new ArrayList<>();

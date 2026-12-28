@@ -253,7 +253,7 @@ public final class Player implements PlayerInterface {
     // units' own settings, falling back to Formation.LOOSE (the same default the old player-wide
     // field started at) when none of them have one set yet.
     private @NonNull Formation resolveFormation(Selectable<?> @NonNull [] selection) {
-        java.util.Map<Formation, Integer> counts = new java.util.HashMap<>();
+        java.util.Map<Formation, Integer> counts = new java.util.LinkedHashMap<>();
         for (Selectable<?> s : selection) {
             // A unit that died (or changed owner) between the order being issued and executed arrives
             // here as null - the network layer can't hand over a unit that no longer exists. Skipped,

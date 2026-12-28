@@ -1,16 +1,16 @@
 package com.oddlabs.tt.pathfinder;
 
 import com.oddlabs.tt.landscape.HeightMap;
+import com.oddlabs.tt.landscape.LandscapeTarget;
 import com.oddlabs.tt.model.Ship;
 import com.oddlabs.tt.player.Player;
 import com.oddlabs.tt.util.DebugRender;
 import com.oddlabs.tt.util.Target;
-import com.oddlabs.tt.landscape.LandscapeTarget;
 
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
-import java.util.HashSet;
 
 public final class ShipTrajectory {
 
@@ -458,7 +458,7 @@ public final class ShipTrajectory {
 
     static class ShipFinder implements ScanFilter {
         private final int radius;
-        private Set<Ship> ships = new HashSet<>();
+        private Set<Ship> ships = new LinkedHashSet<>();
         private Ship self;
 
         public ShipFinder(int radius, Ship self) {

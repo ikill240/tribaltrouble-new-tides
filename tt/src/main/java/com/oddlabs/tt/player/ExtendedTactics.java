@@ -20,7 +20,7 @@ import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -56,7 +56,7 @@ public final class ExtendedTactics implements Animated {
     private final List<Unit> flank = new ArrayList<>();
     private int flank_tx, flank_ty, flank_wx, flank_wy;
     private float flank_since;
-    private final Map<Integer, Float> flanked = new HashMap<>();
+    private final Map<Integer, Float> flanked = new LinkedHashMap<>();
 
     private final List<Unit> raid = new ArrayList<>();
     private float raid_since;
@@ -290,7 +290,7 @@ public final class ExtendedTactics implements Animated {
         if (warriors.size() < (gauntlet ? 12 : 14))
             return;
         // bands on the march: warriors on attack moves, grouped by where they go
-        Map<Integer, List<Unit>> bands = new HashMap<>();
+        Map<Integer, List<Unit>> bands = new LinkedHashMap<>();
         List<Integer> order = new ArrayList<>();
         for (Unit u : warriors) {
             if (u.isObjectiveHold() || !(u.getPrimaryController() instanceof WalkController w) || !w.isAgressive())

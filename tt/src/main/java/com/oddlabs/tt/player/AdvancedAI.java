@@ -89,7 +89,7 @@ public final class AdvancedAI extends AI {
     private static final int[] MAX_UNITS_GATHERING_RUBBER = new int[]{1, 3, 10, 15};
 
     private static final float WARRIOR_STUCK_THRESHOLD = 4f; // og 8
-    private final java.util.Map<Unit, float[]> warrior_positions = new java.util.HashMap<>();
+    private final java.util.Map<Unit, float[]> warrior_positions = new java.util.LinkedHashMap<>();
     // Chieftain idle-heal logic itself moved to Unit.doAnimate() so it applies to every chieftain
     // regardless of who controls it - see that method's own comment for why, and its
     // chieftain_heal_timer field for the per-unit equivalent of what used to be tracked here as a
@@ -113,10 +113,10 @@ public final class AdvancedAI extends AI {
     // additional chieftains just sat idle at home unused. A Set lets every ready chieftain raid
     // independently (or together, once above GROUP_HITRUN_THRESHOLD) rather than serializing them
     // through one shared flag.
-    private final java.util.Set<Unit> chief_hitrun_units = new java.util.HashSet<>();
+    private final java.util.Set<Unit> chief_hitrun_units = new java.util.LinkedHashSet<>();
 
-    private final java.util.Set<Unit> patrol_units = new java.util.HashSet<>();
-    private final java.util.Set<Unit> escort_units = new java.util.HashSet<>();
+    private final java.util.Set<Unit> patrol_units = new java.util.LinkedHashSet<>();
+    private final java.util.Set<Unit> escort_units = new java.util.LinkedHashSet<>();
 
     // These were ThreadLocalRandom statics, so every client rolled its own value and multiplayer
     // desynced. World.rollMatchValue is seeded from the mapcode, so all peers agree.
@@ -193,7 +193,7 @@ public final class AdvancedAI extends AI {
         });
     }
 
-    private final java.util.Set<Unit> attacking_units = new java.util.HashSet<>();
+    private final java.util.Set<Unit> attacking_units = new java.util.LinkedHashSet<>();
     private static final float RETREAT_SCAN_RADIUS = 30f; // og 40
 
     // Configurable: how many resource-outpost towers the AI builds.
@@ -359,7 +359,7 @@ public final class AdvancedAI extends AI {
     // kept both fleets circling each other forever instead of ever carrying an army over.
     private static final int SEA_ENGAGE_RANGE = 45;
     private static final float UNLOAD_SECONDS = 30f; // how long a ship waits off a hostile island for its warriors to get ashore
-    private final java.util.Map<Ship, Integer> ship_unloading = new java.util.HashMap<>(); // ship -> tick it began unloading
+    private final java.util.Map<Ship, Integer> ship_unloading = new java.util.LinkedHashMap<>(); // ship -> tick it began unloading
     private static final int LAUNCH_WARRIORS = 20; // a ship sails to invade with this many warriors aboard..
     private static final int LAUNCH_WARRIORS_MIN = 8; // ..or with this many once the base is at its unit cap or has waited long enough
     private static final float LAUNCH_WAIT_SECONDS = 150f;
@@ -370,7 +370,8 @@ public final class AdvancedAI extends AI {
     private final java.util.Map<Ship, int[]> ship_sail_point = new java.util.HashMap<>(); // where a voyage was aimed, to tell when it has arrived
     private final java.util.Map<Ship, int[]> ship_last_pos = new java.util.HashMap<>(); // {x, y, tick} - a "moving" ship that hasn't moved is jammed against another one
     private static final float JAM_SECONDS = 18f;
-    private final java.util.Map<Ship, ExplorationTarget> ship_hop = new java.util.HashMap<>(); // part-way hop under way; the voyage resumes when it ends
+    // part-way hop under way; the voyage resumes when it ends
+    private final java.util.Map<Ship, ExplorationTarget> ship_hop = new java.util.LinkedHashMap<>();
     private int jams; // for debugShips
     private boolean last_ship_site; // for debugShips
 
@@ -384,7 +385,7 @@ public final class AdvancedAI extends AI {
     // Tracks, per ship, which island (if any) it's currently sailing to or has just arrived at as
     // part of an exploration voyage. Absent from this map = not currently exploring (normal
     // home/combat/return logic applies).
-    private final java.util.Map<Ship, ExplorationTarget> ship_exploration = new java.util.HashMap<>();
+    private final java.util.Map<Ship, ExplorationTarget> ship_exploration = new java.util.LinkedHashMap<>();
 
     private static final int ISLAND_ARRIVAL_RANGE = 60; // how close (grid cells) a ship must get to its target island's start point before it's considered "arrived" and ready to unload
     private static final int MIN_ISLAND_RESOURCES = 20; // an island's combined tree+rock+iron count must beat this to be worth a special gathering voyage
@@ -1558,7 +1559,7 @@ public final class AdvancedAI extends AI {
     // eliminate. A plain HashMap, not a concurrent one - the game loop that calls animate() (and
     // thus this) is single-threaded, so there's no actual concurrent access to guard against.
     private static final int STRENGTH_CACHE_REFRESH_TICKS = 30;
-    private static final java.util.Map<Player, Float> strength_cache = new java.util.HashMap<>();
+    private static final java.util.Map<Player, Float> strength_cache = new java.util.LinkedHashMap<>();
     private static int last_cache_refresh_tick = Integer.MIN_VALUE;
     // Tracks which World the cache above belongs to - this is a STATIC cache, so it would
     // otherwise survive across separate games played in the same JVM session (e.g. one match
@@ -1583,7 +1584,7 @@ public final class AdvancedAI extends AI {
     // counts on large maps. getStatus() itself is a base Player method potentially used elsewhere
     // (e.g. UI status display) for an always-fresh value, so it's left untouched; this cache lives
     // entirely on the AdvancedAI/chooseFocusEnemy call path instead.
-    private static final java.util.Map<Player, Integer> status_cache = new java.util.HashMap<>();
+    private static final java.util.Map<Player, Integer> status_cache = new java.util.LinkedHashMap<>();
 
     // Shared invalidation check for BOTH strength_cache and status_cache above - both generations
     // are refreshed together, on the same cadence, since they're both "how strong/active is this
@@ -1643,7 +1644,7 @@ public final class AdvancedAI extends AI {
     // at the top of animate(). First-come-first-served, all-or-nothing per claim so no strategy
     // ends up with a partial, under-strength detachment because another one grabbed some of the
     // units it wanted mid-claim.
-    private final java.util.Set<Unit> committed_this_tick = new java.util.HashSet<>();
+    private final java.util.Set<Unit> committed_this_tick = new java.util.LinkedHashSet<>();
 
     private @NonNull Selectable<?> @NonNull [] claimIdleWarriors(int count) {
         Selectable<?>[] idle = getIdleWarriors();
@@ -2469,7 +2470,7 @@ public final class AdvancedAI extends AI {
     // army instead of O(n^2), with identical results (same 20-unit clustering radius, same scoring).
     private @Nullable ClusterResult findBestClusterTarget(@NonNull Player p) {
         final int CELL_SIZE = 20; // matches the clustering radius (400 = 20*20) below
-        java.util.Map<Long, List<Unit>> buckets = new java.util.HashMap<>();
+        java.util.Map<Long, List<Unit>> buckets = new java.util.LinkedHashMap<>();
         List<Unit> alive_units = new ArrayList<>();
         for (Selectable<?> s : p.getUnits().getSet()) {
             if (s instanceof Unit u && !u.isDead()) {
@@ -3181,9 +3182,9 @@ public final class AdvancedAI extends AI {
         if (tick == under_construction_cache_tick)
             return; // already computed this exact tick
         under_construction_cache_tick = tick;
-        java.util.Set<Building> towers = new java.util.HashSet<>();
-        java.util.Set<Building> quarters = new java.util.HashSet<>();
-        java.util.Set<Building> armories = new java.util.HashSet<>();
+        java.util.Set<Building> towers = new java.util.LinkedHashSet<>();
+        java.util.Set<Building> quarters = new java.util.LinkedHashSet<>();
+        java.util.Set<Building> armories = new java.util.LinkedHashSet<>();
         for (Selectable<?> s : getOwner().getUnits().getSet()) {
             if (s.isDead())
                 continue;

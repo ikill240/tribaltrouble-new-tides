@@ -22,7 +22,7 @@ import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -52,17 +52,17 @@ public final class NavalCommander implements Animated {
     private final @NonNull Player owner;
     private float time;
     private float next_tick = PERIOD;
-    private final Map<Ship, Integer> voyage = new HashMap<>(); // ship -> island it is sailing to
-    private final Map<Ship, int[]> aim = new HashMap<>();
-    private final Map<Ship, Float> unloading = new HashMap<>();
-    private final Map<Ship, Float> loaded_at = new HashMap<>();
-    private final Map<Ship, Float> ready_since = new HashMap<>();
-    private final Map<Ship, float[]> last_pos = new HashMap<>(); // {x, y, time}
-    private final Map<Ship, Integer> fails = new HashMap<>();
-    private final Map<Ship, float[]> moved = new HashMap<>(); // {x, y, time it last got somewhere}
-    private final Map<Ship, Integer> nudges = new HashMap<>();
-    private final Map<Ship, Integer> landings = new HashMap<>(); // tries at putting this lot ashore
-    private final Map<Ship, Integer> landing_island = new HashMap<>();
+    private final Map<Ship, Integer> voyage = new LinkedHashMap<>(); // ship -> island it is sailing to
+    private final Map<Ship, int[]> aim = new LinkedHashMap<>();
+    private final Map<Ship, Float> unloading = new LinkedHashMap<>();
+    private final Map<Ship, Float> loaded_at = new LinkedHashMap<>();
+    private final Map<Ship, Float> ready_since = new LinkedHashMap<>();
+    private final Map<Ship, float[]> last_pos = new LinkedHashMap<>(); // {x, y, time}
+    private final Map<Ship, Integer> fails = new LinkedHashMap<>();
+    private final Map<Ship, float[]> moved = new LinkedHashMap<>(); // {x, y, time it last got somewhere}
+    private final Map<Ship, Integer> nudges = new LinkedHashMap<>();
+    private final Map<Ship, Integer> landings = new LinkedHashMap<>(); // tries at putting this lot ashore
+    private final Map<Ship, Integer> landing_island = new LinkedHashMap<>();
 
     /** Adds the fleet to an AI's player on an archipelago (nothing on other maps). */
     public static void attach(@NonNull Player owner) {
