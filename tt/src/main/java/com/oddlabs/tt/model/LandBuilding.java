@@ -71,13 +71,13 @@ public final class LandBuilding extends Building {
     static final int[][] UNIQUE_3_COST = {{0, 0, 0, 0, 1, 2, 0, 0}, {0, 0, 0, 0, 3, 1, 0, 0}};
     // the gods: a diamond weapon and a great offering - minor: 6 gold, 4 crystal; major: 12 gold, 10 crystal and
     // 6 herbs (Natives) / 6 coal (Vikings)
-    static final int[] MINOR_GOD_COST = {0, 0, 0, 0, 10, 6, 0, 0, 1};
+    static final int[] MINOR_GOD_COST = {0, 0, 0, 0, 8, 4, 0, 0, 1};
     // the elites: an iron (rock for the drummer) weapon and an offering - gold, crystal and herbs (Natives) / coal (Vikings)
     static final int[][] ELITE_1_COST = {{0, 0, 0, 0, 6, 1, 2, 0}, {0, 0, 0, 0, 6, 1, 0, 2}};
     static final int[] ELITE_2_COST = {0, 0, 0, 0, 5, 2, 0, 0};
     static final int[][] ELITE_3_COST = {{0, 0, 0, 0, 4, 1, 3, 0}, {0, 0, 0, 0, 4, 1, 0, 3}};
     public static final int ELITE_BASE_LIMIT = 2;
-    static final int[][] MAJOR_GOD_COST = {{0, 0, 0, 0, 20, 14, 8, 0, 3}, {0, 0, 0, 0, 20, 14, 0, 8, 3}};
+    static final int[][] MAJOR_GOD_COST = {{0, 0, 0, 0, 15, 10, 6, 0, 2}, {0, 0, 0, 0, 15, 10, 0, 6, 2}};
 
     // Maximum number of chieftains a single quarters building can produce. Change this value to
     // allow each quarters to produce more or fewer chieftains.
@@ -124,6 +124,14 @@ public final class LandBuilding extends Building {
         reinsert();
     }
 
+    /** A kept building gets back what was researched for it: whole, at its tier. */
+    public void restoreTier(int t, boolean barbs) {
+        chicken_barbs |= barbs;
+        if (t > tier) {
+            setTier(Math.min(t, 3));
+        }
+    }
+
     public boolean hasChickenBarbs() {
         return chicken_barbs;
     }
@@ -146,6 +154,51 @@ public final class LandBuilding extends Building {
         if (afflictions == null)
             afflictions = new Afflictions();
         return afflictions;
+    }
+
+    // ---- a building that burns down: below a tenth of its strength it catches fire by itself, and goes on
+    // losing strength until it has been repaired above three tenths; ice makes its walls brittle
+    public static final float SMOULDER_BELOW = 0.1f;
+    public static final float SMOULDER_UNTIL = 0.3f;
+    public static final float SMOULDER_PERIOD = 4f;
+    public boolean smoulders;
+    public float smoulder_time;
+    public float brittle_rest;
+    public Player last_hit_by;
+
+    public boolean isFrozen() {
+        return afflictions != null && afflictions.isFrozen();
+    }
+
+    /** In flames, whoever or whatever lit them. */
+    public boolean isAblaze() {
+        return smoulders || isBurning();
+    }
+
+    void smoulder(float t) {
+        int max = getEffectiveMaxHitPoints();
+        if (!smoulders) {
+            smoulders = hit_points < (SMOULDER_BELOW * max);
+            smoulder_time = 0f;
+        } else if (hit_points > (SMOULDER_UNTIL * max)) {
+            smoulders = false;
+        }
+        if (!isAblaze()) {
+            return;
+        }
+        smoulder_time += t;
+        if (smoulder_time < SMOULDER_PERIOD) {
+            return;
+        }
+        smoulder_time -= SMOULDER_PERIOD;
+        int loss = Math.max(1, max / 250);
+        if (loss < hit_points) {
+            setHitPoints(hit_points - loss);
+        } else {
+            for (int i = 0; i < 4 && !isDead(); i++) {     // (armour turns a blow aside now and then)
+                hit(hit_points, 0f, 1f, (last_hit_by != null ? last_hit_by : getOwner()));
+            }
+        }
     }
 
     public boolean isBurning() {
@@ -273,6 +326,8 @@ public final class LandBuilding extends Building {
                 dock_aura.animate(t);
             if (afflictions != null && !isDead()) // burning
                 afflictions.animate(t, this);
+            if (!isDead() && getOwner().getWorld().isExtended())
+                smoulder(t);
         }
 
         if (remove_delay > 0) {
@@ -1559,6 +1614,7 @@ public final class LandBuilding extends Building {
     @Override
     public void hit(int damage, float dir_x, float dir_y, @NonNull Player owner) {
         super.hit(damage, dir_x, dir_y, owner);
+        last_hit_by = owner;
         if (!isDead()) {
             int armor = armorLevel(); // tower / wall armour ignores every 4th (3rd) hit
             if (armor > 0 && damage > 0 && (++armor_hits % (5 - armor)) == 0)

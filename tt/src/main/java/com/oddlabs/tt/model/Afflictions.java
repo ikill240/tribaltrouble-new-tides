@@ -42,6 +42,22 @@ public final class Afflictions {
         burn_by = by;
     }
 
+    /**
+     * Only for buildings: iced over. The harder the weapon, the more of the brittle walls it takes
+     * (ExtendedCombat.brittle); fire eats the ice twice as fast, but bites deeper while it lasts.
+     */
+    public float freeze_time;
+
+    public void freeze(float seconds) {
+        if (seconds > freeze_time) {
+            freeze_time = seconds;
+        }
+    }
+
+    public boolean isFrozen() {
+        return freeze_time > 0f;
+    }
+
     public void slow(float seconds) {
         if (seconds > slow_time)
             slow_time = seconds;
@@ -63,6 +79,11 @@ public final class Afflictions {
         return slow_time > 0f ? .7f : 1f;
     }
 
+    /** Water puts a fire out. */
+    public void douse() {
+        burn_time = 0f;
+    }
+
     public void cure() {
         poison_time = 0f;
         burn_time = 0f;
@@ -72,6 +93,8 @@ public final class Afflictions {
     public void animate(float t, @NonNull Selectable<?> target) {
         if (slow_time > 0f)
             slow_time -= t;
+        if (freeze_time > 0f)
+            freeze_time -= burn_time > 0f ? 2f * t : t;
         if (poison_time > 0f) {
             poison_time -= t;
             poison_tick += t;
@@ -90,7 +113,8 @@ public final class Afflictions {
             if (burn_tick >= PERIOD) {
                 burn_tick -= PERIOD;
                 if (!target.isDead() && burn_by != null) {
-                    target.hit(burn_damage, 0f, 0f, burn_by);
+                    target.hit((freeze_time > 0f && (target instanceof LandBuilding ice) ? ExtendedCombat.brittle(ice,
+                            burn_damage, 1.1f) : burn_damage), 0f, 0f, burn_by);
                     spread(target, true);
                 }
             }

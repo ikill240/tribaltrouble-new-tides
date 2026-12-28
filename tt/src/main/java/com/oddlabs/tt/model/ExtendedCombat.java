@@ -74,6 +74,18 @@ public final class ExtendedCombat {
         return Counters.apply(src, target, damage);
     }
 
+    /** The part of a hit point that is left over is kept for the next blow. */
+    public static int brittle(LandBuilding lb, int damage, float factor) {
+        if (factor <= 1f) {
+            return damage;
+        }
+        lb.brittle_rest = (lb.brittle_rest + (float) (damage * (float) (factor - 1f)));
+        int more = (int) (lb.brittle_rest);
+        lb.brittle_rest = (lb.brittle_rest - more);
+        return damage + more;
+    }
+
+
     private static final float ARC_REACH = 2.5f; // a struck unit's lightning leaps to anyone this close (plus sizes)
     private static final float ARC_CHANCE = .75f; // and each leap after the first is a little less likely
 
