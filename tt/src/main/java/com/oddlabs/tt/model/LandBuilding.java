@@ -8,6 +8,7 @@ import com.oddlabs.tt.landscape.TreeSupply;
 import com.oddlabs.tt.landscape.World;
 import com.oddlabs.tt.model.behaviour.AttackController;
 import com.oddlabs.tt.model.behaviour.GatherController;
+import com.oddlabs.tt.model.behaviour.HaulController;
 import com.oddlabs.tt.model.behaviour.NullController;
 import com.oddlabs.tt.model.behaviour.StunController;
 import com.oddlabs.tt.model.behaviour.TransferUnitController;
@@ -527,6 +528,13 @@ public final class LandBuilding extends Building {
             rally_point = this;
     }
 
+    /** A load without a rally point goes to the nearest other armory or ship. */
+    void haulOff(Unit unit) {
+        if (!hasRallyPoint() && getOwner().getWorld().isExtended()) {
+            unit.pushController(new HaulController(unit, this));
+        }
+    }
+
     private void createTransporters(int amount, Class<? extends Supply> supply) {
         Race race = getOwner().getRace();
         checkRallyPoint();
@@ -535,6 +543,7 @@ public final class LandBuilding extends Building {
             getUnitContainer().exit();
             Unit unit = createUnit(hasRallyPoint() ? rally_point : null, race.getUnitTemplate(Race.UNIT_PEON));
             unit.getSupplyContainer().increaseSupply(unit.getSupplyContainer().getMaxSupplyCount(), supply);
+            haulOff(unit);
             //    getSupplyContainer(supply).increaseSupply(-unit.getSupplyContainer().getMaxSupplyCount());
             //    getSupplyContainer(supply).prepareDeploy(-unit.getSupplyContainer().getMaxSupplyCount());
         }
@@ -1320,6 +1329,7 @@ public final class LandBuilding extends Building {
         int result = wallUncounted() ? -1 : getOwner().getBuildingCountContainer().increaseSupply(-1); // walls aren't counted
         assert result == -1;
         super.removeDying();
+        if (getAbilities().hasAbilities(Abilities.SUPPLY_CONTAINER)) getOwner().storeLost(this);
     }
 
     public boolean isValidRallyPoint(Target t) {

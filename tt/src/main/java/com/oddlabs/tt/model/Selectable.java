@@ -251,7 +251,7 @@ public abstract class Selectable<T extends Template> extends Model implements Ta
         enable();
     }
 
-    private void decide() {
+    public final void decide() {
         if (last != Behaviour.State.UNINTERRUPTIBLE) {
             doDecide();
         } else {

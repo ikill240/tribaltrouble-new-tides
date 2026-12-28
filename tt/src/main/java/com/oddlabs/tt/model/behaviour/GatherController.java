@@ -114,7 +114,7 @@ public final class GatherController<S extends Supply> extends Controller {
                         unit.getSupplyContainer().getSupplyType()) == null)) {
             // (gone, or not built yet / not one that stores this: the nearest one that does)
             if (assigned_building != null && assigned_building.getEntrance() == building)
-                assigned_building = null;
+                reassign(assigned_building);
             unknown_building_tracker = null;
             building = null;
         }
@@ -157,7 +157,10 @@ public final class GatherController<S extends Supply> extends Controller {
         } else if (WaitRetryController.applies(unit)) { // no way to the drop-off - wait, then try again
             resetGiveUpCounter(State.DROPOFF.ordinal());
             if (assigned_building != null && !assigned_building.isDead())
-                assigned_building = null; // next time: the nearest building that takes it, by whatever path is open
+                if (unit.getOwner().getWorld().isExtended())
+                    reassign(assigned_building); // (a ship that sailed: the next closest store)
+            else
+                    assigned_building = null; // next time: the nearest building that takes it, by whatever path is open
             unit.pushController(new WaitRetryController(unit, WaitRetryController.delay(unit)));
         } else {
             unit.popController();
@@ -168,8 +171,23 @@ public final class GatherController<S extends Supply> extends Controller {
         return assigned_building_tracker != null ? assigned_building_tracker : unknown_building_tracker;
     }
 
+    int unreached;
+
+    /** The store is gone: the next closest one takes over, and counts this peon as its own. */
+    public boolean reassign(Building except) {
+        int x = (supply != null && !supply.isDead() ? supply.getGridX() : unit.getGridX()), y = (supply != null
+                && !supply.isDead() ? supply.getGridY() : unit.getGridY());
+        assigned_building = StoreFinder.nearest(unit.getOwner(), supply_type, except, x, y);
+        assigned_building_tracker = null;
+        unknown_building_tracker = null;
+        return assigned_building != null;
+    }
+
     @Override
     public void decide() {
+        if (assigned_building != null && assigned_building.isDead() && unit.getOwner().getWorld().isExtended()) {
+            reassign(assigned_building);
+        }
         if (unit.getSupplyContainer().getNumSupplies() > 0
                 && unit.getSupplyContainer().getSupplyType() == supply_type) {
             dropoff();

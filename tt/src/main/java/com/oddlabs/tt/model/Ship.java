@@ -6,6 +6,7 @@ import com.oddlabs.tt.landscape.HeightMap;
 import com.oddlabs.tt.landscape.TreeSupply;
 import com.oddlabs.tt.landscape.World;
 import com.oddlabs.tt.model.behaviour.GatherController;
+import com.oddlabs.tt.model.behaviour.HaulController;
 import com.oddlabs.tt.model.behaviour.NullController;
 import com.oddlabs.tt.model.behaviour.SailBehaviour;
 import com.oddlabs.tt.model.behaviour.SailController;
@@ -497,6 +498,13 @@ public class Ship extends Building implements Movable {
         if (hasRallyPoint() && rally_point.isDead()) rally_point = this;
     }
 
+    /** A load without a rally point goes to the nearest other armory or ship. */
+    void haulOff(Unit unit) {
+        if (!hasRallyPoint() && getOwner().getWorld().isExtended()) {
+            unit.pushController(new HaulController(unit, this));
+        }
+    }
+
     private final void createTransporters(int amount, Class supply) {
         Race race = getOwner().getRace();
         checkRallyPoint();
@@ -508,6 +516,7 @@ public class Ship extends Building implements Movable {
                     race.getUnitTemplate(Race.UNIT_PEON));
             if (unit != null) {
                 unit.getSupplyContainer().increaseSupply(unit.getSupplyContainer().getMaxSupplyCount(), supply);
+                haulOff(unit);
             }
         }
     }
@@ -862,6 +871,7 @@ public class Ship extends Building implements Movable {
         int result = getOwner().getBuildingCountContainer().increaseSupply(-1);
         assert result == -1;
         super.removeDying();
+        if (getAbilities().hasAbilities(Abilities.SUPPLY_CONTAINER)) getOwner().storeLost(this);
     }
 
     public final boolean isValidRallyPoint(Target t) {

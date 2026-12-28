@@ -923,6 +923,23 @@ public final class Player implements PlayerInterface {
             building.deployUnits(type, num_units);
     }
 
+    /** An armory or a ship is lost: its gatherers work for the next closest one from now on. */
+    public void storeLost(@NonNull Building lost) {
+        if (!world.isExtended())
+            return;
+        List<Unit> theirs = new ArrayList<>();
+        for (Selectable<?> s : units.getSet())
+            if (s instanceof Unit u && !u.isDead() && u.getPrimaryController() instanceof GatherController<?> g
+                    && g.getAssignedBuilding() != null && g.getAssignedBuilding().getBase() == lost.getBase())
+                theirs.add(u);
+        for (Unit u : theirs) {
+            GatherController<?> g = (GatherController<?>) u.getPrimaryController();
+            g.reassign(lost);
+            if (u.getCurrentController() == g)
+                u.decide(); // (on its way there with a load: it turns round now)
+        }
+    }
+
     public int getGathererCount(@NonNull Class<? extends Supply> supply_type, Building building) {
         int count = 0;
         for (Selectable<?> s : units.getSet()) {
