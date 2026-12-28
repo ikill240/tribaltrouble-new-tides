@@ -159,6 +159,7 @@ public final class RegionBuilder {
             int[] sum = sums.get(region);
             region.climb = 100 * sum[0] / sum[1];
         }
+        unit_grid.findNearestLand();
     }
 
     public static void buildWaterRegions(@NonNull UnitGrid unit_grid) {

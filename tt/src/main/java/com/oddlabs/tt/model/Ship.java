@@ -394,7 +394,37 @@ public class Ship extends Building implements Movable {
                 }
             }
         }
+        if (grid.open_country && !isMoving() && plankAshore(grid))
+            return;
         removeProxy();
+    }
+
+    /** New Tides: it lies broadside on to the shore: the plank goes out where the land is nearest. */
+    private boolean plankAshore(@NonNull UnitGrid grid) {
+        int grid_size = grid.getGridSize();
+        for (int radius = 4; radius <= 14; radius++) {
+            for (int dy = -radius; dy <= radius; dy++) {
+                int wide = dy == -radius || dy == radius ? 1 : 2 * radius;
+                for (int dx = -radius; dx <= radius; dx += wide) {
+                    int nx = getGridX() + dx;
+                    int ny = getGridY() + dy;
+                    if (nx < 0 || ny < 0 || nx >= grid_size || ny >= grid_size
+                            || grid.getRegion(nx, ny, UnitGrid.LAND) == null || grid.isWater(nx, ny))
+                        continue;
+                    var there = grid.getOccupant(nx, ny, UnitGrid.LAND);
+                    if (there != null && there != proxy)
+                        continue;
+                    if (proxy == null || proxy.isDead()) {
+                        proxy = new ShipProxy(nx, ny, this);
+                        proxy.place();
+                    } else if (proxy.getGridX() != nx || proxy.getGridY() != ny) {
+                        proxy.moveTo(nx, ny);
+                    }
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     public final boolean canExitTower() {
@@ -744,6 +774,9 @@ public class Ship extends Building implements Movable {
     // stops once it is in throwing range, and every warrior aboard throws at it first (ShipAttackController).
     private com.oddlabs.tt.model.@org.jspecify.annotations.Nullable Selectable<?> focus;
     private float focus_check;
+    /** The cell this trip ends at (New Tides), so that two ships don't make for one spot. */
+    public int berth_x = -1;
+    public int berth_y = -1;
     private static final float FOCUS_STOP = .8f; // of the warriors' throwing range: close enough, stop sailing
 
     public final com.oddlabs.tt.model.@org.jspecify.annotations.Nullable Selectable<?> getFocus() {

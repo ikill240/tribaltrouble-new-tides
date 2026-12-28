@@ -78,6 +78,42 @@ public final class Region extends Node {
 
     // ---- region path cache (PathFinder.findPathRegion)
     private static int graph_version;
+
+    /**
+     * Whether there is a way at all. A search that finds none looks at every region that can be reached, and people
+     * who hunt a ship or lay a bridge asked for one after another. The regions that hang together share a mark.
+     */
+    public static boolean connected(Region a, Region b) {
+        a.markWhole();
+        return b.whole_version == graph_version && b.whole == a.whole;
+    }
+
+    private int whole;
+    private int whole_version = -1;
+    private static int wholes;
+
+    private void markWhole() {
+        if (whole_version == graph_version) {
+            return;
+        }
+        int mark = ++wholes;
+        java.util.ArrayList<Region> open = new java.util.ArrayList<>();
+        open.add(this);
+        whole = mark;
+        whole_version = graph_version;
+        for (int i = 0; i < open.size(); i++) {
+            java.util.ArrayList<Region> next = open.get(i).neighbour_list;
+            for (int k = 0, n = next.size(); k < n; k++) {
+                Region r = next.get(k);
+                if (r.whole_version != graph_version) {
+                    r.whole = mark;
+                    r.whole_version = graph_version;
+                    open.add(r);
+                }
+            }
+        }
+    }
+
     private static final Region @NonNull [] NO_PATH = new Region[0];
     private static final int MAX_CACHED_PATHS = 48; // per source region
     private java.util.@Nullable HashMap<Region, Region[]> path_cache;

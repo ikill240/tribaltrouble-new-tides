@@ -17,6 +17,8 @@ public final class PathFinder {
         if (src_region == null || dst_region == null) return null;
         // a region path depends on nothing but the two regions and the region graph: the same answer is kept until the
         // graph changes (a bridge opens or falls) - the same regions, parent chain and null as a new search would give
+        if (unit_grid.open_country && !Region.connected(src_region, dst_region))
+            return null;
         Region[] cached = src_region.cachedPath(dst_region);
         if (cached != null) {
             stat_pathfinder_per_frame++;

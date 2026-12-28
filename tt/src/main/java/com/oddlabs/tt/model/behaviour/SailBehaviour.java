@@ -21,6 +21,13 @@ public final class SailBehaviour implements Behaviour {
     private ShipTrajectory trajectory = null;
 
     private boolean blocked = false;
+    private float waited; // (New Tides) for another ship to get out of the way
+    private int detours;
+    private float since_plan;
+    /** New Tides: what the sail alone gives, however few there are to row. */
+    private static final float SAIL_SPEED = 3f;
+    private static final float WAIT_FRIEND = 4f;
+    private static final float WAIT_FOE = 8f;
     private boolean stuck = false;
 
     public SailBehaviour(Ship ship, Target t) {
@@ -34,6 +41,10 @@ public final class SailBehaviour implements Behaviour {
                 || prev_target_y != target.getGridY());
         if (no_traj || ship_moved) {
             this.trajectory = new ShipTrajectory(ship, target);
+            if (ship.getUnitGrid().open_country) {
+                this.next_pose = null;
+                this.since_plan = 0f;
+            }
             this.prev_target_x = target.getGridX();
             this.prev_target_y = target.getGridY();
         }
@@ -70,7 +81,11 @@ public final class SailBehaviour implements Behaviour {
             return State.UNINTERRUPTIBLE;
         }
 
-        replanIfNeeded();
+        boolean extended = ship.getOwner().getWorld().isExtended();
+        since_plan += t;
+        // (one who chases somebody doesn't plan anew with every step of his)
+        if (!extended || trajectory == null || since_plan > 1f)
+            replanIfNeeded();
 
         ship.setLayer(UnitGrid.SEA);
 
@@ -83,8 +98,9 @@ public final class SailBehaviour implements Behaviour {
 
         if (next_pose == null) {
             float speed = rowers * SHIP_SPEED * (ship.getShipHR().hasChieftain() ? 2 : 1);
-            if (ship.getOwner().getWorld().isExtended()) // oars
-                speed *= 1f + .15f * ship.getOwner().getUpgradeLevel(com.oddlabs.tt.model.ResearchContainer.SHIP_OARS);
+            if (extended) // sail and oars
+                speed = Math.max(SAIL_SPEED, speed) * 1f + .15f * ship.getOwner().getUpgradeLevel(
+                        com.oddlabs.tt.model.ResearchContainer.SHIP_OARS);
             next_pose = trajectory.advance(speed * t);
         }
 
@@ -98,7 +114,19 @@ public final class SailBehaviour implements Behaviour {
         var grid = ship.getUnitGrid();
         if (fromPoint.distanceTo(next_pose) > 0.0001f) {
             var blockingShip = ShipTrajectory.checkShipsCollision(grid, ship, fromPoint, next_pose.moved(8));
-            if (blockingShip != null) {
+            if (extended) {
+                if (blockingShip != null) {
+                    if (!passes(blockingShip, t))
+                        return State.UNINTERRUPTIBLE;
+                } else if (waited > 0f) {
+                    waited -= .5f * t;
+                    blocked = false;
+                    if (waited <= 0f) {
+                        waited = 0f;
+                        detours = 0;
+                    }
+                }
+            } else if (blockingShip != null) {
                 // If it's an enemy ship, stand your ground and fight! Do not escape!
                 // Otherwise if it's one of your own or an ally, let it pass.
                 if (blockingShip.getOwner().getPlayerInfo().getTeam() == ship.getOwner().getPlayerInfo().getTeam()) {
@@ -107,7 +135,7 @@ public final class SailBehaviour implements Behaviour {
                 }
                 return State.INTERRUPTIBLE;
             }
-            if (ShipTrajectory.checkLandCollision(grid, fromPoint, next_pose)) {
+            if (!extended && ShipTrajectory.checkLandCollision(grid, fromPoint, next_pose)) {
                 stuck = true;
                 ship.reportStuck();
                 return State.INTERRUPTIBLE;
@@ -122,6 +150,25 @@ public final class SailBehaviour implements Behaviour {
         ship.occupy();
 
         return State.UNINTERRUPTIBLE;
+    }
+
+    /**
+     * New Tides: another ship is in the way. The trip used to end there and then, wherever that was. Now the ship
+     * waits a moment, looks for a way round, and if the other one still doesn't move they slip past each other.
+     */
+    private boolean passes(@NonNull Ship other, float t) {
+        blocked = true;
+        waited += t;
+        if (waited > .75f + 1.5f * detours && detours < 3) {
+            detours++;
+            ShipTrajectory round = new ShipTrajectory(ship, target, true);
+            if (round.exists()) {
+                trajectory = round;
+                next_pose = null;
+                return false;
+            }
+        }
+        return waited > (ship.getOwner().isEnemy(other.getOwner()) ? WAIT_FOE : WAIT_FRIEND);
     }
 
     public final void forceInterrupted() {

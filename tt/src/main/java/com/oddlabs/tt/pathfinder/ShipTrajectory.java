@@ -29,9 +29,19 @@ public final class ShipTrajectory {
     public static int dbg_simple, dbg_region_ok, dbg_no_src, dbg_no_dst, dbg_no_path, dbg_no_target;
 
     public ShipTrajectory(Ship ship, Target t) {
+        this(ship, t, false);
+    }
+
+    /** @param avoid_ships New Tides: also round the ships that lie near by (somebody is in the way) */
+    public ShipTrajectory(Ship ship, Target t, boolean avoid_ships) {
         this.ship = ship;
 
         grid = ship.getUnitGrid();
+        if (grid.open_country) {
+            List<ShipTrajectoryPoint> way = new SeaRoute(grid).plan(ship, t.getGridX(), t.getGridY(), avoid_ships);
+            trajectory = way != null ? createTrajectory(way) : null;
+            return;
+        }
 
         ShipTrajectoryPoint p0 = new ShipTrajectoryPoint(ship);
         ShipTrajectoryPoint p1 = pickTargetPosition(grid, ship, t);
@@ -256,6 +266,8 @@ public final class ShipTrajectory {
                 b_a.setDirectionTo(b);
                 result.add(makeArcSegment(b_a, b_c, radius, center));
                 prev = b_c;
+            } else if (grid.open_country) {
+                prev = b_a; // three points in a row need no bend (the trip used to end here)
             } else {
                 // If there's no intersection, that's not a realistic turn the ship
                 // could make. So we'll assume the path is incomplete and stop here.

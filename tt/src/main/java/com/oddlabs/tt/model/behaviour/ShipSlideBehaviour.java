@@ -11,6 +11,7 @@ import org.jspecify.annotations.NonNull;
 public final class ShipSlideBehaviour implements Behaviour {
     private final Ship ship;
     private boolean blocked = false;
+    private float waited;
     private ShipTrajectoryPoint curr;
 
     private final UnitGrid grid;
@@ -50,7 +51,9 @@ public final class ShipSlideBehaviour implements Behaviour {
         ShipTrajectoryPoint next = curr.moved(-1.4f * t);
 
         if (ShipTrajectory.checkShipsCollision(grid, ship, curr, next.moved(-8)) != null) {
-            return State.UNINTERRUPTIBLE;
+            waited += t;
+            if (!grid.open_country || waited < 3f) // (New Tides: it doesn't lie on the slip for good behind another one)
+                return State.UNINTERRUPTIBLE;
         }
 
         blocked = false;

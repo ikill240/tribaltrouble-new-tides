@@ -51,6 +51,48 @@ public final class UnitGrid {
         return filter.filter(x, y, FogOfWar.active ? FogOfWar.mask(occupants[y][x]) : occupants[y][x]);
     }
 
+    /**
+     * The land nearest to every place (by blocks of two by two cells), for orders to somewhere out at sea: the search
+     * for
+     * a free place went round and round over the water, and a tribe that dodged a spell there asked for each of its
+     * people.
+     */
+    private int @Nullable [] nearest_land;
+
+    public void findNearestLand() {
+        int n = getGridSize() / 2;
+        nearest_land = new int[n * n];
+        int[] queue = new int[n * n];
+        int tail = 0;
+        for (int y = 0; y < n; y++) {
+            for (int x = 0; x < n; x++) {
+                int found = -1;
+                for (int k = 0; k < 4 && found < 0; k++) {
+                    if (getRegion(2 * x + (k & 1), 2 * y + (k >> 1)) != null) {
+                        found = (2 * y + (k >> 1)) * 2 * n + 2 * x + (k & 1);
+                    }
+                }
+                nearest_land[y * n + x] = found;
+                if (found >= 0) {
+                    queue[tail++] = y * n + x;
+                }
+            }
+        }
+        for (int head = 0; head < tail; head++) {
+            int at = queue[head];
+            int x = at % n;
+            int y = at / n;
+            for (int k = 0; k < 4; k++) {
+                int nx = x + (k == 0 ? 1 : k == 1 ? -1 : 0);
+                int ny = y + (k == 2 ? 1 : k == 3 ? -1 : 0);
+                if (nx >= 0 && ny >= 0 && nx < n && ny < n && nearest_land[ny * n + nx] < 0) {
+                    nearest_land[ny * n + nx] = nearest_land[at];
+                    queue[tail++] = ny * n + nx;
+                }
+            }
+        }
+    }
+
     public @Nullable Target @NonNull [] findGridTargets(int center_grid_x, int center_grid_y, int num_targets,
             boolean checkerboard_positions_only) {
         return findGridTargets(center_grid_x, center_grid_y, num_targets, checkerboard_positions_only, -1);
@@ -59,6 +101,15 @@ public final class UnitGrid {
     public @Nullable Target @NonNull [] findGridTargets(int center_grid_x, int center_grid_y, int num_targets,
             boolean checkerboard_positions_only, int island) {
         Occupant[][] occupants = layers[LAND].occupants;
+        if (nearest_land != null && island == -1 && center_grid_x >= 0 && center_grid_y >= 0
+                && center_grid_x < occupants.length && center_grid_y < occupants.length
+                && getRegion(center_grid_x, center_grid_y) == null) {
+            int shore = nearest_land[center_grid_y / 2 * (occupants.length / 2) + center_grid_x / 2];
+            if (shore >= 0) {
+                center_grid_x = shore % occupants.length;
+                center_grid_y = shore / occupants.length;
+            }
+        }
         FindTargetsFilter filter = new FindTargetsFilter(this, num_targets, occupants.length,
                 checkerboard_positions_only,
                 island);

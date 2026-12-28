@@ -744,6 +744,15 @@ public final class Player implements PlayerInterface {
         last_order_tick = world.getTick();
     }
 
+    /** The ships of this tribe, whoever asks (no fog). */
+    public @NonNull List<Ship> getShips() {
+        List<Ship> ships = new ArrayList<>();
+        for (var s : units.getSet())
+            if (s instanceof Ship ship)
+                ships.add(ship);
+        return ships;
+    }
+
     private void ordered() {
         if (ai_asleep)
             last_order_tick = world.getTick();
@@ -1356,6 +1365,20 @@ public final class Player implements PlayerInterface {
         if (grid_x < 0 || grid_x >= grid_size || grid_y < 0 || grid_y >= grid_size)
             return;
         notifyOrder(new LandscapeTarget(grid_x, grid_y));
+        if (world.isExtended()) {
+            // the place for people is the free land nearest to the click; a ship goes to the water itself
+            List<Selectable<?>> people = new ArrayList<>();
+            for (Selectable<?> s : selection) {
+                if (!(s instanceof Ship))
+                    people.add(s);
+                else if (isValid(s))
+                    s.initTarget(new LandscapeTarget(grid_x, grid_y), action, aggressive);
+            }
+            if (people.isEmpty())
+                return;
+            if (people.size() < selection.length)
+                selection = people.toArray(new Selectable<?>[0]);
+        }
         Target[] targets = usesReferenceCommandRules() ? world.getUnitGrid().findGridTargets(grid_x, grid_y,
                 selection.length, selection.length != 1) // the reference's move targets
                 : computeFormationTargets(selection, grid_x, grid_y);
