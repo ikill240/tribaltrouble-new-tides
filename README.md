@@ -9,6 +9,25 @@
 
 Tribal Trouble is a realtime strategy game released by Oddlabs in 2004. In 2014 the source was released under GPL2 license.
 
+## Tribal Trouble with mods
+
+This is the original game, unchanged, with a **Mods** page in the main menu. **New Tides**, a mod by
+[ikill240](https://github.com/ikill240), comes with it: new units, buildings, magic and resources, elemental tribes, docks
+and ships, a campaign with sagas for both tribes, more game modes, stronger computer players and a map editor.
+
+![The Mods page](./.github/images/mods.jpg)
+
+Build and run it exactly as described below, then open **Mods**, pick New Tides and press **Play**. How mods work and how to
+make one is in [docs/mods.md](docs/mods.md).
+
+| Branch | What it is |
+|---|---|
+| `tribal-trouble` | The original game with the Mods page and New Tides installed |
+| `new-tides` | The source of New Tides, see its [docs/new-tides.md](../../blob/new-tides/docs/new-tides.md) |
+| `main` | The official game, to compare with |
+| `mods-page` | Only the Mods page, on top of `main` |
+| `pr/...` | New Tides again in small steps, each branch on top of the one before |
+
 This fork aims to:
 
 1. Bring the game back online and make it available for everyone to play as it was originally✅
