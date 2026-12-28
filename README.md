@@ -29,6 +29,7 @@ See what we're working on right now on the **[current roadmap](https://github.co
   - [Build + Run Game Server](#build--run-game-server)
   - [Common Gradle Tasks](#common-gradle-tasks)
   - [Code Formatting](#code-formatting)
+- [🧩 Mods](#-mods)
 - [🚀 Releasing](#-releasing)
 - [📝 Changelog](#-changelog)
 - [🤝 Contributing](#-contributing)
@@ -159,6 +160,10 @@ Workflow:
 
 - IntelliJ's format-on-save handles most of it as you edit
 - Before committing, run `./gradlew spotlessApply` to smooth over the small gap between IntelliJ's formatter and the Eclipse engine Spotless uses
+
+## 🧩 Mods
+
+**Mods** in the main menu lists the installed mods and starts them. See [Mods](./docs/mods.md) for installing one and for making your own.
 
 ## 🚀 Releasing
 

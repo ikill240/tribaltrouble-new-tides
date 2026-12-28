@@ -66,8 +66,18 @@ tasks.processResources {
     from(rootProject.file("CHANGELOG.md")) { into("com/oddlabs/tt/form") }
 }
 
+// The mods that come with the game (see docs/mods.md)
+val bundledMods = rootProject.file("mods")
+
 tasks.run.configure {
     classpath = files(layout.buildDirectory) + sourceSets.main.get().runtimeClasspath
+    systemProperty("com.oddlabs.tt.mods.path", bundledMods.absolutePath)
+}
+
+distributions.main {
+    contents {
+        from(bundledMods) { into("lib/mods") }
+    }
 }
 
 // --- Distribution & Packaging ---
@@ -93,6 +103,9 @@ val stageDist by tasks.registering(Sync::class) {
         into("geometry")
     }
     from(layout.buildDirectory.file("revision_number"))
+    from(bundledMods) {
+        into("mods")
+    }
 }
 
 // jpackage --app-content places files at the install root (next to app/ and runtime/),

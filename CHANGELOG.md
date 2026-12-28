@@ -14,6 +14,7 @@ section when a release is cut.
 
 ### Added
 
+- Mods: the main menu has a page for them. Rest on a square to see pictures of a mod and what it is about, click Play to start it, and get back to the original game the same way. A mod can also be tried from a file without installing it.
 - Christmas looks through December: festive outfits and hats on units, hats on chickens, and decorations on buildings and rally points.
 - Let it snow, let it snow, let it snow
 

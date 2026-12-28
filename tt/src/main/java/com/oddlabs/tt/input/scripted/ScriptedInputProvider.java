@@ -18,6 +18,7 @@ import org.jspecify.annotations.Nullable;
 import org.lwjgl.glfw.GLFW;
 
 import java.io.BufferedReader;
+import java.io.Closeable;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.PrintWriter;
@@ -110,6 +111,9 @@ public final class ScriptedInputProvider implements InputProvider<Long> {
     private long warp_remaining;
     private long warp_chunk_end;
     private int scroll_remaining;
+    private volatile boolean closed;
+    private volatile @Nullable ServerSocket server;
+    private volatile @Nullable Socket client;
 
     public ScriptedInputProvider(@NonNull LWJGL3InputProvider delegate, @NonNull LWJGL3Window window, int port) {
         this.delegate = delegate;
@@ -133,12 +137,14 @@ public final class ScriptedInputProvider implements InputProvider<Long> {
 
     private void serve(int port) {
         try (ServerSocket server = new ServerSocket(port, 1, InetAddress.getLoopbackAddress())) {
+            this.server = server;
             logger.info("Scripted input listening on " + server.getLocalSocketAddress());
-            while (true) {
+            while (!closed) {
                 try (Socket socket = server.accept(); BufferedReader in = new BufferedReader(new InputStreamReader(
                         socket.getInputStream(),
                         StandardCharsets.UTF_8)); PrintWriter out = new PrintWriter(socket.getOutputStream(), true,
                                 StandardCharsets.UTF_8)) {
+                    client = socket;
                     String line;
                     while ((line = in.readLine()) != null) {
                         Command command = new Command(line.strip(), new CompletableFuture<>());
@@ -146,7 +152,8 @@ public final class ScriptedInputProvider implements InputProvider<Long> {
                         out.println(command.reply().join());
                     }
                 } catch (IOException e) {
-                    logger.warning("Scripted input client error: " + e);
+                    if (!closed)
+                        logger.warning("Scripted input client error: " + e);
                 }
             }
         } catch (IOException e) {
@@ -555,6 +562,20 @@ public final class ScriptedInputProvider implements InputProvider<Long> {
 
     @Override
     public void close() {
+        // Frees the port for the next game of this run
+        closed = true;
+        close(server);
+        close(client);
+        commands.forEach(command -> command.reply().complete("err closed"));
         delegate.close();
+    }
+
+    private static void close(@Nullable Closeable socket) {
+        try {
+            if (socket != null)
+                socket.close();
+        } catch (IOException e) {
+            logger.warning("Scripted input socket error: " + e);
+        }
     }
 }

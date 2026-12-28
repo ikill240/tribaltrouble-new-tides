@@ -136,6 +136,19 @@ public class ScrollableGroup extends Group implements Scrollable {
         }
     }
 
+    /** Scrolls as far as it takes to see all of the child that has the focus. */
+    final void scrollToFocus() {
+        GUIObject child = getFocusedChild();
+        if (child == null || child == scroll_bar)
+            return;
+        int below = -child.getY();
+        int above = child.getY() + child.getHeight() - getHeight();
+        if (below > 0)
+            setOffsetY(offset_y + below);
+        else if (above > 0)
+            setOffsetY(offset_y - above);
+    }
+
     @Override
     public final void setOffsetY(int new_offset) {
         if (scroll_bar == null) return;
