@@ -450,6 +450,11 @@ public class Ship extends Building implements Movable {
 
     // ---- the chief and everyone else can go ashore too
     /** Is the ship at a shore where people can get out? */
+    /** The island the plank leads to, or 0. */
+    public int landedAt() {
+        return atShore() ? getUnitGrid().getIslandId(proxy.getGridX(), proxy.getGridY()) : 0;
+    }
+
     public boolean atShore() {
         return !isDead() && ship_hr != null && !isMoving() && proxy != null && !proxy.isDead();
     }

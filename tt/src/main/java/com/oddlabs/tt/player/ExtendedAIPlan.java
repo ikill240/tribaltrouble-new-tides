@@ -135,7 +135,8 @@ public final class ExtendedAIPlan implements Animated {
             buildNear(armory, Race.BUILDING_TOTEM);
         if (!saving && time >= FORGE_TIME)
             arsenal(armory); // craft and train the special weapons' warriors, and the gods
-        if (sea && time >= DOCK_TIME && time >= next_site[Race.BUILDING_DOCK]) // without a Dock's Fleet the tribe has one ship
+        if (sea && time >= (owner.getWorld().isArchipelago() ? DOCK_TIME_ISLANDS : DOCK_TIME)
+                && time >= next_site[Race.BUILDING_DOCK]) // without a Dock's Fleet the tribe has one ship
             buildNear(armory, Race.BUILDING_DOCK);
         research(saving || variety.saves());
     }
@@ -148,6 +149,11 @@ public final class ExtendedAIPlan implements Animated {
     public static final float ELITE_TIME = 480f;   // (was 960: most games were over by then)
     public static final float RUNE_TIME = 1200f;   // (was 1500: most games were over by then)
     private static final float DOCK_TIME = 360f;
+    /**
+     * Among islands the dock comes before the towers that use up the number of buildings: without it a tribe has one
+     * ship.
+     */
+    private static final float DOCK_TIME_ISLANDS = 150f;
     private static final DeployType[] DOCK_RESEARCH = {DeployType.RESEARCH_FLEET, DeployType.RESEARCH_SHIP_HULL, DeployType.RESEARCH_SHIP_OARS};
     final float[] next_site = new float[Race.NUM_BUILDINGS];
     final @Nullable LandBuilding[] sites = new LandBuilding[Race.NUM_BUILDINGS];
@@ -163,6 +169,11 @@ public final class ExtendedAIPlan implements Animated {
     void buildNear(@NonNull LandBuilding armory, int id) {
         next_site[id] = time + 30f;
         LandBuilding site = sites[id];
+        if (site != null && !site.isDead() && !site.isPlaced() && (!NavalCommander.within(site, armory, 60)
+                || owner.canBuild(id) && !site.isPlacingLegal())) {
+            site = null; // chosen beside an armory that is gone, or something else stands there by now
+            sites[id] = null;
+        }
         if (site != null && !site.isDead() && site.isPlaced()) {
             if (!site.isComplete())
                 sendBuilders(site);

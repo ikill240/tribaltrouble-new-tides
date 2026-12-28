@@ -137,6 +137,8 @@ final class MapAnalysis {
         int site = field != null ? field.getAround(x, y, 1) : DistanceField.UNREACHABLE;
         if (site == DistanceField.UNREACHABLE)
             field = null;
+        if (field == null)
+            return treesAsTheCrowFlies(x, y, count, radius, missing);
         float[] best = new float[count];
         java.util.Arrays.fill(best, Float.MAX_VALUE);
         int bx0 = Math.max(0, (x - radius) / TREE_BUCKET);
@@ -241,12 +243,93 @@ final class MapAnalysis {
     }
 
     /**
+     * computeField for a field that is looked at once and thrown away: always the same one, wiped where the last
+     * search was. Looking for a site makes up to 48 of them, on a big map four megabytes each - that was a second's
+     * stop.
+     */
+    @NonNull
+    DistanceField computeScratch(int sx, int sy, int max_cost) {
+        int reach = (max_cost + 3) / 2 + 2;
+        if (scratch == null || scratch.raw().length != size * size) {
+            scratch = new DistanceField(size, sx, sy);
+        } else {
+            int[] cost = scratch.raw();
+            int from = Math.max(0, scratch.source_x - scratch_reach);
+            int to = Math.min(size - 1, scratch.source_x + scratch_reach);
+            for (int y = Math.max(0, scratch.source_y - scratch_reach); y <= scratch.source_y + scratch_reach
+                    && y < size; y++) {
+                if (from <= to) {
+                    java.util.Arrays.fill(cost, y * size + from, y * size + to + 1, DistanceField.UNREACHABLE);
+                }
+            }
+            scratch.source_x = sx;
+            scratch.source_y = sy;
+        }
+        scratch_reach = reach;
+        return computeField(scratch, new int[]{sx}, new int[]{sy}, max_cost);
+    }
+
+    private int[] crow = new int[0];
+
+    /**
+     * averageTreeDistance without a field: the same sum of the same distances, but compared as whole numbers. It is
+     * asked for every second cell of the country round a new armory.
+     */
+    private float treesAsTheCrowFlies(int x, int y, int count, int radius, float missing) {
+        if (crow.length < count) {
+            crow = new int[count];
+        }
+        int[] best = crow;
+        for (int i = 0; i < count; i++) {
+            best[i] = Integer.MAX_VALUE;
+        }
+        int bx0 = Math.max(0, (x - radius) / TREE_BUCKET);
+        int by0 = Math.max(0, (y - radius) / TREE_BUCKET);
+        int bx1 = Math.min(tree_buckets_side - 1, (x + radius) / TREE_BUCKET);
+        int by1 = Math.min(tree_buckets_side - 1, (y + radius) / TREE_BUCKET);
+        int most = radius * radius;
+        for (int by = by0; by <= by1; by++) {
+            for (int bx = bx0; bx <= bx1; bx++) {
+                List<TreeSupply> bucket = tree_buckets.get(by * tree_buckets_side + bx);
+                for (int k = 0, n = bucket.size(); k < n; k++) {
+                    TreeSupply t = bucket.get(k);
+                    int dx = t.getGridX() - x;
+                    int dy = t.getGridY() - y;
+                    int d2 = dx * dx + dy * dy;
+                    if (d2 > most || d2 >= best[count - 1] || t.isEmpty()) {
+                        continue;
+                    }
+                    int i = count - 1;
+                    while (i > 0 && best[i - 1] > d2) {
+                        best[i] = best[i - 1];
+                        i--;
+                    }
+                    best[i] = d2;
+                }
+            }
+        }
+        float sum = 0f;
+        for (int i = 0; i < count; i++) {
+            sum = (sum + (best[i] == Integer.MAX_VALUE ? missing : (((float) (Math.sqrt(
+                    best[i]))) * HeightMap.METERS_PER_UNIT_GRID)));
+        }
+        return (sum / count);
+    }
+
+    private @Nullable DistanceField scratch;
+    private int scratch_reach;
+
+    /**
      * Distances to the nearest of several sources, such as every enemy start. A single source may be blocked, as in
      * {@link #computeField(int, int, int)}; several sources must stand on open ground.
      */
     @NonNull
     DistanceField computeField(int @NonNull [] xs, int @NonNull [] ys, int max_cost) {
-        DistanceField field = new DistanceField(size, xs[0], ys[0]);
+        return computeField(new DistanceField(size, xs[0], ys[0]), xs, ys, max_cost);
+    }
+
+    private @NonNull DistanceField computeField(@NonNull DistanceField field, int @NonNull [] xs,
+            int @NonNull [] ys, int max_cost) {
         int[] cost = field.raw();
         // Dial's algorithm: costs grow in steps of 2 or 3, so four rotating buckets suffice.
         int[][] buckets = new int[4][];

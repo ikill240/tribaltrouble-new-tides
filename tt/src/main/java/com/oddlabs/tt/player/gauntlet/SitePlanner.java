@@ -295,7 +295,7 @@ final class SitePlanner {
                 build = known[1];
                 tree = known[2];
             } else {
-                DistanceField field = map.computeField(c.x, c.y, 220);
+                DistanceField field = map.computeScratch(c.x, c.y, 220);
                 gather = warriorGatherCost(field);
                 build = constructionSeconds(c.x, c.y, QUARTERS_WOOD, strategy.armory_builders);
                 if (search != null || max_tree > 0f)

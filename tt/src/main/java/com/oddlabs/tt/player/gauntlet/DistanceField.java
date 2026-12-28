@@ -14,8 +14,8 @@ final class DistanceField {
 
     private final int size;
     private final int @NonNull [] cost;
-    private final int source_x;
-    private final int source_y;
+    int source_x;
+    int source_y;
 
     DistanceField(int size, int source_x, int source_y) {
         this.size = size;
