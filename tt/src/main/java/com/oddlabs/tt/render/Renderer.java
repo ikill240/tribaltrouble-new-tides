@@ -15,6 +15,7 @@ import com.oddlabs.tt.camera.MenuCamera;
 import com.oddlabs.tt.delegate.MainMenu;
 import com.oddlabs.tt.event.LocalEventQueue;
 import com.oddlabs.tt.form.MessageForm;
+import com.oddlabs.tt.form.ModsForm;
 import com.oddlabs.tt.form.PatchNotesForm;
 import com.oddlabs.tt.form.ProgressForm;
 import com.oddlabs.tt.form.WarningForm;
@@ -32,6 +33,7 @@ import com.oddlabs.tt.landscape.World;
 import com.oddlabs.tt.landscape.WeatherConditions;
 import com.oddlabs.tt.landscape.WorldParameters;
 import com.oddlabs.tt.model.GeometryRegistry;
+import com.oddlabs.tt.mods.ModLibrary;
 import com.oddlabs.tt.player.Player;
 import com.oddlabs.tt.player.PlayerInfo;
 import com.oddlabs.tt.procedural.Landscape;
@@ -526,7 +528,7 @@ public final class Renderer implements AutoCloseable {
             }
         }
 
-        return new GamePaths(dataDir, logDir);
+        return new GamePaths(ModLibrary.getPlayerFolder(dataDir), logDir);
     }
 
     public void run(@NonNull String @NonNull... args) throws IOException {
@@ -798,6 +800,7 @@ public final class Renderer implements AutoCloseable {
         Renderer.getRenderer().setMusicPath("/music/menu.ogg", 0f);
         MainMenu main_menu = new MainMenu(network, gui_root, new MenuCamera(world, manager));
         gui_root.pushDelegate(main_menu);
+        ModsForm.showFailure(gui_root);
         if (first_progress && !BuildInfo.VERSION.equals(Settings.getSettings().patch_notes_seen_version)) {
             Settings.getSettings().patch_notes_seen_version = BuildInfo.VERSION;
             Settings.getSettings().save();

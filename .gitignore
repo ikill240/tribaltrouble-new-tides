@@ -263,3 +263,6 @@ server/logs/
 /.gradle_local/
 **/steam_appid.txt
 __pycache__/
+
+# The mods that come with the game
+!/mods/*.zip

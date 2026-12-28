@@ -5,15 +5,19 @@ import com.oddlabs.tt.camera.Camera;
 import com.oddlabs.tt.form.CampaignForm;
 import com.oddlabs.tt.form.LoginForm;
 import com.oddlabs.tt.form.MatchmakingConnectingForm;
+import com.oddlabs.tt.form.ModsForm;
 import com.oddlabs.tt.form.SelectGameMenu;
 import com.oddlabs.tt.form.TerrainMenuForm;
 import com.oddlabs.tt.form.TutorialForm;
 import com.oddlabs.tt.global.Settings;
 import com.oddlabs.tt.gui.GUIRoot;
 import com.oddlabs.tt.gui.MenuButton;
+import com.oddlabs.tt.mods.GameLauncher;
+import com.oddlabs.tt.mods.Mod;
 import com.oddlabs.tt.net.Network;
 import com.oddlabs.tt.steam.SteamManager;
 import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 
 
 /**
@@ -74,9 +78,23 @@ public final class MainMenu extends Menu {
         // editor's 2D view (the "2D view" checkbox in its toolbar).
     }
 
+    private void addModsButton() {
+        if (!GameLauncher.isGame())
+            return;
+        MenuButton mods = new MenuButton(Menu.i18n("mods"), COLOR_NORMAL, COLOR_ACTIVE);
+        mods.addMouseClickListener((_, _, _, _) -> openMods(null));
+        addChild(mods);
+    }
+
+    private void openMods(@Nullable Mod tried) {
+        setMenuCentered(new ModsForm(getGUIRoot(), tried, this::openMods));
+    }
+
     @Override
     protected void addButtons() {
         addGameTypeButtons();
+
+        addModsButton();
 
         addDefaultOptionsButton();
 

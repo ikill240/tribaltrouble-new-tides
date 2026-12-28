@@ -2,6 +2,7 @@ package com.oddlabs.tt;
 
 import com.oddlabs.tt.bugreport.BugReporter;
 import com.oddlabs.tt.event.LocalEventQueue;
+import com.oddlabs.tt.mods.GameLauncher;
 import com.oddlabs.tt.render.Renderer;
 import com.oddlabs.tt.steam.SteamManager;
 import com.oddlabs.tt.util.Utils;
@@ -75,7 +76,9 @@ public final class Main {
             }
             logger.log(Level.SEVERE, error + ": " + error_msg);
             // Replays are reproductions of an already reported run; don't report them again.
-            if (fatal && !LocalEventQueue.getQueue().getDeterministic().isPlayback()) {
+            // A mod's failures are for whoever made it.
+            if (fatal && GameLauncher.getCurrent() == null
+                    && !LocalEventQueue.getQueue().getDeterministic().isPlayback()) {
                 if (messageBox(error, error_msg + "\n\n" + i18n("send_report"), "yesno", "error") == 1)
                     sendReport(t);
             } else {
@@ -135,13 +138,22 @@ public final class Main {
     }
 
     public static void shutdown(int status) {
-        SteamManager.shutdown();
-        Renderer.getRenderer().close();
+        close();
         logger.info("Exiting");
         System.exit(status);
     }
 
+    private static void close() {
+        SteamManager.shutdown();
+        Renderer.getRenderer().close();
+    }
+
     static void main(@NonNull String @NonNull... args) {
+        System.exit(GameLauncher.run(args));
+    }
+
+    /** Runs one game, which {@link GameLauncher} starts in a class loader of its own. {@return the exit status} */
+    static int play(@NonNull String @NonNull... args) {
         int status = 1;
         try {
             SteamManager.init();
@@ -151,7 +163,8 @@ public final class Main {
         } catch (Throwable t) {
             failFatal(t);
         } finally {
-            shutdown(status);
+            close();
         }
+        return status;
     }
 }

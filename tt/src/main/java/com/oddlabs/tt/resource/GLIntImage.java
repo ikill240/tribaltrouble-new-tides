@@ -75,7 +75,18 @@ public final class GLIntImage extends GLImage {
     }
 
     public static @NonNull GLIntImage loadImage(@NonNull URL url) throws IOException {
-        ByteBuffer fileData = com.oddlabs.tt.util.Utils.ioResourceToByteBuffer(url);
+        return loadImage(com.oddlabs.tt.util.Utils.ioResourceToByteBuffer(url), url.toString());
+    }
+
+    /** Reads a picture that was loaded already. The name is only for what goes wrong. */
+    public static @NonNull GLIntImage loadImage(byte @NonNull [] file, @NonNull String name) throws IOException {
+        ByteBuffer data = BufferUtils.createByteBuffer(file.length);
+        data.put(file).flip();
+        return loadImage(data, name);
+    }
+
+    private static @NonNull GLIntImage loadImage(@NonNull ByteBuffer fileData,
+            @NonNull String name) throws IOException {
         try (MemoryStack stack = MemoryStack.stackPush()) {
             IntBuffer w = stack.mallocInt(1);
             IntBuffer h = stack.mallocInt(1);
@@ -84,7 +95,7 @@ public final class GLIntImage extends GLImage {
             // Force 4 channels (RGBA)
             ByteBuffer image = STBImage.stbi_load_from_memory(fileData, w, h, comp, 4);
             if (image == null) {
-                throw new IOException("Failed to load texture: " + url + " Reason: " + STBImage.stbi_failure_reason());
+                throw new IOException("Failed to load texture: " + name + " Reason: " + STBImage.stbi_failure_reason());
             }
 
             try {
